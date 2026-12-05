@@ -28,6 +28,7 @@ ITEMS = [  # (ファイル名, タイトル, 小見出し, URL, アクセント�
     ('deepsmile', 'DEEP SMILE', '深海ホラー', 'https://iz3ico.github.io/app/deepsmile/', (150, 140, 80)),
     ('bottled', 'BOTTLED WORLDS', '作業タイマー', 'https://iz3ico.github.io/app/bottled/', (110, 140, 90)),
     ('zombiebeat', 'ZOMBIE BEAT!', 'リズムアクション', 'https://iz3ico.github.io/app/zombiebeat/', (190, 40, 120)),
+    ('seraphim', 'SERAPHIM', '弾幕シューティング', 'https://iz3ico.github.io/app/seraphim/', (168, 132, 60)),
 ]
 SERIF = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc'
 SANS = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
