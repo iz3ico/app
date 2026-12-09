@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>AZURE</title>
+<meta name="claude:search" content="AZURE。宇宙に浮かぶ巨大な青い水の惑星を、ただ眺める3D鑑賞作品。青緑の大陸、立体的な白い雲、青白い大気、紫の星雲が、とてもゆっくり動く。昼から夜へ時間が流れ、夜の側には街の灯りが点る。光のにじみ、レンズフレア、光の筋、漂う粒子で映画のように仕上げ、長押しで効果の強さを調整できる。Three.js / WebGL のリアルタイム描画。planet, space, ambient, screensaver, Earth view.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#03040c">
+<style>
+html,body{margin:0;height:100%;background:#03040c;overflow:hidden;color-scheme:dark}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:none}
+#c{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#fx{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:min(300px,calc(100vw - 24px));max-height:70vh;overflow:auto;box-sizing:border-box;padding:14px 16px;border-radius:14px;background:#070a1ecc;color:#d5dcff;font:14px/1.4 system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#fx[hidden]{display:none}#fx label{display:grid;grid-template-columns:7.5em 1fr;align-items:center;min-height:36px}#fx input{width:100%;min-width:0;accent-color:#8f9dff;height:32px}
+#fx p{display:flex;gap:8px;margin:10px 0 0}#fx button{flex:1;min-height:44px;border:0;border-radius:10px;background:#2a3170;color:#e6eaff;font:inherit;cursor:pointer}
+#fx label.spd{grid-template-columns:7.5em 1fr;grid-template-rows:auto auto}#fx label.spd span{grid-column:2;grid-row:1;text-align:right;font-size:13px;color:#aeb8f5}#fx label.spd input{grid-column:1/3}
+#fx p.sb{margin:2px 0 8px}#fx p.sb button{min-height:40px;background:#1c2256}
+#sp{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:#070a1ecc;color:#d5dcff;font:14px system-ui,sans-serif;opacity:0;transition:opacity .4s;pointer-events:none}#sp.on{opacity:1}
+#err{display:none;position:fixed;inset:0;place-items:center;color:#b9c6f2;background:#03040c;font:16px/1.7 system-ui,sans-serif;text-align:center;padding:24px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+</head><body>
+<canvas id="c" role="img" aria-label="宇宙に浮かぶ巨大な青い惑星"></canvas>
+<section id="fx" hidden aria-label="映像効果の調整"><div></div><p><button id="fr">標準にもどす</button><button id="fc">とじる</button></p></section>
+<div id="sp" aria-live="polite"></div>
+<div id="err">この作品の表示には WebGL 2 が必要です。<br>別のブラウザか端末でひらいてください。</div>
+<script type="module">
+import * as THREE from 'three';
+/* ───────────── 共通：ノイズ（整数ハッシュなので、どの端末でも同じ惑星になる） ───────────── */
+const NOISE = /* glsl */`
+precision highp float; precision highp int;
+uvec3 pcg3(uvec3 v){
+  v = v*1664525u + 1013904223u;
+  v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y;
+  v ^= v >> 16u;
+  v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y;
+  return v;
+}
+vec3 h3(ivec3 p){ return vec3(pcg3(uvec3(p)) >> 8u) * (2.0/16777215.0) - 1.0; }
+// 値と勾配（xyz = yzw）
+vec4 noised(vec3 x){
+  vec3 fl = floor(x); ivec3 i = ivec3(fl); vec3 f = x - fl;
+  vec3 u = f*f*f*(f*(f*6.-15.)+10.), du = 30.*f*f*(f*(f-2.)+1.);
+  vec3 ga=h3(i), gb=h3(i+ivec3(1,0,0)), gc=h3(i+ivec3(0,1,0)), gd=h3(i+ivec3(1,1,0));
+  vec3 ge=h3(i+ivec3(0,0,1)), gf=h3(i+ivec3(1,0,1)), gg=h3(i+ivec3(0,1,1)), gh=h3(i+ivec3(1,1,1));
+  float va=dot(ga,f), vb=dot(gb,f-vec3(1,0,0)), vc=dot(gc,f-vec3(0,1,0)), vd=dot(gd,f-vec3(1,1,0));
+  float ve=dot(ge,f-vec3(0,0,1)), vf=dot(gf,f-vec3(1,0,1)), vg=dot(gg,f-vec3(0,1,1)), vh=dot(gh,f-vec3(1,1,1));
+  float v = va + u.x*(vb-va) + u.y*(vc-va) + u.z*(ve-va) + u.x*u.y*(va-vb-vc+vd) + u.y*u.z*(va-vc-ve+vg)
+          + u.z*u.x*(va-vb-ve+vf) + (-va+vb+vc-vd+ve-vf-vg+vh)*u.x*u.y*u.z;
+  vec3 d = ga + u.x*(gb-ga) + u.y*(gc-ga) + u.z*(ge-ga) + u.x*u.y*(ga-gb-gc+gd) + u.y*u.z*(ga-gc-ge+gg)
+         + u.z*u.x*(ga-gb-ge+gf) + (-ga+gb+gc-gd+ge-gf-gg+gh)*u.x*u.y*u.z
+         + du*(vec3(vb,vc,ve)-va + u.yzx*vec3(va-vb-vc+vd, va-vc-ve+vg, va-vb-ve+vf)
+         + u.zxy*vec3(va-vb-ve+vf, va-vb-vc+vd, va-vc-ve+vg) + u.yzx*u.zxy*(-va+vb+vc-vd+ve-vf-vg+vh));
+  return vec4(v,d);
+}
+float noise(vec3 x){
+  vec3 fl = floor(x); ivec3 i = ivec3(fl); vec3 f = x - fl;
+  vec3 u = f*f*f*(f*(f*6.-15.)+10.);
+  return mix(mix(mix(dot(h3(i),f),                 dot(h3(i+ivec3(1,0,0)),f-vec3(1,0,0)),u.x),
+                 mix(dot(h3(i+ivec3(0,1,0)),f-vec3(0,1,0)), dot(h3(i+ivec3(1,1,0)),f-vec3(1,1,0)),u.x),u.y),
+             mix(mix(dot(h3(i+ivec3(0,0,1)),f-vec3(0,0,1)), dot(h3(i+ivec3(1,0,1)),f-vec3(1,0,1)),u.x),
+                 mix(dot(h3(i+ivec3(0,1,1)),f-vec3(0,1,1)), dot(h3(i+ivec3(1,1,1)),f-vec3(1,1,1)),u.x),u.y),u.z);
+}
+const mat3 RM = mat3(0.00,0.80,0.60,-0.80,0.36,-0.48,-0.60,-0.48,0.64);
+float fbm(vec3 p,int n,float g){ float a=1.,s=0.; for(int i=0;i<n;i++){ s+=a*noise(p); p=RM*p*2.03+17.3; a*=g; } return s; }
+// 引きのばされて画素より細かくなった成分を、ちらつかないように落とす
+float fbmA(vec3 p,int n,float g,float w){ float a=1.,s=0.; for(int i=0;i<n;i++){ float k=1.-smoothstep(.30,.85,w); if(k<=0.) break; s+=a*k*noise(p); p=RM*p*2.03+17.3; w*=2.03; a*=g; } return s; }
+vec3 rotAx(vec3 p,vec3 k,float a){ float c=cos(a),s=sin(a); return p*c+cross(k,p)*s+k*dot(k,p)*(1.-c); }
+`;
+
+/* 焼き込み：キューブマップの面 → 方向 */
+const BAKE_VS = /* glsl */`
+varying vec2 vSt; void main(){ vSt = position.xy; gl_Position = vec4(position.xy,0.,1.); }`;
+const FACE = /* glsl */`
+uniform int uFace; varying vec2 vSt;
+vec3 faceDir(vec2 s){
+  if(uFace==0) return normalize(vec3( 1.,-s.y,-s.x));
+  if(uFace==1) return normalize(vec3(-1.,-s.y, s.x));
+  if(uFace==2) return normalize(vec3( s.x, 1., s.y));
+  if(uFace==3) return normalize(vec3( s.x,-1.,-s.y));
+  if(uFace==4) return normalize(vec3( s.x,-s.y, 1.));
+  return normalize(vec3(-s.x,-s.y,-1.));
+}`;
+
+/* ───────────── 地形 ───────────── */
+const TERRAIN = /* glsl */`
+uniform int uOct;
+// 大陸の骨格：0 = 海面
+float continent(vec3 p){
+  vec3 q = p*1.02 + vec3(3.7,1.9,8.4);
+  vec3 w = vec3(fbm(q*1.1+vec3(9.1,0.,3.),4,.5), fbm(q*1.1+vec3(1.7,9.2,5.),4,.5), fbm(q*1.1+vec3(8.3,2.8,1.),4,.5));
+  q += w*.85;
+  float rough = smoothstep(-.35,.45,noise(p*2.6+40.));       // 海岸線の入り組み方は場所で変わる
+  float a=1.,s=0.; vec3 r=q;
+  for(int i=0;i<uOct;i++){ s+=a*noise(r); r=RM*r*2.07+11.7; a*= i<2 ? .52 : mix(.54,.70,rough); }
+  return s - .022;
+}
+// 侵食されたような山地：谷が枝分かれして刻まれる
+float ranges(vec3 p,int n){
+  vec3 w=vec3(noise(p*.9+3.),noise(p*.9+13.),noise(p*.9+23.)); p+=w*.8;
+  float a=.55,s=0.,pr=.8,sum=0.; vec3 d=vec3(0.);
+  for(int i=0;i<n;i++){
+    vec4 k=noised(p+d*.16); float rd=1.-abs(k.x)*1.9; rd*=rd;
+    s+=a*rd*pr; sum+=a; pr=clamp(rd*1.25,.25,1.); d=RM*d*.6 - k.yzw*sign(k.x)*.5; p=RM*p*2.06+9.1; a*=.63;
+  }
+  return s/sum;
+}
+// x = 高さ（0=海面、陸 0..1、海 -1..0）、y = 大陸値、z = 山地
+vec3 terrain(vec3 p){
+  float c = continent(p);
+  float belt = 1.-smoothstep(.0,.36,abs(noise(p*2.15+vec3(21.,4.,7.)+.4*noise(p*5.1))+.04));
+  belt *= .35+.65*smoothstep(-.3,.3,noise(p*3.3+60.));
+  float inland = smoothstep(.0,.26,c);
+  float sw = ranges(p*13.+5., uOct-4);
+  float m = inland*(.12*sw+belt*(.10+1.15*sw));
+  float hill = fbm(p*44.,uOct-5,.60)*.075*smoothstep(0.,.05,c);
+  float h = c>0. ? c*.42 + m*.46 + hill*.5 : c*1.1 + .05*fbm(p*14.,5,.55)*smoothstep(0.,-.12,c);
+  return vec3(h,c,m);
+}`;
+
+const SURF_ALBEDO_FS = NOISE + FACE + TERRAIN + /* glsl */`
+vec3 pal(float t,vec3 a,vec3 b,vec3 c,vec3 d){ return t<.33?mix(a,b,t*3.):t<.66?mix(b,c,(t-.33)*3.):mix(c,d,clamp((t-.66)*3.,0.,1.)); }
+void main(){
+  vec3 d = faceDir(vSt);
+  vec3 T = terrain(d);
+  float h=T.x, c=T.y, lat=abs(d.y);
+  float px = fwidth(c)*.75+1e-5;
+  float land = smoothstep(-px,px,c);
+
+  // ── 海：水深・浅瀬・海流の渦
+  vec3 q=d; for(int i=0;i<9;i++){ vec4 a=noised(q*3.1+70.), b=noised(q*8.7+20.); q=normalize(q+.030*cross(q,a.yzw+.75*b.yzw)); }
+  float cur = fbm(q*6.+3.,6,.55), cur2 = fbm(q*21.+9.,5,.55);
+  float depth = clamp(-h*2.1,0.,1.);
+  vec3 sea = mix(vec3(.0045,.046,.135), vec3(.0026,.0145,.088), smoothstep(.03,.40,depth));
+  sea = mix(sea, vec3(.0024,.0070,.050), smoothstep(.35,1.,depth));
+  float shelf = exp(-max(-c,0.)*mix(22.,70.,smoothstep(-.3,.35,noise(d*4.3+12.))));
+  sea = mix(sea, vec3(.014,.150,.205), shelf*.8*(.55+.45*smoothstep(-.3,.4,cur)));
+  sea = mix(sea, vec3(.050,.290,.310), exp(-max(-c,0.)*95.)*.7);
+  float bloom = smoothstep(.10,.62,cur+.35*cur2+.35*noise(d*1.9+5.))*smoothstep(.95,.2,depth);
+  sea += vec3(.003,.055,.066)*bloom;
+  sea *= .80*(1.+.24*cur2+.18*cur);
+  sea = mix(sea, sea*vec3(1.5,.74,1.22)+vec3(.0075,.0,.022), smoothstep(-.22,.35,noise(d*1.45+33.))*.9); // 青紫がかる海域
+
+  // ── 陸：青緑を基調に、乾いた台地・岩・雪
+  float wet = .57 + .85*fbm(d*2.4+90.,6,.55) + .16*(1.-smoothstep(.0,.35,lat)) - .22*smoothstep(.14,.40,lat)*(1.-smoothstep(.45,.62,lat));
+  wet += .35*exp(-max(c,0.)*14.) - T.z*.35;
+  float tex = fbm(d*60.+8.,uOct-5,.62), tex2=fbm(d*17.+4.,6,.6);
+  wet = clamp(wet+.20*tex2+.12*tex,0.,1.);
+  vec3 g = pal(wet, vec3(.285,.228,.180), vec3(.150,.188,.135), vec3(.028,.112,.100), vec3(.009,.058,.066));
+  g *= 1.+.42*tex+.18*tex2;
+  float rock = smoothstep(.22,.62,T.z+.12*tex);
+  g = mix(g, vec3(.205,.178,.190)*(1.+.5*tex), rock*.85);
+  float beach = exp(-max(c,0.)*150.)*smoothstep(-.1,.35,noise(d*9.+2.));
+  g = mix(g, vec3(.46,.40,.31), beach*.60);
+  float cold = lat + .10*fbm(d*7.+66.,5,.55);
+  float snow = smoothstep(.50,.72, T.z*.80 + h*.25 + .05*tex + smoothstep(.62,.98,cold)*.62);
+  g = mix(g, vec3(.80,.86,.95), snow);
+
+  // ── 海氷
+  float crack = smoothstep(.0,.10,abs(noise(d*34.+.6*noise(d*80.))));
+  float ice = smoothstep(.925,.955,cold+.02*cur2)*mix(.45,1.,crack);
+  sea = mix(sea, vec3(.70,.80,.92), ice);
+
+  vec3 col = mix(sea, g, land);
+  gl_FragColor = vec4(sqrt(clamp(col,0.,1.)), max(land, ice*.9*(1.-land)));
+}`;
+
+/* 法線（接ベクトルの傾き）と高さ */
+const SURF_NORMAL_FS = NOISE + FACE + TERRAIN + /* glsl */`
+uniform float uTexel;
+void main(){
+  vec3 d = faceDir(vSt);
+  vec3 u = normalize(cross(d, abs(d.y)<.9?vec3(0,1,0):vec3(1,0,0))), v = cross(d,u);
+  float e = uTexel*1.1;
+  float h0=max(terrain(d).x,0.), hu=max(terrain(normalize(d+u*e)).x,0.), hv=max(terrain(normalize(d+v*e)).x,0.);
+  vec3 g = (u*(hu-h0)+v*(hv-h0))/e;
+  g *= .105; float l=length(g); g *= 1./(1.+l*.55);
+  gl_FragColor = vec4(sign(g)*sqrt(clamp(abs(g),0.,1.))*.5+.5, clamp(h0,0.,1.));
+}`;
+
+/* 街の灯り：R = 灯り、G = 色味（0 = 琥珀、1 = 白っぽい都心） */
+const CITY_FS = NOISE + FACE + TERRAIN + /* glsl */`
+uniform float uTexel;
+// 近い街 2 つをさがす。街どうしを結ぶ線が道になる
+void towns(vec3 p,out vec3 a,out vec3 b,out vec3 ra){
+  vec3 f=floor(p); float da=9.,db=9.; a=b=ra=vec3(0.);
+  for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 c=f+vec3(x,y,z); vec3 h=h3(ivec3(c)+91); vec3 q=c+.5+h*.42; float d=dot(q-p,q-p);
+    if(d<da){ db=da; b=a; da=d; a=q; ra=h.yzx*.5+.5; } else if(d<db){ db=d; b=q; } }
+}
+float seg(vec3 p,vec3 a,vec3 b){ vec3 u=b-a; return length(p-a-u*clamp(dot(p-a,u)/max(dot(u,u),1e-5),0.,1.)); }
+void main(){
+  vec3 d=faceDir(vSt); vec3 T=terrain(d); float c=T.y, lat=abs(d.y);
+  float land=smoothstep(.0,.006,c); if(land<=0.){ gl_FragColor=vec4(0.); return; }
+  // 住みやすさ：海岸・平野・温かい所に集まる
+  float pop=.31+.85*fbm(d*2.7+150.,4,.55)+.55*exp(-c*11.)-T.z*1.25-smoothstep(.55,.82,lat)*1.1;
+  float reg=smoothstep(.10,.95,pop);
+  vec3 w=d+.0045*vec3(noise(d*38.),noise(d*38.+9.),noise(d*38.+21.));
+  float s=0., core=0.; float f=15.; float px=uTexel;
+  for(int i=0;i<4;i++){
+    vec3 a,b,r; towns(w*f+float(i)*31.7,a,b,r); vec3 p=w*f+float(i)*31.7; float D=length(p-a)/f;
+    float on=step(r.x,reg*(i<2?1.25:1.05)-.08);
+    float sz=(i==0?.0090:i==1?.0046:i==2?.0024:.0013)*(.35+1.3*r.y*r.y*r.y); sz=max(sz,px*.8);
+    float blk=.5+.5*noise(d*620.)+.55*noise(d*1300.), arm=.65+.9*abs(noise(d*150.+r*9.));   // 街区のむら
+    float e=D/sz; s+=on*(exp(-e*e*1.2)*1.0+.42*exp(-e*1.15)*clamp(blk*arm,0.,1.6))*(i==0?1.15:i==1?.72:i==2?.46:.30)*(.45+.75*r.y);
+    core+=on*exp(-e*e*3.)*(i<2?1.:.3);
+    if(i<3){ float L=seg(p,a,b)/f, lw=max(px*.75,.00055); float dots=.45+.75*smoothstep(-.1,.35,noise(d*520.+3.)); s+=smoothstep(.15,.6,reg)*step(r.z,.75)*exp(-L*L/(lw*lw))*dots*(i==0?.50:i==1?.32:.15); }
+    f*=2.35;
+  }
+  // 田園の細かな灯り
+  s+=reg*reg*.26*smoothstep(.34,.62,noise(d*430.)+.35*noise(d*95.+4.));
+  s*=land*smoothstep(0.,.12,reg);
+  gl_FragColor=vec4(sqrt(clamp(s*.62,0.,1.)),clamp(core,0.,1.),0.,1.);
+}`;
+
+/* ───────────── 雲：流れの場を逆にたどって、風に引きのばされた筋をつくる ───────────── */
+const CLOUD_FLOW = /* glsl */`
+#define NV 14
+uniform vec4 uVort[NV];   // xyz = 中心、w = 半径
+uniform float uSpin[NV];
+vec3 wind(vec3 p){
+  vec4 a=noised(p*1.75+11.), b=noised(p*4.1+31.), c=noised(p*9.7+51.);
+  vec3 g = a.yzw*1.05 + b.yzw*.74 + c.yzw*.46;
+  g.y += 1.15*cos(p.y*7.4+.5)*(.55+.45*p.y*p.y);
+  return cross(p,g);
+}`;
+const CLOUD_FS = NOISE + FACE + CLOUD_FLOW + /* glsl */`
+uniform int uOct;
+float billow(vec3 p,int n){ float a=1.,s=0.,w=0.; for(int i=0;i<n;i++){ s+=a*(1.-abs(noise(p))*2.4); w+=a; p=RM*p*2.11+5.; a*=.55; } return s/w; }
+struct Tr{ vec3 p,q5,q12,q; float boost,eye; };
+Tr trace(vec3 d){
+  vec3 p = d; float boost=0., eye=1., calm=0.;
+  for(int i=0;i<NV;i++){
+    vec3 c=uVort[i].xyz; float r=uVort[i].w;
+    float a=acos(clamp(dot(d,c),-1.,1.))/r;
+    if(a<2.4){
+      float tw = uSpin[i]*(4.5*exp(-a*2.1)+1.5*exp(-a*a*1.1))*smoothstep(.02,.30,r+.06);
+      p = rotAx(p,c,tw*smoothstep(2.4,1.5,a));
+      // ねじれた座標で見ると、渦の腕はただの扇形になる
+      vec3 t1=normalize(cross(c,vec3(.31,.2,.93))), t2=cross(c,t1);
+      float az = atan(dot(p,t2),dot(p,t1));
+      float n1 = noise(p*7./max(r*3.,.4)+float(i)*9.);
+      float arm = .5+.5*cos(az*2.+float(i)*1.7+n1*2.2);
+      float body = exp(-a*a*2.0);
+      boost += body*(arm*.72-.14) + .46*exp(-a*a*11.);
+      eye *= 1.-.85*exp(-pow(a/.060,2.));
+      calm = max(calm, exp(-a*a*1.2));
+    }
+  }
+  // 風に流された跡
+  vec3 q=p; float st=.0205;
+  vec3 q5=p,q12=p; for(int i=0;i<19;i++){ q = normalize(q - st*(1.-.62*calm)*wind(q)); if(i==3) q5=q; if(i==9) q12=q; }
+  return Tr(p,q5,q12,q,boost,eye);
+}
+vec3 field(vec3 d,Tr t,vec3 w){
+  vec3 p=t.p,q5=t.q5,q12=t.q12,q=t.q; float boost=t.boost,eye=t.eye,wq5=w.x,wq12=w.y,wq=w.z;
+  float lat=d.y, al=abs(lat);
+  float zone = .20*exp(-pow((lat-.06)/.12,2.)) + .20*exp(-pow((al-.66)/.20,2.)) - .20*exp(-pow((al-.32)/.13,2.));
+  float big = fbmA(q*1.9+4.,4,.52,wq*3.);
+  float mid = .62*fbmA(q*6.2+14.,uOct-4,.58,wq*6.2) + .66*fbmA(q12*8.5+64.,uOct-4,.62,wq12*8.5);
+  float fil = .5*fbmA(q*vec3(15.,19.,15.)+44.,uOct-5,.62,wq*17.) + .80*fbmA(q5*31.+33.,uOct-5,.70,wq5*31.);
+  float cov = big*.86 + mid*.70 + fil*.36 + zone + boost*.92 + .015;
+
+  // 積雲の粒（風に引きのばされすぎない座標）
+  vec3 cq = normalize(mix(d,p,.0)+.012*vec3(noise(d*22.),noise(d*22.+9.),noise(d*22.+18.)));
+  float puffs = billow(cq*74.,uOct-6);
+  float puff2 = billow(cq*27.+3.,uOct-5);
+  float region = smoothstep(-.20,.34,fbm(q*3.4+80.,4,.5)+zone*.6);
+
+  float strat = smoothstep(-.04,.92,cov); strat*=mix(strat,1.,.45);
+  float shape = strat*(.72+.28*puff2) ;
+  float edge = smoothstep(.0,.35,strat)*(1.-smoothstep(.35,.9,strat));
+  shape += edge*(puffs-.52)*.62;
+  float cum = smoothstep(.60,.96,puffs*.62+puff2*.38+cov*.16)*region*.62;
+  float wisp = smoothstep(-.25,.95,fil*.85+mid*.55+.10+cov*.35)*.36;
+  float C = max(max(shape,cum),wisp*smoothstep(-.42,.20,cov));
+  C = clamp(C*eye,0.,1.);
+
+  // 巻雲：さらに長く流した細い筋
+  vec3 s=q; for(int i=0;i<3;i++) s = normalize(s - .030*wind(s));
+  s=normalize(mix(s,q12,.35)+.020*vec3(fbm(d*11.,4,.6),fbm(d*11.+7.,4,.6),fbm(d*11.+15.,4,.6)));
+  float ws=max(wq12,wq*.6)*1.3; float ci = fbmA(s*vec3(7.,12.,7.)+120.,uOct-3,.66,ws*10.)+.55*fbm(s*2.2+7.,3,.5);
+  float cirrus = smoothstep(.02,1.05,ci+boost*.42+.22*fil);
+  // 頂の高さのむら
+  float top = clamp(.55+.45*puff2*.9-.2+.35*fbm(d*90.,3,.6),0.,1.);
+  return vec3(C, clamp(cirrus,0.,1.), top);
+}
+
+uniform float uTexel;
+void main(){
+  vec3 d=faceDir(vSt), dx=dFdx(d), dy=dFdy(d); Tr t=trace(d);
+  vec3 w=vec3(length(fwidth(t.q5)),length(fwidth(t.q12)),length(fwidth(t.q)));
+  vec3 c=field(d,t,w);
+  if(w.z>uTexel*3.2){                                // 流れが強くねじれた所だけ細かく平均する
+    vec3 s=vec3(0.); for(int i=0;i<6;i++){ float a=float(i)*1.0472+.3, r=(i&1)==0?.30:.62; vec3 e=normalize(d+dx*cos(a)*r+dy*sin(a)*r); s+=field(e,trace(e),w*.5); }
+    c=(c+s)/7.; }
+  gl_FragColor=vec4(c,1.);
+}`;
+/* 風向き（雲をゆっくり流すための小さなマップ） */
+const WIND_FS = NOISE + FACE + CLOUD_FLOW + /* glsl */`
+void main(){
+  vec3 d=faceDir(vSt); vec3 w=-wind(d)*.45;
+  for(int i=0;i<NV;i++){ vec3 c=uVort[i].xyz; float a=acos(clamp(dot(d,c),-1.,1.))/uVort[i].w; w += cross(c,d)/uVort[i].w*uSpin[i]*.9*exp(-a*a*1.6); }
+  gl_FragColor = vec4(clamp(w*.25+.5,0.,1.),1.);
+}`;
+
+/* ───────────── 大気の共通式 ───────────── */
+const ATMO = /* glsl */`
+const float HR = .0088, HM = .0042;                 // 見栄えのため実際より厚い大気
+const vec3  TAU_R = vec3(.052,.128,.315);           // 天頂方向の光学的厚さ
+const float TAU_M = .030;
+float chap(float X,float h,float c){
+  float s=sqrt(X+h);
+  if(c>=0.) return s/(s*c+1.)*exp(-h);
+  float x0=sqrt(max(1.-c*c,0.))*(X+h), s0=sqrt(x0);
+  return max(2.*s0*exp(min(X-x0,30.)) - s/(1.-s*c)*exp(-h),0.);
+}
+vec3 sunT(vec3 p,vec3 L){                           // その点に届く太陽光の色
+  float r=length(p), c=dot(p,L)/r, h=max(r-1.,0.);
+  return exp(-min(TAU_R*chap(1./HR,h/HR,c)+TAU_M*1.1*chap(1./HM,h/HM,c),vec3(60.)));
+}
+bool ball(vec3 ro,vec3 rd,float R,out float t0,out float t1){
+  float b=dot(ro,rd); vec3 q=ro-b*rd; float k=R*R-dot(q,q);
+  if(k<0.){ t0=t1=-1.; return false; } k=sqrt(k); t0=-b-k; t1=-b+k; return true;
+}
+`;
+const LAYER_VS = /* glsl */`
+varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+
+const SHADE = /* glsl */`
+precision highp float; precision highp samplerCube; precision highp sampler3D;
+varying vec3 vW;
+uniform vec3 uL, uSun, uAmb, uNight; uniform mat3 uSurf, uCld; uniform float uPx, uReady, uSway;
+uniform samplerCube tAlb, tNrm, tCloud, tWind, tCity; uniform float uCity;
+const vec3 LAMP=vec3(1.,.56,.20);
+float dusk(float x){ return smoothstep(.05,-.17,x); } uniform float uFaceN;
+// 面の境目で乱れないよう、ミップの段は自分で計算する
+float pixLod(float dist,float ndv){ return max(0.,log2(uPx*dist*uFaceN*.5/pow(max(ndv,.06),.55))); }
+` + ATMO + /* glsl */`
+vec3 cloudDir(vec3 p){ vec3 d=uCld*normalize(p); vec3 w=(textureLod(tWind,d,0.).xyz-.5)*4.; return normalize(d + w*uSway); }
+// 縁をなめらかにしながら球面との交点を求める
+float hitBall(vec3 ro,vec3 rd,out vec3 p){
+  float b=dot(ro,rd); vec3 q=ro-b*rd; float r=length(q);
+  float w=uPx*-b; float cov=1.-smoothstep(1.-w,1.+w*.2,r);
+  float k=sqrt(max(1.-r*r,0.)); p=normalize(ro+rd*(-b-k)); return cov;
+}
+// 地表に落ちる雲の影
+float cloudShadow(vec3 p,float lod){
+  float c=max(dot(p,uL),.10); float k=.0095/c;
+  float a=textureLod(tCloud,cloudDir(p+(uL-p*dot(p,uL))*k),lod+.5).r;
+  float b=textureLod(tCloud,cloudDir(p+(uL-p*dot(p,uL))*k*1.7),lod+2.2).r;
+  return exp(-3.0*smoothstep(.10,.85,a*.62+b*.38));
+}
+`;
+
+/* ── レイヤー1：海 ── */
+const OCEAN_FS = SHADE + /* glsl */`
+uniform float uT; uniform sampler3D tVol;
+void main(){
+  vec3 ro=cameraPosition, rd=normalize(vW-ro), p; float cov=hitBall(ro,rd,p); if(cov<=0.) discard;
+  vec3 d=uSurf*p; vec3 gx=dFdx(d),gy=dFdy(d); vec4 A=textureGrad(tAlb,d,gx,gy); vec3 alb=A.rgb*A.rgb;
+  vec3 V=-rd; float ndl=dot(p,uL), ndv=max(dot(p,V),0.);
+  vec3 T=sunT(p*1.0005,uL); float sh=cloudShadow(p,pixLod(length(ro-p),dot(p,-rd)));
+  // 波のむらで、太陽の照り返しをやわらかく崩す
+  float n1=texture(tVol,d*3.1+vec3(uT,0.,0.)).r, n2=texture(tVol,d*11.+vec3(0.,uT*2.,0.)).g, n3=texture(tVol,d*34.-vec3(uT*3.)).r;
+  float rough=mix(.27,.42,n1*.6+n2*.4);
+  vec3 N=normalize(p + (vec3(n2,n3,n1)-.5)*.030);
+  vec3 H=normalize(V+uL); float nh=max(dot(N,H),0.), nl=max(dot(N,uL),0.);
+  float a=rough*rough, a2=a*a, dd=nh*nh*(a2-1.)+1.;
+  float b2=a2*6., db=nh*nh*(min(b2,.6)-1.)+1.; float D=.45*a2/(3.14159*dd*dd)+.55*min(b2,.6)/(3.14159*db*db), G=1./(4.*mix(max(ndv,.02),1.,.35)*mix(max(nl,.02),1.,.35)+1e-3);
+  float F=.02+.98*pow(1.-max(dot(H,V),0.),5.);
+  vec3 spec=uSun*T*sh*nl*D*G*F*(1.-A.a)*1.25*vec3(1.08,.95,1.05);
+  float Fv=.02+.55*pow(1.-ndv,5.);
+  vec3 sky=vec3(.12,.26,.62)*uSun*.10*smoothstep(-.12,.45,ndl);
+  vec3 col=alb*(uSun*T*sh*max(ndl,0.)*.3183*1.30 + uAmb*smoothstep(-.22,.5,ndl)*(.5+.5*sh) + uNight);
+  col += sky*Fv*(.4+.6*sh) + spec;
+  gl_FragColor=vec4(col*uReady,cov);
+}`;
+
+/* ── レイヤー2：大陸 ── */
+const LAND_FS = SHADE + /* glsl */`
+void main(){
+  vec3 ro=cameraPosition, rd=normalize(vW-ro), p; float cov=hitBall(ro,rd,p); if(cov<=0.) discard;
+  vec3 d=uSurf*p; vec3 gx=dFdx(d),gy=dFdy(d); vec4 A=textureGrad(tAlb,d,gx,gy); if(A.a<.004) discard;
+  vec4 Nh=textureGrad(tNrm,d,gx,gy); vec3 g=Nh.xyz*2.-1.; g=sign(g)*g*g;
+  vec3 N=normalize(p - transpose(uSurf)*g*1.35);
+  vec3 alb=A.rgb*A.rgb; float ndl=dot(p,uL), nl=max(dot(N,uL),0.);
+  // 谷には光がとどきにくい
+  float hB=textureLod(tNrm,d,4.5).a, ao=clamp(1.-(hB-Nh.a)*2.6,.45,1.25);
+  nl*=smoothstep(-.06,.12,ndl);
+  vec3 T=sunT(p*(1.0005+Nh.a*.004),uL); float sh=cloudShadow(p,pixLod(length(ro-p),dot(p,-rd)));
+  vec3 col=alb*(uSun*T*sh*nl*.3183*1.35 + (uAmb*smoothstep(-.25,.5,ndl)*(.5+.5*sh) + uNight*(.7+.6*max(dot(N,-rd),0.)))*ao);
+  // 街の灯り。日が沈んだ所から順に点る
+  float nt=dusk(ndl+(Nh.a-.5)*.05); if(nt>0.&&uCity>0.){ vec2 C=textureGrad(tCity,d,gx,gy).rg; float I=C.r*C.r; float far=textureLod(tCity,d,4.).r;
+    col+=mix(LAMP,vec3(1.,.83,.60),C.g*.75)*(I*5.2+I*I*7.+far*far*.32)*nt*uCity*smoothstep(.02,.50,dot(p,-rd)); }
+  gl_FragColor=vec4(col*uReady, cov*A.a);
+}`;
+
+/* ── レイヤー3：雲（厚みのある層をレイマーチ） ── */
+const CLOUD_LAYER_FS = SHADE + /* glsl */`
+uniform sampler3D tVol; uniform float uT; uniform int uSteps;
+const float R0=1.0035, TH=.0150;
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+void main(){
+  vec3 ro=cameraPosition, rd=normalize(vW-ro); float a0,a1,b0,b1;
+  if(!ball(ro,rd,R0+TH,a0,a1)) discard;
+  bool hit=ball(ro,rd,R0,b0,b1);
+  float tA=a0, tB=hit?b0:a1;
+  // 雲の流れのずれは 1 回だけ求めて使い回す
+  vec3 pm=normalize(ro+rd*mix(tA,tB,hit?.6:.5)); vec3 base=uCld*pm;
+  vec3 off=cloudDir(pm)-base;
+  vec3 n1=texture(tVol,base*5.5+vec3(uT,0.,uT)).rgb, n2=texture(tVol,base*17.-vec3(0.,uT*2.,0.)).rgb, n3=texture(tVol,base*47.+vec3(uT*3.,0.,0.)).rgb;
+  float det=(n1.r*.30+n2.g*.36+n3.r*.34)-.5;
+  float dt=(tB-tA)/float(uSteps), t=tA+dt*(.5+.45*(ign(gl_FragCoord.xy)-.5));
+  float Tr=1., wS=0., hS=0.; vec3 pS=vec3(0.);
+  float ndv=max(-dot(pm,rd),0.); float lod=pixLod(tA,ndv);
+  for(int i=0;i<uSteps;i++){
+    vec3 p=ro+rd*t; float r=length(p), h=clamp((r-R0)/TH,0.,1.);
+    vec3 q=uCld*(p/r)+off; vec4 c=textureLod(tCloud,q,lod);
+    float C=c.r; C=clamp(C+det*.34*smoothstep(0.,.18,C)*(1.-.45*C),0.,1.);
+    float top=C*(.62+.46*c.b);                        // 雲頂の高さ
+    float dens=smoothstep(0.,.24,top-h+.03)*smoothstep(.02,.42,C)*(.12+1.5*C);
+    float od=dens*dt/TH*6.2; float aS=1.-exp(-od);
+    float w=Tr*aS; wS+=w; pS+=p*w; hS+=h*w; Tr*=1.-aS; t+=dt;
+    if(Tr<.015) break;
+  }
+  float alpha=1.-Tr; vec3 col=vec3(0.);
+  if(wS>.002){
+    vec3 p=pS/wS; float h=hS/wS; vec3 n=normalize(p); float ndl=dot(n,uL);
+    // 太陽へ向かって進み、雲自身が落とす影を積む
+    float od=0., s=.0016; vec3 lp=p;
+    for(int i=0;i<6;i++){
+      lp+=uL*s; float r=length(lp), hh=(r-R0)/TH; if(hh>1.||hh<-.15) break;
+      vec4 c=texture(tCloud,uCld*(lp/r)+off,lod+float(i)*.42);
+      float C=c.r+det*.22*c.r; od+=smoothstep(-.02,.30,C*(.62+.46*c.b)-hh)*(.3+C)*s/TH; s*=1.62;
+    }
+    float beer=.76*exp(-od*5.6)+.24*exp(-od*1.05);
+    // 頂の凹凸
+    vec3 tl=normalize(uL-n*ndl+1e-4);
+    float cA=textureLod(tCloud,uCld*(n+tl*.0032)+off,lod).r, cB=textureLod(tCloud,uCld*(n-tl*.0032)+off,lod).r;
+    float bump=1.+clamp(-(cA-cB),-.5,.5)*1.15*smoothstep(.95,.25,ndl);
+    vec3 T=sunT(n*(1.+TH*(.5+h)),uL);
+    float lit=smoothstep(-.05,.10,ndl)*mix(max(ndl,0.),sqrt(max(ndl,0.)),.45);
+    float mu=dot(rd,uL); float ph=.86+.50*pow(max(mu,0.),3.);
+    vec3 direct=uSun*T*lit*beer*bump*ph*.3183*(.60+.16*h+.42*(det+.5)*smoothstep(1.,.2,beer*.6+alpha*.1));
+    vec3 amb=uAmb*vec3(1.22,1.0,1.12)*smoothstep(-.25,.55,ndl)*(.40+.60*h)*(.75+.5*det) + uNight*(.55+.75*h);
+    col=(direct+amb*.92);
+    float nt=dusk(ndl); if(nt>0.&&uCity>0.){ float g=textureLod(tCity,uSurf*n,3.6).r, g2=textureLod(tCity,uSurf*n,5.4).r; col+=LAMP*(g*g*.62+g2*g2*.30)*(1.15-h)*nt*uCity; }  // 下の街に照らされる雲
+  }
+  // 巻雲：うすい氷の雲を上に重ねる
+  vec3 cp=normalize(ro+rd*tA); vec3 cq=uCld*cp+off*1.3; float ci=textureLod(tCloud,cq,lod).g;
+  float ndl=dot(cp,uL), ca=ci*(.30+.70*ci)*.46*(hit?1.:smoothstep(R0+TH,R0,length(ro-dot(ro,rd)*rd)));
+  ca*=.8+.5*det;
+  vec3 ciC=(uSun*sunT(cp*(1.+TH*1.2),uL)*smoothstep(-.05,.12,ndl)*(.25+.75*max(ndl,0.))*.3183*.80 + uAmb*.8*smoothstep(-.25,.55,ndl) + uNight);
+  vec3 outC=col*alpha*(1.-ca)+ciC*ca; float outA=1.-(1.-alpha)*(1.-ca);
+  // 雲の層じたいの縁を消す
+  float rim=length(ro-dot(ro,rd)*rd); float ef=1.-smoothstep(R0+TH*.35,R0+TH*.98,rim);
+  gl_FragColor=vec4(outC*uReady,outA*mix(1.,uReady,.0))*ef*uReady;
+}`;
+
+/* ── レイヤー4：大気（単一散乱を積分） ── */
+const ATMO_FS = /* glsl */`
+precision highp float; varying vec3 vW;
+uniform vec3 uL,uSun; uniform float uGlow,uBreath,uT2,uHalo; uniform int uSteps;
+` + ATMO + /* glsl */`
+const float RA=1.085;
+void main(){
+  vec3 ro=cameraPosition, rd=normalize(vW-ro); float a0,a1,g0,g1;
+  if(!ball(ro,rd,RA,a0,a1)) discard;
+  bool hit=ball(ro,rd,1.,g0,g1);
+  float b=dot(ro,rd); vec3 cp=ro-b*rd; float rim=length(cp);
+  float tA=a0,tB=hit?g0:a1;
+  float mu=dot(rd,uL), pr=.0597*(1.+mu*mu);
+  const float g=.76; float pm=.0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);
+  vec3 S=vec3(0.),M=vec3(0.),Tv=vec3(0.); float odR=0.,odM=0., nt=0.;
+  float n=float(uSteps);
+  for(int i=0;i<uSteps;i++){
+    // 地表・最接近点の近くに標本を集める
+    float u0=float(i)/n,u1=(float(i)+1.)/n; float e0,e1;
+    if(hit){ e0=1.-pow(1.-u0,2.4); e1=1.-pow(1.-u1,2.4); }
+    else { float s0=u0*2.-1., s1=u1*2.-1.; e0=.5+.5*sign(s0)*pow(abs(s0),1.9); e1=.5+.5*sign(s1)*pow(abs(s1),1.9); }
+    float t0=mix(tA,tB,e0), t1=mix(tA,tB,e1), ds=t1-t0; vec3 p=ro+rd*(t0+t1)*.5;
+    float r=length(p), h=max(r-1.,0.), dR=exp(-h/HR)*ds/HR, dM=exp(-h/HM)*ds/HM;
+    vec3 tv=exp(-(TAU_R*(odR+dR*.5)+TAU_M*1.1*(odM+dM*.5)));
+    vec3 Ts=sunT(p,uL);
+    vec3 ms=vec3(.085,.10,.13)*smoothstep(-.18,.42,dot(p,uL)/r);      // 多重散乱のぶんの底上げ
+    S+=dR*tv*(Ts*pr+ms*.40); M+=dM*tv*(Ts*pm+ms*.3);
+    nt+=exp(-pow((h-.021)/.0065,2.))*ds/.0065*(1.-smoothstep(-.35,.30,dot(p,uL)/r)*.6);
+    odR+=dR; odM+=dM;
+  }
+  vec3 col=uSun*(S*TAU_R + M*TAU_M)*uGlow*(hit?mix(.50,1.,smoothstep(.62,.99,rim)):1.);
+  // 縁の青白い光。ゆるやかに息をする
+  float az=atan(cp.y,cp.x);
+  float br=1.+uBreath*(.6*sin(az*2.+uT2)+.4*sin(az*3.-uT2*2.+1.3));
+  float lim=clamp(dot(normalize(cp),uL)*.5+.5,0.,1.);
+  float out_=max(rim-1.,0.);
+  vec3 halo=vec3(.16,.34,1.)*exp(-out_/.0170)*.30+vec3(.22,.30,1.)*exp(-out_/.030)*.07;
+  halo*=hit?smoothstep(.955,1.,rim)*.85:smoothstep(RA,1.02,rim);
+  col+=halo*uSun*.095*(.16+1.25*lim*lim)*br*uHalo;
+  col+=vec3(.16,.30,.72)*nt*.0055*br;                                 // 夜側の大気光
+  col*=mix(1.,br,.6);
+  vec3 Tr=exp(-(TAU_R*odR+TAU_M*1.1*odM));
+  float al=1.-dot(Tr,vec3(.3,.45,.25));
+  gl_FragColor=vec4(col,al*(hit?.80:1.));
+}`;
+
+/* ───────────── 宇宙背景 ───────────── */
+const NEB_FS = NOISE + /* glsl */`
+varying vec2 vSt; uniform vec2 uExt; uniform float uAng; uniform int uLayer; uniform vec2 uOff;
+float rid(vec3 p,int n){ float a=1.,s=0.,w=0.; for(int i=0;i<n;i++){ float k=1.-abs(noise(p))*2.1; s+=a*k*k; w+=a; p=RM*p*2.08+3.; a*=.56; } return s/w; }
+void main(){
+  vec2 p=vSt*uExt; float c=cos(uAng),s=sin(uAng); vec2 q=mat2(c,-s,s,c)*(p-uOff);
+  vec3 P=vec3(p*1.25,uLayer==0?3.1:8.7);
+  vec3 w=vec3(fbm(P*1.1+4.,5,.5),fbm(P*1.1+19.,5,.5),fbm(P*1.1+31.,4,.5));
+  vec3 W=P+w*.55; vec2 qw=q+w.xy*.22; qw.y+=.05*sin(q.x*1.7);
+  float band=exp(-pow(qw.y/.30,2.)), core=exp(-pow(qw.y/.13,2.));
+  float f1=.5+.75*fbm(W*2.1,9,.56), f2=.5+.80*fbm(W*4.4+w.zxy*.9+9.,9,.62);
+  f1=clamp(f1,0.,1.3); f2=clamp(f2,0.,1.3);
+  float big=smoothstep(-.45,.50,noise(vec3(q*1.15,5.5))+.12);
+  // 暗い塵の帯：芯にそって枝分かれしながら光をさえぎる
+  float dr=rid(vec3(q.x*1.9,q.y*3.6,1.)+w*1.1+50.,8);
+  float dust=smoothstep(.42,.80,dr)*exp(-pow((qw.y+.015)/.15,2.))*.95;
+  float hue=noise(P*1.1+70.)+.5*noise(P*2.7+80.);
+  vec3 indigo=vec3(.050,.066,.30), violet=vec3(.185,.085,.50), pink=vec3(.74,.36,.62), blue=vec3(.070,.16,.56);
+  vec3 col=vec3(0.);
+  if(uLayer==0){                                  // 奥：淡い広がり
+    float wide=smoothstep(.20,1.15,f1)*(.20+.80*exp(-pow(qw.y/.55,2.)));
+    col=mix(indigo,mix(blue,violet,smoothstep(-.25,.35,hue)),smoothstep(.2,1.,f1))*wide*.15;
+    col+=mix(violet,blue,smoothstep(.1,-.4,hue))*band*(.25+f1*f1)*big*.20;
+    col+=mix(pink,vec3(.60,.50,.98),smoothstep(-.1,.4,-hue))*core*big*(.25+f1*f1)*.20;
+    col+=vec3(1.,.70,.72)*exp(-pow(qw.y/.055,2.))*big*big*f1*.17;
+  }else{                                          // 手前：細かな濃淡
+    float fl=pow(f2,2.6);
+    col=mix(violet,blue,smoothstep(-.2,.35,-hue))*fl*(band*.75+.06)*big*.34;
+    col+=mix(pink,vec3(1.,.78,.84),core)*core*big*fl*.24;
+    float strand=pow(rid(W*2.2+w*.8+14.,8),4.)*smoothstep(.1,.8,noise(P*1.25+21.)+.42);
+    col+=mix(violet,vec3(.26,.22,.85),.5)*strand*.030*(1.-band*.6);
+    // 見分けられないほど遠い星の粉
+    vec2 g=p*330.; vec3 hs=h3(ivec3(ivec2(floor(g)),7)); vec2 o=fract(g)-.5-hs.xy*.3;
+    col+=mix(vec3(.75,.75,1.),vec3(1.,.80,.86),core)*exp(-dot(o,o)*14.)*step(.72-.55*band*big,hs.z*.5+.5)*pow(abs(hs.z),3.)*(.035+.17*band*big);
+  }
+  gl_FragColor=vec4(col,dust*big);
+}`;
+const SKY_FS = /* glsl */`
+precision highp float; varying vec2 vSt; uniform sampler2D tA,tB; uniform vec2 uS1,uS2; uniform float uPh, uAsp, uVeil; uniform vec2 uSunP,uPulse; uniform vec3 uCam;
+void main(){
+  vec2 st=(vSt-uCam.xy)/uCam.z; vec2 u=st*.5+.5, c=st*vec2(uAsp,1.);
+  vec2 w=vec2(sin(c.y*2.3+uPh)+.6*sin(c.x*3.1-uPh*2.+1.),cos(c.x*2.1-uPh)+.6*cos(c.y*2.9+uPh*2.+2.));
+  vec2 ua=(u-.5)*.94+.5+uS1+w*.0016, ub=(u-.5)*.94+.5+uS2-w.yx*.0034;
+  vec4 A=texture2D(tA,ua), B=texture2D(tB,ub);
+  vec3 col=vec3(.0024,.0031,.0098)+A.rgb*(1.-A.a*.35);
+  col=col*(1.-B.a*.78)+B.rgb*(1.-B.a*.80);
+  // 星雲の発光：場所ごとに位相をずらして、ゆっくり明滅
+  float l1=.5+.5*sin(c.x*1.7+c.y*2.3+uPulse.x), l2=.5+.5*sin(c.x*-2.6+c.y*1.4+uPulse.y);
+  col*=1.+uVeil*(.10+.34*l1*l2+.16*l2);
+  // 透明な光のヴェール：奥・中・手前で大きさと動く速さを変える
+  vec2 k=(st*.5); mat2 m1=mat2(.80,.60,-.60,.80), m2=mat2(.28,-.96,.96,.28);
+  vec3 v1=texture2D(tA,fract(abs(m1*k*.42+vec2(.48,.52)+uS2*1.6+w*.004))).rgb;
+  vec3 v2=texture2D(tA,fract(abs(m2*k*.30+vec2(.52,.47)-uS2*3.4-w*.009))).rgb;
+  vec3 v3=texture2D(tB,fract(abs(m1*k*.20+vec2(.50,.46)+uS2.yx*6.+w*.016))).rgb;
+  float sd=length((st-uSunP)*vec2(uAsp,1.));
+  col+=uVeil*((v1*vec3(.60,.70,1.25))*.42*(.5+l2)+v2*vec3(.95,.62,1.2)*.30*(.4+l1)+v3*vec3(.7,.75,1.2)*.22*l1)*(.30+.95*exp(-sd*1.3));
+  gl_FragColor=vec4(col,1.);
+}`;
+const STAR_VS = /* glsl */`
+attribute vec4 aS; attribute vec3 aC; uniform float uPx2,uTw,uTwA; uniform vec3 uCam; varying vec3 vC; varying float vB,vSz;
+void main(){ vC=aC; vB=aS.x>0.?1.:0.; float tw=1.+aS.w*uTwA*sin(uTw*floor(aS.z*9.+3.)+aS.z*91.);
+  vC*=aS.y*tw; vSz=max(abs(aS.x)*uPx2,1.6); vC*=min(1.,pow(abs(aS.x)*uPx2/1.6,2.)); gl_PointSize=vSz; gl_Position=vec4(position.xy*uCam.z+uCam.xy,0.,1.); }`;
+const STAR_FS = /* glsl */`
+precision highp float; varying vec3 vC; varying float vB,vSz;
+void main(){ vec2 p=gl_PointCoord*2.-1.; float r=length(p); float v;
+  if(vSz<9.) v=exp(-r*r*3.2);
+  else { float e=max(1.-r,0.); float sc=vSz*.5; vec2 a=abs(p)*sc;                 // 明るい星だけ、細い十字の光
+    v=exp(-r*r*sc*sc/5.5)*1.3 + e*e*e*(exp(-a.x*1.25)*.55/(1.+a.y*.32)+exp(-a.y*1.25)*.55/(1.+a.x*.32)) + .045*e*e*e*exp(-r*5.)*3.; }
+  gl_FragColor=vec4(vC*v,0.); }`;
+const SUN_FS = /* glsl */`
+precision highp float; varying vec2 vSt; uniform float uK,uBr;
+void main(){ float r=length(vSt); float e=max(1.-r,0.); e*=e;
+  vec3 c=vec3(1.,.90,.97)*(16.*exp(-pow(r/.011,2.))+2.2*exp(-r/.014));
+  c+=vec3(1.,.72,.92)*.95*exp(-r/.036)*e; c+=vec3(.62,.38,.98)*.145*exp(-r/.135)*e;
+  vec2 a=abs(vSt);
+  c+=vec3(.78,.66,1.)*.75*exp(-a.y/.0035)*exp(-a.x/.15)*e+vec3(.80,.62,1.)*.50*exp(-a.x/.0032)*exp(-a.y/.075)*e;
+  vec2 d=abs(vec2(vSt.x-vSt.y,vSt.x+vSt.y))*.7071; c+=vec3(.74,.55,1.)*.28*(exp(-d.x/.0028)*exp(-d.y/.095)+exp(-d.y/.0028)*exp(-d.x/.05))*e;
+  gl_FragColor=vec4(c*uK*uBr,0.); }`;
+
+/* ───────────── 仕上げ：ブルームと階調 ───────────── */
+const DOWN_FS = /* glsl */`
+precision highp float; varying vec2 vSt; uniform sampler2D tS; uniform vec2 uI; uniform float uFirst,uBase;
+vec3 s(vec2 o){ vec3 c=texture2D(tS,vSt*.5+.5+o*uI).rgb; c=min(max(c,0.),vec3(24.)); return uFirst>.5? c/(1.+max(c.r,max(c.g,c.b))*.10):c; }
+void main(){
+  vec3 c=s(vec2(0.))*.125+(s(vec2(-2,-2))+s(vec2(2,-2))+s(vec2(-2,2))+s(vec2(2,2)))*.03125
+   +(s(vec2(0,-2))+s(vec2(0,2))+s(vec2(-2,0))+s(vec2(2,0)))*.0625+(s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.125;
+  if(uFirst>.5){ float l=max(c.r,max(c.g,c.b)); c*=mix(uBase,1.,smoothstep(.34,1.5,l)); }
+  gl_FragColor=vec4(c,1.); }`;
+const UP_FS = /* glsl */`
+precision highp float; varying vec2 vSt; uniform sampler2D tS; uniform vec2 uI; uniform float uW;
+vec3 s(vec2 o){ return texture2D(tS,vSt*.5+.5+o*uI).rgb; }
+void main(){ vec3 c=s(vec2(0.))*4.+(s(vec2(1,0))+s(vec2(-1,0))+s(vec2(0,1))+s(vec2(0,-1)))*2.+s(vec2(1,1))+s(vec2(-1,1))+s(vec2(1,-1))+s(vec2(-1,-1));
+  gl_FragColor=vec4(c/16.*uW,1.); }`;
+
+/* 漂う発光粒子：奥は細かく遅く、手前は大きくぼけて少し速い。行き先は 1 周で元にもどる */
+const DUST_VS = `
+attribute vec4 aD; attribute vec3 aV; uniform float uP,uPx2,uAsp,uK; uniform vec3 uCam; uniform vec2 uSunP; varying vec3 vC; varying float vZ;
+void main(){
+  vec2 b=fract(position.xy+aV.xy*uP); vec2 e=smoothstep(vec2(0.),vec2(.12),b)*smoothstep(vec2(0.),vec2(.12),1.-b);
+  float z=aD.x, ph=aD.z*6.2832;
+  vec2 q=(b*2.-1.)*1.12+vec2(sin(6.2832*uP*aV.z+ph),cos(6.2832*uP*aV.z+ph*1.7))*(.006+.020*z);
+  q=q*mix(1.,uCam.z,z*1.6)+uCam.xy*(1.+2.5*z);
+  float tw=.62+.38*sin(6.2832*uP*floor(aV.z*5.+9.)+ph*3.);
+  float sd=length((q-uSunP)*vec2(uAsp,1.));
+  vec3 c=mix(vec3(.45,.62,1.),vec3(.84,.60,1.),aD.w); vC=c*aD.y*tw*e.x*e.y*(.40+1.5*exp(-sd*1.5))*uK; vZ=z;
+  gl_PointSize=max(mix(2.6,20.,z*z*z)*uPx2*(.7+.6*aD.z),1.5); gl_Position=vec4(q,0.,1.); }`;
+const DUST_FS = `
+precision highp float; varying vec3 vC; varying float vZ;
+void main(){ float r=length(gl_PointCoord*2.-1.); float a=exp(-r*r*4.5)*smoothstep(1.,.6,r), b=smoothstep(1.,.55,r)*(.55+.45*smoothstep(.2,.85,r))*.26;
+  gl_FragColor=vec4(vC*mix(a,b,smoothstep(.62,.85,vZ)),0.); }`;
+
+/* 光の筋：明るい所を、太陽から外へ向かって引きのばす（1/4 解像度・2 回に分けて） */
+const RAY_FS = `
+precision highp float; varying vec2 vSt; uniform sampler2D tS; uniform vec2 uSunP; uniform vec3 uDisc; uniform float uAsp,uLen,uFirst;
+void main(){
+  vec2 d=(uSunP-vSt)*uLen/12.; vec2 p=vSt; vec3 c=vec3(0.); float w=1.,W=0.;
+  for(int i=0;i<12;i++){ vec3 s=texture2D(tS,p*.5+.5).rgb;
+    if(uFirst>.5){ float r=length((p-uDisc.xy)*vec2(uAsp,1.)); s=min(s,vec3(5.))*mix(.10,1.,smoothstep(uDisc.z*.965,uDisc.z*1.01,r)); }
+    c+=s*w; W+=w; w*=.93; p+=d; }
+  gl_FragColor=vec4(c/W,1.); }`;
+
+/* 空間の光：太陽からの光芒・惑星を包む光・大気と太陽が向き合う縁のきらめき */
+const LIGHT_FS = `
+precision highp float; varying vec2 vSt; uniform sampler2D tR,tN; uniform vec2 uSunP; uniform vec3 uDisc,uPhs; uniform float uAsp,uRay,uAura,uFlare,uBr,uPul,uBack,uLimb;
+void main(){
+  vec2 A=vec2(uAsp,1.), v=(vSt-uSunP)*A; float r=length(v), a=atan(v.y,v.x);
+  vec2 q=(vSt-uDisc.xy)*A; float R=uDisc.z, dr=length(q)/R; vec2 qn=q/max(length(q),1e-4);
+  vec2 sn=normalize((uSunP-uDisc.xy)*A); float face=dot(qn,sn), sg=length((uSunP-uDisc.xy)*A)/R;
+  float scale=min(uAsp,1.)*.35+.65;
+  // 角度ごとの濃淡を重ねた光芒
+  float s1=.5+.5*sin(a*7.+uPhs.x+1.3*sin(a*3.-uPhs.y)), s2=.5+.5*sin(a*17.-uPhs.y*2.+1.1*sin(a*5.+uPhs.x)), s3=.5+.5*sin(a*41.+uPhs.z+2.*sin(a*9.));
+  float s4=.5+.5*sin(a*2.-uPhs.x+2.2), s5=.5+.5*sin(a*4.+uPhs.y+.6);
+  float sh=(pow(s1,2.4)*(.35+.65*s2)*(.70+.30*s3)*.85+.20*pow(s2,4.)+.16*s5)*(.22+1.05*s4*s4+.35*s5);
+  float far=exp(-r/(.50*scale))*smoothstep(.0,.20,r);
+  float over=smoothstep(1.03,.94,dr);                                   // 惑星の手前にかかる分はうすく
+  float dense=.45+2.6*dot(texture2D(tN,vSt*.47+.5).rgb,vec3(.5))*(1.-over);
+  vec3 ray=mix(vec3(.82,.70,1.),vec3(.34,.48,1.),smoothstep(.1,1.1,r))*sh*far*mix(.44,.135,over)*dense;
+  ray+=texture2D(tR,vSt*.5+.5).rgb*vec3(.80,.80,1.18)*mix(.95,.22,over);
+  vec3 c=ray*uRay*uBr;
+  // 惑星を包む、ひろく柔らかな光
+  float o=max(dr-1.,0.), lit=.10+mix(.90,.62,uBack)*pow(.5+.5*face,1.7);
+  vec3 au=vec3(.20,.46,1.)*exp(-o/.030)*.62+vec3(.22,.26,1.)*exp(-o/.090)*.150+vec3(.34,.22,.95)*exp(-o/.26)*.030;
+  float inn=exp(-max(1.-dr,0.)/.026);
+  c+=au*lit*mix(1.,inn*.62,step(dr,1.))*uAura*uPul;
+  // 太陽に向いた縁：大気がレンズになって光があふれる
+  float an=acos(clamp(face,-1.,1.)), g=abs(dr-1.004);
+  c+=(vec3(.66,.80,1.)*exp(-g/.012)*exp(-an*an/.18)*.62+vec3(.50,.44,1.)*exp(-g/.060)*exp(-an*an/.10)*.28)*uFlare*uLimb*uPul*smoothstep(2.6,1.2,sg);
+  gl_FragColor=vec4(c,1.); }`;
+
+/* 仕上げ：1 回の描画で、色収差 → 光の合成 → フレア → 色調 → 周辺減光 → 粒子 */
+const FINAL_FS = `
+precision highp float; varying vec2 vSt; uniform sampler2D tS,tB,tL; uniform vec2 uSunP; uniform vec3 uDisc; uniform vec2 uGs;
+uniform float uFade,uBloom,uAsp,uCA,uVig,uGrain,uGrade,uFlare,uBr,uGrPx;
+vec3 curve(vec3 x){ return (x*(2.43*x+.06))/(x*(2.36*x+.62)+.13); }
+float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float disc(vec2 p,vec2 c,float r,float s){ return smoothstep(r,r*(1.-s),length(p-c)); }
+void main(){
+  vec2 A=vec2(uAsp,1.), v=vSt; float e=dot(v,v)*.5;
+  // 色収差：中央は 0、外側ほど強い
+  vec2 ca=v*uCA*.0030*e*smoothstep(.10,1.,e); vec2 u=v*.5+.5;
+  vec3 s; vec3 m=texture2D(tS,u).rgb;
+  if(uCA>.001){ vec3 a=texture2D(tS,u-ca).rgb,b=texture2D(tS,u-ca*.45).rgb,c2=texture2D(tS,u+ca*.45).rgb,d=texture2D(tS,u+ca).rgb;
+    s=vec3(a.r*.62+b.r*.38, (b.g+m.g+c2.g)/3., d.b*.62+c2.b*.38); } else s=m;
+  s=max(s,0.);
+  vec3 B=vec3(texture2D(tB,u-ca*2.5).r,texture2D(tB,u).g,texture2D(tB,u+ca*2.5).b);
+  vec3 Lg=texture2D(tL,u).rgb;
+  float dr=length((v-uDisc.xy)*A)/uDisc.z, in_=smoothstep(1.,.80,dr);
+
+  // 本体はしっかり階調をつけ、光はスクリーンで重ねる。白い雲の模様が残る
+  vec3 c=max(s*.90-.0035,0.); float l=dot(c,vec3(.25,.60,.15)); c=max(mix(vec3(l),c,1.14),0.);
+  c=curve(c*mix(1.,.86,in_)); c=mix(c,c*c*(3.-2.*c),.42);
+  vec3 g=B*uBloom*vec3(.84,.88,1.24)*mix(1.,.50,in_)+Lg;
+
+  // レンズフレア：太陽と画面中央を結ぶ線上の反射
+  vec3 F=vec3(0.); vec2 sp=uSunP*A, p=v*A; float k=min(uAsp,1.)*.55+.45;
+  vec2 ax=-sp;
+  F+=vec3(.20,.26,.95)*disc(p,sp+ax*.46,.050*k,.5)*.15;
+  F+=vec3(.50,.24,.90)*disc(p,sp+ax*.66,.026*k,.6)*.22;
+  F+=vec3(.16,.50,.95)*disc(p,sp+ax*1.34,.085*k,.30)*(.35+.65*smoothstep(.02,.085*k,length(p-sp-ax*1.34)))*.075;
+  F+=vec3(.58,.28,.95)*disc(p,sp+ax*1.62,.040*k,.5)*.13;
+  F+=vec3(.20,.30,.95)*disc(p,sp+ax*2.05,.19*k,.22)*(.2+.8*smoothstep(.05,.19*k,length(p-sp-ax*2.05)))*.070;
+  float rs=length(p-sp), rg=(rs-.43*k)/.030;                                          // 虹色の輪
+  float side=.35+.65*smoothstep(-.4,1.,dot(normalize(p-sp),normalize(ax)));
+  F+=vec3(exp(-(rg-.8)*(rg-.8)),exp(-rg*rg)*.8,exp(-(rg+.8)*(rg+.8))*1.4)*.034*side;
+  float y=abs(p.y-sp.y), x=abs(p.x-sp.x);                                             // 横にのびる光条
+  F+=vec3(.26,.40,1.)*(exp(-y/.0042)*.40+exp(-y/.022)*.10)*exp(-x/(.62*k));
+  F+=vec3(.62,.48,1.)*exp(-rs/.105)*.36+vec3(.40,.30,1.)*exp(-rs/.30)*.085;
+  g+=F*uFlare*uBr*mix(1.,.72,in_);
+  g=max(g-.010,0.); g=1.-exp(-g*1.12); c=c+g*(1.-c*.94);
+
+  // 色調：暗部は深い紺、中間は青と紫、明部は青白〜ラベンダー
+  float L=dot(c,vec3(.24,.62,.14)); vec3 t=c;
+  t=vec3(dot(t,vec3(.90,.02,.10)),dot(t,vec3(.02,.89,.07)),dot(t,vec3(.02,.12,.98)));
+  t=max(mix(vec3(L),t,1.30),0.);
+  vec3 tone=mix(vec3(.62,.80,1.28),vec3(.90,.96,1.15),smoothstep(.03,.42,L)); tone=mix(tone,vec3(.985,1.00,1.05),smoothstep(.50,.95,L));
+  t*=tone; t+=vec3(.018,.006,.040)*smoothstep(.03,.30,L)*smoothstep(.85,.35,L);
+  t=mix(t,t*t*(3.-2.*t),.34); t+=vec3(.0010,.0014,.0052)*(1.-smoothstep(0.,.1,L));
+  c=mix(c,t,uGrade);
+
+  float vg=dot(v*vec2(.92,.96),v*vec2(.92,.96)); c*=mix(1.,1.-.80*smoothstep(.45,2.05,vg),uVig);
+  c=clamp(c*uFade,0.,1.); c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
+  vec2 gp=floor(gl_FragCoord.xy/uGrPx)+uGs; float lu=dot(c,vec3(.3,.6,.1));
+  vec3 gr=vec3(h(gp),h(gp+37.3),h(gp+91.1))+vec3(h(gp+13.7),h(gp+53.9),h(gp+71.3))-1.; gr=mix(vec3(gr.g),gr,.35);
+  c+=gr*uGrain*.034*(.35+.65*smoothstep(0.,.25,lu))*(1.-.60*lu)*uFade;
+  c+=(h(gl_FragCoord.xy)+h(gl_FragCoord.xy+71.7)-1.)/255.;
+  gl_FragColor=vec4(c,1.); }`;
+
+
+/* ── 映像効果の強さ（1 = 標準、0 = なし）。画面の長押し、または E キーで調整できる ── */
+const FXD={bloom:1,atmo:1,flare:1,rays:1,ca:1,grade:1,vignette:1,grain:1,dust:1,nebula:1,camera:1,city:1,time:1}, FX={...FXD};
+try{ const s=JSON.parse(localStorage.getItem('azure_fx')||'{}'); for(const k in FXD) if(Number.isFinite(s[k])) FX[k]=Math.min(k==='time'?60:2,Math.max(0,s[k])); }catch(e){}
+const V2=THREE.Vector2, V3=THREE.Vector3, TAU=Math.PI*2;
+const canvas=document.getElementById('c');
+const lost=()=>{document.getElementById('err').style.display='grid'};
+let renderer;
+try{ renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance'}); }
+catch(e){ lost(); throw e; }
+const gl=renderer.getContext();
+if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float')) lost();
+renderer.autoClear=false; renderer.toneMapping=THREE.NoToneMapping; renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
+renderer.info.autoReset=false;
+
+const mobile=matchMedia('(pointer:coarse)').matches && Math.min(screen.width,screen.height)<900;
+const Q={ cap: mobile?2.6e6:5.2e6, cloudSteps: mobile?12:18, atmoSteps: mobile?12:18, face:0, scale:1 };
+
+/* ── 構図：画面の形に合わせて、惑星の大きさと位置を決める ── */
+const D=4.2, mix=(a,b,t)=>a+(b-a)*t, sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+function layout(asp){
+  const t=sm(.62,1.45,asp);                       // 0 = 縦長、1 = 横長
+  const diam=mix(1.46*asp, Math.min(1.20,.80*asp), t);      // 画面の高さに対する直径
+  return { diam, cx:mix(.22,.07,t), cy:mix(-.03,-.235,t),    // 中心（NDC）
+    sun: new V2(mix(-.62,-.735,t), mix(.735,.665,t)), ang:-mix(1.10,.46,t), off:new V2(mix(-.06,0,t),mix(.0,.06,t)) };
+}
+const L=new V3(-.66,.47,.585).normalize();        // 左上・やや手前からの太陽光
+const cam=new THREE.PerspectiveCamera(30,1,.1,50); cam.position.set(0,0,D); cam.updateMatrixWorld();
+
+const tri=new THREE.BufferGeometry(); tri.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
+const quadS=new THREE.Scene(), quadM=new THREE.Mesh(tri); quadM.frustumCulled=false; quadS.add(quadM); const quadC=new THREE.Camera();
+const pass=(fs,u,x={})=>new THREE.ShaderMaterial({vertexShader:BAKE_VS,fragmentShader:fs,uniforms:u,depthTest:false,depthWrite:false,...x});
+function blit(m,rt,face=0){ quadM.material=m; renderer.setRenderTarget(rt,face); renderer.render(quadS,quadC); }
+
+/* ── 自転：地表と雲は別々の速さ ── */
+const tiltQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(.36,0,-.30));
+let SPIN0=1.5, CLD0=0;
+const qT=new THREE.Quaternion(), mT=new THREE.Matrix4(), Y=new V3(0,1,0);
+function worldToObj(angle,out){ qT.setFromAxisAngle(Y,angle).premultiply(tiltQ).invert(); mT.makeRotationFromQuaternion(qT); return out.setFromMatrix4(mT); }
+
+/* ── 細部ノイズ（継ぎ目のない 3D テクスチャ） ── */
+function volume(N){
+  const data=new Uint8Array(N*N*N*4);
+  const grad=(P,seed)=>{ const g=new Float32Array(P*P*P*3); let s=seed; const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296*2-1}; for(let i=0;i<g.length;i++) g[i]=r(); return g; };
+  const layer=(P,seed)=>{ const g=grad(P,seed), out=new Float32Array(N*N*N), k=P/N; const w=new Float32Array(N),f=new Float32Array(N),a=new Int32Array(N),b=new Int32Array(N);
+    for(let i=0;i<N;i++){const x=(i+.5)*k,j=Math.floor(x);f[i]=x-j;w[i]=f[i]**3*(f[i]*(f[i]*6-15)+10);a[i]=j%P;b[i]=(j+1)%P;}
+    const dt=(x,y,z,fx,fy,fz)=>{const o=(x+P*(y+P*z))*3;return g[o]*fx+g[o+1]*fy+g[o+2]*fz};
+    for(let z=0,o=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++,o++){const X=f[x],Yy=f[y],Z=f[z],u=w[x],v=w[y],t=w[z];
+      const l=(p,q,s)=>p+(q-p)*s;
+      out[o]=l(l(l(dt(a[x],a[y],a[z],X,Yy,Z),dt(b[x],a[y],a[z],X-1,Yy,Z),u),l(dt(a[x],b[y],a[z],X,Yy-1,Z),dt(b[x],b[y],a[z],X-1,Yy-1,Z),u),v),
+               l(l(dt(a[x],a[y],b[z],X,Yy,Z-1),dt(b[x],a[y],b[z],X-1,Yy,Z-1),u),l(dt(a[x],b[y],b[z],X,Yy-1,Z-1),dt(b[x],b[y],b[z],X-1,Yy-1,Z-1),u),v),t);}
+    return out; };
+  for(let c=0;c<3;c++){ const A=layer(5,77+c*31),B=layer(10,177+c*13),C=layer(20,277+c*57);
+    for(let i=0;i<A.length;i++){ let v= c===1 ? 1-2.2*(Math.abs(A[i])+.5*Math.abs(B[i])+.25*Math.abs(C[i]))/1.75*1.6 : .5+.75*(A[i]+.55*B[i]+.3*C[i]); data[i*4+c]=Math.max(0,Math.min(255,v*255)); } }
+  const t=new THREE.Data3DTexture(data,N,N,N); t.format=THREE.RGBAFormat; t.type=THREE.UnsignedByteType; t.wrapS=t.wrapT=t.wrapR=THREE.RepeatWrapping;
+  t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.unpackAlignment=1; t.needsUpdate=true; return t;
+}
+
+/* ── 低気圧の配置（最初の画面で見ばえのする位置に大きな渦を置く） ── */
+const toObj=(x,y)=>{ const p=new V3(x,y,Math.sqrt(Math.max(0,1-x*x-y*y))), m=worldToObj(CLD0,new THREE.Matrix3()); return p.applyMatrix3(m).normalize(); };
+const VORT=[ [toObj(.17,.63),.36,1], [toObj(-.55,-.23),.30,-1], [toObj(.60,.30),.17,1], [toObj(.18,-.66),.27,-1] ];
+{ let s=424242; const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+  while(VORT.length<14){ const la=(r()<.5?-1:1)*(.32+.62*r()), lo=r()*TAU, v=new V3(Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo));
+    const rad=.12+.22*r()*r()+.05; if(VORT.every(o=>o[0].angleTo(v)>(o[1]+rad)*1.05)||r()<.002) VORT.push([v,rad,v.y>0?1:-1]); } }
+const uV={ uVort:{value:VORT.map(v=>new THREE.Vector4(v[0].x,v[0].y,v[0].z,v[1]))}, uSpin:{value:VORT.map((v,i)=>(v[0].y>=0?1:-1)*[1,.95,.8,1,.72,1.05,.85,.65,.95,.78,1.08,.7,.9,.8][i])} };
+
+/* ── 共有する値 ── */
+const U={ uL:{value:L}, uSun:{value:new V3(1.,.965,.93).multiplyScalar(4.9)}, uAmb:{value:new V3(.060,.088,.235)}, uNight:{value:new V3(.018,.025,.080)},
+  uSurf:{value:new THREE.Matrix3()}, uCld:{value:new THREE.Matrix3()}, uPx:{value:.001}, uFaceN:{value:1024}, uReady:{value:0}, uSway:{value:0}, uT:{value:0}, uT2:{value:0},
+  tAlb:{value:null}, tNrm:{value:null}, tCloud:{value:null}, tWind:{value:null}, tCity:{value:null}, uCity:{value:1}, tVol:{value:null}, uGlow:{value:.85}, uBreath:{value:.11}, uHalo:{value:1} };
+const SC=new THREE.Scene();
+const skyU={tA:{value:null},tB:{value:null},uS1:{value:new V2()},uS2:{value:new V2()},uPh:{value:0},uAsp:{value:1},uSunP:{value:new V2()},uVeil:{value:1},uPulse:{value:new V2()},uCam:{value:new V3(0,0,1)}};
+const sky=new THREE.Mesh(tri,pass(SKY_FS,skyU)); sky.frustumCulled=false; sky.renderOrder=0; SC.add(sky);
+const ADD={transparent:true,depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor};
+const PRE={transparent:true,depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor};
+const starU={uPx2:{value:1},uTw:{value:0},uTwA:{value:1.7},uCam:skyU.uCam};
+const stars=new THREE.Points(new THREE.BufferGeometry(),new THREE.ShaderMaterial({vertexShader:STAR_VS,fragmentShader:STAR_FS,uniforms:starU,...ADD})); stars.frustumCulled=false; stars.renderOrder=1; SC.add(stars);
+const sunU={uK:{value:1},uBr:{value:1},uC:{value:new V2()},uR:{value:new V2()}};
+const sunM=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({vertexShader:`varying vec2 vSt; uniform vec2 uC,uR; void main(){ vSt=position.xy; gl_Position=vec4(uC+position.xy*uR,0.,1.); }`,fragmentShader:SUN_FS,uniforms:sunU,...ADD}));
+sunM.frustumCulled=false; sunM.renderOrder=2; SC.add(sunM);
+// 球はレイヤーごとに別のメッシュ。輪郭と交点は画素ごとに正確に計算する
+const shell=(r,fs,order,o,x={})=>{ const m=new THREE.Mesh(new THREE.IcosahedronGeometry(r,24),new THREE.ShaderMaterial({vertexShader:LAYER_VS,fragmentShader:fs,uniforms:{...U,...x},side:THREE.FrontSide,...o})); m.renderOrder=order; m.frustumCulled=false; SC.add(m); return m; };
+const NORM={transparent:true,depthTest:false,depthWrite:false};
+const ocean=shell(1.012,OCEAN_FS,3,NORM), land=shell(1.012,LAND_FS,4,NORM);
+const cloud=shell(1.030,CLOUD_LAYER_FS,5,PRE,{uSteps:{value:Q.cloudSteps}}), atmo=shell(1.095,ATMO_FS,6,PRE,{uSteps:{value:Q.atmoSteps}});
+const sunNow=new V2(), discNow=new V3();            // ゆれをふくめた、いまの太陽と惑星の位置
+const dustU={uP:{value:0},uPx2:{value:1},uAsp:skyU.uAsp,uK:{value:1},uCam:skyU.uCam,uSunP:{value:sunNow}};
+const dust=new THREE.Points(new THREE.BufferGeometry(),new THREE.ShaderMaterial({vertexShader:DUST_VS,fragmentShader:DUST_FS,uniforms:dustU,...ADD})); dust.frustumCulled=false; dust.renderOrder=7; SC.add(dust);
+{ let s=31337; const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}, n=mobile?420:760, p=[],d=[],v=[], iv=m=>Math.round((r()*2-1)*m);
+  for(let i=0;i<n;i++){ const z= i<n*.035 ? .78+.22*r() : Math.pow(r(),1.6)*.72; p.push(r(),r(),0); d.push(z, z>.75?.16+.20*r():.10+.55*r()*r(), r(), r()); v.push(iv(1+4*z)+(z>.4?1:0), 1+Math.round(3*z*r()), 1+Math.round(3*r())); }
+  const g=dust.geometry; g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('aD',new THREE.Float32BufferAttribute(d,4)); g.setAttribute('aV',new THREE.Float32BufferAttribute(v,3)); }
+const layers={dust,sky,stars,sunM,ocean,land,cloud,atmo};
+
+/* ── 星 ── */
+function buildStars(asp,lay){
+  let s=99173; const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+  const pos=[],S=[],C=[]; const c=Math.cos(lay.ang),sn=Math.sin(lay.ang), k=asp<1?1.5:1;
+  const N=Math.round(15000*Math.max(.8,Math.min(1.6,asp<1?1/asp*.55:asp*.62)));
+  for(let i=0;i<N;i++){ const x=r()*2-1,y=r()*2-1; const px=x*asp*k-lay.off.x,py=y*k-lay.off.y, b=sn*px+c*py, inb=Math.exp(-((b/.30)**2));
+    if(r()>.34+.66*inb) continue;
+    const m=r(), mag=Math.pow(m,26), big=i<24;
+    const size= big ? 22+34*r()*r() : 1.2+1.1*r()+3.2*mag, br= big ? .5+.9*r() : .03+.16*m**6+1.1*mag;
+    const t=r(); let col= t<.45?[.60,.72,1]:t<.72?[1,.97,.95]:t<.88?[.74,.55,1]:[1,.80,.74];
+    pos.push(x,y,0); S.push(size,br,r(),big?.10:.22*r()); C.push(...col); }
+  const g=stars.geometry; g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aS',new THREE.Float32BufferAttribute(S,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(C,3));
+}
+
+/* ── 描画先 ── */
+const HF={type:THREE.HalfFloatType,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter};
+let main=new THREE.WebGLRenderTarget(4,4,HF); const LV=7, downs=[],ups=[]; for(let i=0;i<LV;i++){downs.push(new THREE.WebGLRenderTarget(4,4,HF)); ups.push(new THREE.WebGLRenderTarget(4,4,HF));}
+const downM=pass(DOWN_FS,{tS:{value:null},uI:{value:new V2()},uFirst:{value:0},uBase:{value:.07}}), upM=pass(UP_FS,{tS:{value:null},uI:{value:new V2()},uW:{value:1}}),
+  addM=pass(UP_FS,{tS:{value:null},uI:{value:new V2()},uW:{value:1}},{transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor});
+const rayA=new THREE.WebGLRenderTarget(4,4,HF), rayB=new THREE.WebGLRenderTarget(4,4,HF), lightT=new THREE.WebGLRenderTarget(4,4,HF);
+const bright={value:1}, pulse={value:1}, uSP={value:sunNow}, uDC={value:discNow}, uFl={value:1};
+const rayU={tS:{value:null},uSunP:uSP,uDisc:uDC,uAsp:skyU.uAsp,uLen:{value:.8},uFirst:{value:1}}, rayM=pass(RAY_FS,rayU);
+const ligU={tR:{value:null},tN:{value:null},uSunP:uSP,uDisc:uDC,uPhs:{value:new V3()},uAsp:skyU.uAsp,uRay:{value:1},uAura:{value:1},uFlare:uFl,uBr:bright,uPul:pulse,uBack:{value:0},uLimb:{value:1}}, ligM=pass(LIGHT_FS,ligU);
+const finU={tS:{value:null},tB:{value:null},tL:{value:lightT.texture},uFade:{value:0},uBloom:{value:.2},uAsp:skyU.uAsp,uSunP:uSP,uDisc:uDC,uCA:{value:1},uVig:{value:1},uGrain:{value:1},uGrade:{value:1},uFlare:uFl,uBr:bright,uGs:{value:new V2()},uGrPx:{value:1}}; const finM=pass(FINAL_FS,finU);
+
+let nebA,nebB,W=0,H=0,asp=1,nebKey='',lay;
+/* ── カメラ：位置は固定のまま、ごくゆるい寄りと、息づかいほどのゆれ ── */
+const camS={z:1,x:0,y:0};
+/* ── 昼と夜：太陽が惑星のまわりを巡る（DAY 秒で 1 日）。0 = 最初の昼、約 1/3 で真夜中、そのあと右上から夜明け ── */
+const DAY=360, A0=Math.atan2(.66,.585), sunS={ph:0,vis:1,back:0,edge:0};
+const KB=[0,35,80,126,155,180], KR=[0,1,1.17,1.41,2.1,3.4];         // 光の当たる角度 → 画面での惑星中心からの距離（半径＝1）
+const KM=KB.map((_,i)=>i===0?KR[1]/35:i===5?(KR[5]-KR[4])/25:(()=>{const a=(KR[i]-KR[i-1])/(KB[i]-KB[i-1]),b=(KR[i+1]-KR[i])/(KB[i+1]-KB[i]);return 2*a*b/(a+b)})());
+function track(b){ let i=0; while(i<4&&b>KB[i+1]) i++; const h=KB[i+1]-KB[i],t=(b-KB[i])/h,u=1-t; return (1+2*t)*u*u*KR[i]+t*u*u*h*KM[i]+t*t*(3-2*t)*KR[i+1]-t*t*u*h*KM[i+1]; }
+const sunP=new V2();
+function moveSun(){
+  const a=A0+sunS.ph*TAU, g=-Math.cos(a), w=sm(.62,1.45,asp),
+    y=mix(mix(mix(.47,.545,sm(.1,.75,g)),.26,sm(.86,1,g)), mix(.47,.26,sm(.2,1,g)), w), k=Math.sqrt(1-y*y); L.set(-Math.sin(a)*k,y,Math.cos(a)*k);
+  const beta=Math.acos(Math.max(-1,Math.min(1,-L.z)))*180/Math.PI, rho=track(beta);
+  // 最初の構図（lay.sun）とぴったり重なるよう、昼の側だけ角度と距離を合わせる
+  const sx=(lay.sun.x-lay.cx)*asp, sy=lay.sun.y-lay.cy, t=sm(35,120,beta), left=sm(.25,-.45,L.x);
+  const k0=Math.hypot(sx,sy)/lay.diam/track(Math.acos(-.585/Math.hypot(.66,.47,.585))*180/Math.PI), th=Math.atan2(L.y,L.x)+(Math.atan2(sy,sx)-Math.atan2(.47,-.66))*t*left;
+  const R=lay.diam*rho*mix(1,k0,t); sunP.set(lay.cx+Math.cos(th)*R/asp,lay.cy+Math.sin(th)*R);
+  sunS.vis=sm(.965,1.03,rho)*(1-sm(1.75,2.5,rho)); sunS.back=sm(95,30,beta); sunS.edge=sm(.55,.97,rho)*(1-sm(1.0,1.30,rho));
+}
+function aim(){
+  moveSun(); const tf=1/Math.sqrt(D*D-1)/(lay.diam*camS.z), cx=lay.cx*(1+(camS.z-1)*.6)+camS.x/asp, cy=lay.cy-lay.diam*(camS.z-1)*.92*sm(.62,1.45,asp)+camS.y;   // 横画面では上の縁を切らずに寄る
+  cam.fov=2*Math.atan(tf)*180/Math.PI; cam.aspect=asp; cam.updateProjectionMatrix();
+  cam.projectionMatrix.elements[8]=-cx; cam.projectionMatrix.elements[9]=-cy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); U.uPx.value=2*tf/H;
+  const sz=1+(camS.z-1)*.30; skyU.uCam.value.set(camS.x/asp*.35,camS.y*.35,sz);
+  sunNow.set(sunP.x*sz+camS.x/asp*.35,sunP.y*sz+camS.y*.35); sunU.uC.value.copy(sunNow); skyU.uSunP.value.copy(sunP); discNow.set(cx,cy,lay.diam*camS.z);
+}
+function bakeNebula(){
+  const key=asp.toFixed(2); if(key===nebKey) return; nebKey=key;
+  const px=mobile?1400:2048, w=asp>1?px:Math.round(px*asp), h=asp>1?Math.round(px/asp):px;
+  nebA?.dispose(); nebB?.dispose(); nebA=new THREE.WebGLRenderTarget(w,h,HF); nebB=new THREE.WebGLRenderTarget(w,h,HF);
+  const k=asp<1?1.5:1; const m=pass(NEB_FS,{uExt:{value:new V2(asp*k,k)},uAng:{value:lay.ang},uLayer:{value:0},uOff:{value:lay.off}});
+  blit(m,nebA); m.uniforms.uLayer.value=1; blit(m,nebB); renderer.setRenderTarget(null); m.dispose();
+  skyU.tA.value=nebA.texture; skyU.tB.value=nebB.texture; buildStars(asp,lay);
+}
+let nebT;
+function resize(first){
+  const cw=innerWidth,ch=innerHeight; if(!cw||!ch) return; let pr=Math.min(devicePixelRatio||1,mobile?2.5:2); pr=Math.min(pr,Math.sqrt(Q.cap/(cw*ch)))*Q.scale;
+  renderer.setPixelRatio(pr); renderer.setSize(cw,ch,false); const s=renderer.getDrawingBufferSize(new V2()); W=s.x;H=s.y; asp=cw/ch; lay=layout(asp);
+  main.setSize(W,H); let w=W,h=H; for(let i=0;i<LV;i++){ w=Math.max(2,w>>1);h=Math.max(2,h>>1); downs[i].setSize(w,h); ups[i].setSize(w,h); }
+  const qw=Math.max(2,W>>2),qh=Math.max(2,H>>2); for(const t of [rayA,rayB,lightT]) t.setSize(qw,qh);
+  aim(); finU.uGrPx.value=Math.max(1,Math.round(pr*.8)); dustU.uPx2.value=H/(asp<1?1150:1000);
+  starU.uPx2.value=H/(asp<1?1500:1000); skyU.uAsp.value=asp;
+  const R=asp<1?1.5*asp:1.05; sunU.uR.value.set(R/asp,R); 
+  clearTimeout(nebT); if(first) bakeNebula(); else nebT=setTimeout(bakeNebula,250);
+}
+
+/* ── 焼き込み：1 フレームに少しずつ進める ── */
+function makeCube(N,mip=true){ const rt=new THREE.WebGLCubeRenderTarget(N,{type:THREE.UnsignedByteType,format:THREE.RGBAFormat,depthBuffer:false,generateMipmaps:false,minFilter:mip?THREE.LinearMipmapLinearFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+  rt.texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); rt.scissorTest=true; return rt; }
+const jobs=[]; let perFrame=1,total=1;
+function planBake(){
+  const Rpx=lay.diam*H/2/Q.scale; let N=Q.face||(Rpx>820?2048:Rpx>560?1536:1024); N=Math.min(N,mobile?1536:2048,renderer.capabilities.maxCubemapSize); Q.face=N; U.uFaceN.value=N;
+  const oct=N>=2048?13:12, f={value:0}, o={value:oct};
+  const set=(key,fs,u,n)=>{ const rt=makeCube(n), m=pass(fs,{uFace:f,uOct:o,...u}), T=Math.min(n,512);
+    for(let face=0;face<6;face++) for(let y=0;y<n;y+=T) for(let x=0;x<n;x+=T){ const last=face===5&&y+T>=n&&x+T>=n;
+      jobs.push(()=>{ f.value=face; rt.scissor.set(x,y,T,T); rt.viewport.set(0,0,n,n); rt.texture.generateMipmaps=last; blit(m,rt,face); if(last){ U[key].value=rt.texture; m.dispose(); } }); } };
+  set('tWind',WIND_FS,uV,256); set('tCloud',CLOUD_FS,{...uV,uTexel:{value:2/N}},N); set('tAlb',SURF_ALBEDO_FS,{},N); set('tCity',CITY_FS,{uTexel:{value:2/N}},N); set('tNrm',SURF_NORMAL_FS,{uTexel:{value:2/N}},N); total=jobs.length;
+}
+
+/* ── 時間：すべて周期関数か回転なので、どこまで眺めても切れ目がない ── */
+let time=0,last=0,ready=0,fade=0,baked=false;
+const ROT=TAU/2400, CROT=TAU/1900, per=(T)=>time%T/T*TAU;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function update(dt){
+  time+=dt; if(baked) sunS.ph=(sunS.ph+dt*FX.time/DAY+1)%1; U.uCity.value=FX.city; worldToObj(SPIN0+(time*ROT)%TAU,U.uSurf.value); worldToObj(CLD0+(time*CROT)%TAU,U.uCld.value);
+  U.uSway.value=-.034*Math.cos(per(520)); U.uT.value=(time/900)%1; U.uT2.value=per(46);
+  U.uGlow.value=.85*(1+.045*Math.sin(per(31))+.025*Math.sin(per(73)));
+  skyU.uPh.value=per(150); skyU.uS1.value.set(.0040*Math.sin(per(260)),.0026*Math.cos(per(260))); skyU.uS2.value.set(-.0085*Math.sin(per(340)),.0055*Math.sin(per(340)+.8));
+  starU.uTw.value=per(60);
+  bright.value=1+.075*Math.sin(per(19))+.045*Math.sin(per(43))+.02*Math.sin(per(7)); sunU.uBr.value=bright.value;
+  pulse.value=1+.15*Math.sin(per(27))+.06*Math.sin(per(61)); U.uHalo.value=(1+.75*FX.atmo)*pulse.value;
+  skyU.uPulse.value.set(per(58),-per(83)); skyU.uVeil.value=FX.nebula; dustU.uP.value=(time%1400)/1400; dustU.uK.value=FX.dust*3.4;
+  ligU.uPhs.value.set(per(210),per(330),-per(140)); ligU.uRay.value=FX.rays; ligU.uAura.value=FX.atmo; uFl.value=FX.flare;
+  finU.uBloom.value=.23*FX.bloom; finU.uCA.value=FX.ca; finU.uVig.value=FX.vignette; finU.uGrain.value=FX.grain; finU.uGrade.value=Math.min(1.35,FX.grade);
+  const gs=Math.floor(time*16); finU.uGs.value.set((gs*127)%911,(gs*311)%877);
+  const c=FX.camera*(calm?0:1); camS.z=1+c*.021*(1-Math.cos(per(170))); camS.x=c*(.0030*Math.sin(per(23))+.0018*Math.sin(per(13)+1)); camS.y=c*(.0026*Math.sin(per(29)+.7)+.0014*Math.sin(per(11))); aim();
+  // 夜は目が慣れて、淡い月明かりで雲と大陸がうっすら見える。真正面からの光は少しおさえる
+  U.uNight.value.set(.018+.010*sunS.back,.025+.016*sunS.back,.080+.022*sunS.back); U.uSun.value.set(1,.965,.93).multiplyScalar(4.9*(1-.22*sm(.6,.9,L.z)));
+  ligU.uBack.value=sunS.back; ligU.uLimb.value=bright.value*(.10+.90*sunS.vis+1.5*sunS.edge); bright.value*=sunS.vis; skyU.uVeil.value*=1+.5*sunS.back;
+  if(baked){ ready=Math.min(1,ready+dt/5.5); U.uReady.value=ready*ready*(3-2*ready); } fade=Math.min(1,fade+dt/2.4); finU.uFade.value=fade*fade*(3-2*fade);
+}
+function draw(){
+  renderer.info.reset(); ocean.visible=true; land.visible=cloud.visible=baked;
+  renderer.setRenderTarget(main); renderer.render(SC,cam);
+  let src=main; for(let i=0;i<LV;i++){ downM.uniforms.tS.value=src.texture; downM.uniforms.uI.value.set(1/src.width,1/src.height); downM.uniforms.uFirst.value=i?0:1; blit(downM,downs[i]); src=downs[i]; }
+  const w=[.55,.75,.95,1.0,.95,.80,.60]; let up=downs[LV-1], uw=w[LV-1];
+  for(let i=LV-2;i>=0;i--){ upM.uniforms.tS.value=downs[i].texture; upM.uniforms.uI.value.set(0,0); upM.uniforms.uW.value=w[i]; blit(upM,ups[i]);
+    addM.uniforms.tS.value=up.texture; addM.uniforms.uI.value.set(1/up.width,1/up.height); addM.uniforms.uW.value=uw; blit(addM,ups[i]); up=ups[i]; uw=1; }
+  rayU.tS.value=downs[1].texture; rayU.uFirst.value=1; rayU.uLen.value=.80; blit(rayM,rayA);
+  rayU.tS.value=rayA.texture; rayU.uFirst.value=0; rayU.uLen.value=.80/12; blit(rayM,rayB);
+  ligU.tR.value=rayB.texture; ligU.tN.value=nebA.texture; blit(ligM,lightT);
+  finU.tS.value=main.texture; finU.tB.value=up.texture; blit(finM,null);
+}
+/* ── 重いときは、気づかれない程度に解像度をさげる ── */
+let acc=0,cnt=0,settle=0,prev=0,keep=false;
+function adapt(ms){ if(!baked||ready<1||document.hidden) return; if(++settle<30) return; if(ms>200) return; acc+=ms; if(++cnt<50) return; const a=acc/cnt; acc=cnt=0; if(keep) return;
+  // さげても速くならない（省電力で 30fps に固定されているなど）なら、元の画質にもどす
+  if(prev&&a>prev*.92){ Q.scale=Math.min(1,Q.scale/prevK); keep=true; resize(); return; }
+  prev=0; if(a>24&&Q.scale>.5){ prev=a; prevK=a>40?.72:.84; Q.scale*=prevK; settle=0; resize(); } }
+let prevK=1;
+function frame(now){
+  requestAnimationFrame(frame); const ms=Math.min(now-last,400); last=now; if(gl.isContextLost()) return;
+  if(jobs.length){ if(ms<22) perFrame=Math.min(8,perFrame+1); else if(ms>34) perFrame=Math.max(1,perFrame>>1); for(let i=0;i<perFrame&&jobs.length;i++) jobs.shift()(); if(!jobs.length) baked=true; }
+  update(Math.min(ms,100)/1000); draw(); adapt(ms);
+}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault()}); canvas.addEventListener('webglcontextrestored',()=>location.reload());
+addEventListener('resize',()=>resize());
+canvas.addEventListener('dblclick',()=>{ const d=document; d.fullscreenElement?d.exitFullscreen?.():d.documentElement.requestFullscreen?.().catch(()=>{}); });
+/* ── 調整パネル（ふだんは見えない） ── */
+{ const pn=document.getElementById('fx'), NAME={bloom:'光のにじみ',atmo:'大気の光',flare:'レンズフレア',rays:'光の筋',ca:'色収差',grade:'色調',vignette:'周辺減光',grain:'フィルム粒子',dust:'漂う粒子',nebula:'星雲の光',camera:'カメラの動き',city:'街の灯り',time:'一日の速さ'};
+  // 一日の速さ：止める〜60 倍（1 倍 = 1 日 6 分）
+  const SP=[0,.25,.5,1,2,4,8,15,30,60], near=v=>SP.reduce((b,x,i)=>Math.abs(x-v)<Math.abs(SP[b]-v)?i:b,0);
+  const spTxt=v=>v===0?'止める':`×${v}（1日 ${(DAY/v>=60?Math.round(DAY/v/60*10)/10+'分':Math.round(DAY/v)+'秒')}）`;
+  const toast=document.getElementById('sp'); let tt;
+  const setSpeed=(i,say)=>{ i=Math.max(0,Math.min(SP.length-1,i)); FX.time=SP[i]; inp.time.value=i; sv.textContent=spTxt(SP[i]); save();
+    if(say){ toast.textContent='一日の速さ '+spTxt(SP[i]); toast.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>toast.classList.remove('on'),1600); } };
+  let sv;
+  const box=pn.querySelector('div'), inp={}, save=()=>{ try{localStorage.setItem('azure_fx',JSON.stringify(FX))}catch(e){} };
+  for(const k in FXD){ const l=document.createElement('label'), i=document.createElement('input'); l.textContent=NAME[k]; i.type='range'; i.min=0;i.max=2;i.step=.05;i.value=FX[k]; i.oninput=()=>{FX[k]=+i.value;save()}; inp[k]=i; l.append(i);
+    if(k==='time'){ i.max=SP.length-1; i.step=1; i.value=near(FX.time); i.oninput=()=>setSpeed(+i.value); l.className='spd'; sv=document.createElement('span'); sv.textContent=spTxt(SP[near(FX.time)]); l.prepend(sv);
+      const b=document.createElement('p'); b.className='sb'; for(const v of [1,4,15,60]){ const x=document.createElement('button'); x.textContent='×'+v; x.onclick=()=>setSpeed(SP.indexOf(v)); b.append(x); } box.append(l,b); continue; }
+    box.append(l); }
+  const show=b=>{ pn.hidden=!b; canvas.style.cursor=b?'auto':'none'; };
+  pn.querySelector('#fr').onclick=()=>{ for(const k in FXD) inp[k].value=FX[k]=FXD[k]; setSpeed(SP.indexOf(1)); }; pn.querySelector('#fc').onclick=()=>show(false);
+  let h,x=0,y=0; const stop=()=>clearTimeout(h);
+  let drag=false,px=0,moved=false; for(const t of ['pointerup','pointercancel']) addEventListener(t,()=>drag=false);
+  canvas.addEventListener('pointerdown',e=>{ drag=true; px=e.clientX; canvas.setPointerCapture?.(e.pointerId); if(!pn.hidden){show(false);return} x=e.clientX;y=e.clientY; stop(); moved=false; h=setTimeout(()=>{ h=setTimeout(()=>{ if(drag&&!moved) show(true); },60); },700); });
+  canvas.addEventListener('pointermove',e=>{ if(Math.hypot(e.clientX-x,e.clientY-y)>12){ moved=true; stop(); }
+    if(drag&&baked){ sunS.ph=((sunS.ph+(e.clientX-px)/Math.max(innerWidth,500)*.5)%1+1)%1; px=e.clientX; } });   // 横になぞると時刻が動く
+  for(const t of ['pointerup','pointercancel']) canvas.addEventListener(t,stop);
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  addEventListener('keydown',e=>{ if(e.key==='e'||e.key==='E') show(pn.hidden); if(e.key==='Escape') show(false);
+    if(e.key===']'||e.key==='+'||e.key===';'||e.key==='ArrowUp') setSpeed(near(FX.time)+1,true); if(e.key==='['||e.key==='-'||e.key==='ArrowDown') setSpeed(near(FX.time)-1,true); if(e.key===' '){ e.preventDefault(); setSpeed(FX.time?0:SP.indexOf(1),true); } }); }
+resize(true); U.tVol.value=volume(64); planBake(); renderer.compile(SC,cam);
+requestAnimationFrame(t=>{last=t;frame(t)});
+
+</script>
+</body></html>
