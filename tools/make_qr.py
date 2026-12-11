@@ -34,6 +34,7 @@ ITEMS = [  # (ファイル名, タイトル, 小見出し, URL, アクセント�
     ('eternal', 'THE ETERNAL EXPRESS', '眺める', 'https://iz3ico.github.io/app/eternal/', (176, 138, 62)),
     ('azure', 'AZURE', '眺める', 'https://iz3ico.github.io/app/azure/', (96, 112, 190)),
     ('littlesquare', 'THE LITTLE SQUARE', '眺める', 'https://iz3ico.github.io/app/littlesquare/', (176, 116, 60)),
+    ('unseen', 'THE UNSEEN', '逃げる', 'https://iz3ico.github.io/app/unseen/', (150, 50, 46)),
 ]
 SERIF = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc'
 SANS = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
