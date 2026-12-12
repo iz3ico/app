@@ -80,7 +80,7 @@ body.is-touch.playing #touch{display:block}
     <div class="btn" id="bCont" tabindex="0" style="display:none">CONTINUE<small>つづきから</small></div>
     <div class="btn" id="bOpt" tabindex="0">OPTIONS<small>設定</small></div>
   </div>
-  <div class="notes">ヘッドホン推奨　／　WASD 移動　・　マウス 視点　・　SHIFT 走る　・　ESC 一時停止<br>約 12 分　／　戦う手段はない。逃げろ。</div>
+  <div class="notes">ヘッドホン推奨　／　WASD 移動　・　マウス 視点　・　SHIFT 走る　・　ESC 一時停止<br>コントローラー：左スティック 移動　・　右スティック 視点　・　LT／LB／L3 走る　・　MENU 一時停止<br>約 12 分　／　戦う手段はない。逃げろ。</div>
 </div>
 <div id="loading" class="layer">
   <div class="lt">LOADING</div>
@@ -2008,12 +2008,63 @@ function animateCreature(dt, t) {
   if (CR.shudder > 0) { CR.shudder -= dt; const a = CR.shudder * .05; B.spine.rotation.x += R(-a, a); B.neck.rotation.z += R(-a, a) * 3; }
 }
 
+// ==== 07_pad.js ====
+// ===== Gamepad (Xbox controller via the browser's "standard" mapping) =====
+// L stick move · R stick look · LT / LB / L3 run · Start or View pause · A select · B back · D-pad / L stick menus
+const PAD = { prev: [], active: false, idx: -1, navT: 0, warned: false };
+window.addEventListener('gamepadconnected', e => { PAD.idx = e.gamepad.index; if (G.state === 'play') hint('コントローラーを接続しました', 2.5); });
+window.addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === PAD.idx) { PAD.idx = -1; PAD.active = false; PL.input.px = PL.input.py = 0; PL.input.prun = false; if (G.state === 'play' && !G.paused) pauseGame(); } });
+for (const ev of ['mousemove', 'keydown', 'pointerdown']) window.addEventListener(ev, e => { if (ev !== 'mousemove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 2) PAD.active = false; if (ev !== 'mousemove' && AU.ctx && AU.ctx.state === 'suspended' && !G.paused) AU.ctx.resume(); }, true);
+function getPad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; if (PAD.idx >= 0 && ps[PAD.idx]) return ps[PAD.idx]; for (const p of ps) if (p && p.connected) { PAD.idx = p.index; return p; } return null; }
+const dzone = (v, d = .17) => { const a = Math.abs(v); return a < d ? 0 : Math.sign(v) * (a - d) / (1 - d); };
+function rumble(strong, weak, ms) { const p = getPad(); const a = p && p.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) }).catch(() => { }); }
+function padMenuLayer() { for (const id of ['pause', 'end', 'title']) { const el = $(id); if (el.classList.contains('on')) return el; } return null; }
+function padFocusables(layer) { return [...layer.querySelectorAll('.btn, input, select')].filter(e => e.offsetParent !== null && getComputedStyle(e).display !== 'none'); }
+function padNav(layer, dir, side, press, back) {
+  const list = padFocusables(layer); if (!list.length) return;
+  let i = list.indexOf(document.activeElement);
+  if (i < 0 && (dir || side || press)) { list[0].focus(); return; }
+  if (dir) { i = (i + dir + list.length) % list.length; list[i].focus(); return; }
+  const el = list[i];
+  if (side && el) {
+    if (el.type === 'range') { const st = +el.step || .01; el.value = clamp(+el.value + side * st * 4, +el.min, +el.max); el.dispatchEvent(new Event('input')); }
+    else if (el.tagName === 'SELECT') { el.selectedIndex = clamp(el.selectedIndex + side, 0, el.options.length - 1); el.dispatchEvent(new Event('change')); }
+  }
+  if (press && el) { if (el.type === 'checkbox') { el.checked = !el.checked; el.dispatchEvent(new Event('change')); } else if (el.classList.contains('btn')) el.click(); }
+  if (back && layer.id === 'pause') { if (G.optFromTitle) $('bQuit').click(); else resumeGame(); }
+}
+function pollPad(dt) {
+  const p = getPad(); const I = PL.input;
+  if (!p) { I.px = I.py = 0; I.prun = false; return; }
+  const b = p.buttons.map(x => x.pressed || x.value > .5), ax = p.axes;
+  const pv = PAD.prev; const edge = k => b[k] && !pv[k]; PAD.prev = b;
+  const lx = dzone(ax[0] || 0), ly = dzone(ax[1] || 0), rx = dzone(ax[2] || 0, .14), ry = dzone(ax[3] || 0, .14);
+  const lt = p.buttons[6] ? p.buttons[6].value : 0;
+  if (b.some(Boolean) || lx || ly || rx || ry) { if (!PAD.active) { PAD.active = true; if (G.state === 'play' && AU.ctx && AU.ctx.state !== 'running' && !PAD.warned) { PAD.warned = true; hint('音が出ないときは、画面を一度クリック', 5); } } }
+  const playing = G.state === 'play' && !G.paused, menu = padMenuLayer();
+  if ((edge(9) || edge(8)) && (G.state === 'play' || G.state === 'caught')) { if (G.paused) { if (!G.optFromTitle) resumeGame(); } else pauseGame(); return; }
+  if (playing) {
+    I.px = lx; I.py = -ly; I.prun = lt > .3 || !!b[4];
+    if (edge(10)) PAD.l3 = !PAD.l3; if (Math.hypot(lx, ly) < .2) PAD.l3 = false; if (PAD.l3) I.prun = true;
+    // look: response curve for fine aiming, faster turn at full tilt
+    const cx = Math.sign(rx) * Math.pow(Math.abs(rx), 1.8), cy = Math.sign(ry) * Math.pow(Math.abs(ry), 1.8);
+    I.mx += cx * 1150 * dt; I.my += cy * 720 * dt;
+  } else { I.px = I.py = 0; I.prun = false; PAD.l3 = false; }
+  if (menu && menu.style.pointerEvents !== 'none') {
+    PAD.navT -= dt; const v = ly || (b[13] ? 1 : b[12] ? -1 : 0), h = lx || (b[15] ? 1 : b[14] ? -1 : 0);
+    let dir = 0, side = 0; if (edge(12) || edge(13) || edge(14) || edge(15)) { PAD.navT = 0; PAD.held = false; }
+    if (Math.abs(v) > .5 && PAD.navT <= 0) { dir = Math.sign(v); PAD.navT = PAD.held ? .18 : .45; PAD.held = true; } else if (Math.abs(h) > .5 && PAD.navT <= 0) { side = Math.sign(h); PAD.navT = .12; }
+    if (Math.abs(v) < .3 && Math.abs(h) < .3 && !b[12] && !b[13] && !b[14] && !b[15]) { PAD.navT = 0; PAD.held = false; }
+    padNav(menu, dir, side, edge(0), edge(1));
+  }
+}
+
 // ==== 07_player.js ====
 // ===== Player =====
 const PL = {
   pos: new THREE.Vector3(), vel: new THREE.Vector2(), yaw: 0, pitch: 0, eye: 1.62, r: .28, stamina: 1, exhausted: false, running: false,
   bob: 0, bobAmp: 0, camY: 0, speed: 0, locked: false, lookAt: null, lookK: 0, shake: 0, roll: 0, breath: 0, exert: 0, lastStep: 0,
-  input: { f: 0, b: 0, l: 0, r: 0, run: false, mx: 0, my: 0, sx: 0, sy: 0 }, stepCb: null, crouchT: 0, idleT: 0, noise: 0,
+  input: { f: 0, b: 0, l: 0, r: 0, run: false, mx: 0, my: 0, sx: 0, sy: 0, px: 0, py: 0, prun: false }, stepCb: null, crouchT: 0, idleT: 0, noise: 0,
 };
 const KEYS = {};
 function solidAt(cx, cz) {
@@ -2053,13 +2104,13 @@ function updatePlayer(dt) {
   const I = PL.input;
   let fx = 0, fz = 0;
   if (!PL.locked) {
-    const f = (KEYS.KeyW || KEYS.ArrowUp ? 1 : 0) - (KEYS.KeyS || KEYS.ArrowDown ? 1 : 0) + I.sy;
-    const s = (KEYS.KeyD || KEYS.ArrowRight ? 1 : 0) - (KEYS.KeyA || KEYS.ArrowLeft ? 1 : 0) + I.sx;
+    const f = (KEYS.KeyW || KEYS.ArrowUp ? 1 : 0) - (KEYS.KeyS || KEYS.ArrowDown ? 1 : 0) + I.sy + (I.py || 0);
+    const s = (KEYS.KeyD || KEYS.ArrowRight ? 1 : 0) - (KEYS.KeyA || KEYS.ArrowLeft ? 1 : 0) + I.sx + (I.px || 0);
     const cy = Math.cos(PL.yaw), sy = Math.sin(PL.yaw);
     fx = -sy * f + cy * s; fz = -cy * f - sy * s; const l = Math.hypot(fx, fz); if (l > 1) { fx /= l; fz /= l; }
   }
   const moving = Math.hypot(fx, fz) > .1;
-  const wantRun = (KEYS.ShiftLeft || KEYS.ShiftRight || I.run) && moving && !PL.exhausted && !PL.locked;
+  const wantRun = (KEYS.ShiftLeft || KEYS.ShiftRight || I.run || I.prun) && moving && !PL.exhausted && !PL.locked;
   PL.running = wantRun;
   if (wantRun) { PL.stamina -= dt / 8; if (PL.stamina <= 0) { PL.stamina = 0; PL.exhausted = true; } PL.restT = 0; }
   else { PL.restT = (PL.restT || 0) + dt; if (PL.restT > .7) PL.stamina = Math.min(1, PL.stamina + dt / (moving ? 6.5 : 4.5)); if (PL.exhausted && PL.stamina > .3) PL.exhausted = false; }
@@ -2099,7 +2150,7 @@ function updatePlayer(dt) {
   const n1 = noise1(G.t * 13, 1) * sh * .03, n2 = noise1(G.t * 11, 2) * sh * .03;
   const yr = PL._py == null ? 0 : angDiff(PL._py, PL.yaw) / Math.max(dt, 1e-3); PL._py = PL.yaw;
   PL.turnRoll = damp(PL.turnRoll || 0, clamp(-yr * .012, -.05, .05), 6, dt);
-  PL.roll = damp(PL.roll, -(PL.input.sx || ((KEYS.KeyD ? 1 : 0) - (KEYS.KeyA ? 1 : 0))) * .012 * (sp > .3 ? 1 : 0) + PL.turnRoll, 4, dt);
+  PL.roll = damp(PL.roll, -(PL.input.sx || PL.input.px || ((KEYS.KeyD ? 1 : 0) - (KEYS.KeyA ? 1 : 0))) * .012 * (sp > .3 ? 1 : 0) + PL.turnRoll, 4, dt);
   const idle = 1 - smooth(.1, .8, sp); const swX = Math.sin(G.t * .6) * .004 * idle, swY = Math.sin(G.t * .45 + 1) * .003 * idle;
   camera.rotation.set(PL.pitch + n1 + swY + Math.cos(PL.bob * 2) * PL.bobAmp * .15, PL.yaw + n2 + swX, PL.roll + Math.sin(PL.bob) * PL.bobAmp * .25);
 }
@@ -2133,7 +2184,7 @@ function setupInput() {
   }
 }
 const isTouch = ('ontouchstart' in window) && (navigator.maxTouchPoints > 0) && !matchMedia('(pointer:fine)').matches;
-function requestLock() { if (isTouch) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) { } }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) { } } $('click').classList.remove('on'); }
+function requestLock() { if (isTouch || PAD.active) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) { } }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) { } } $('click').classList.remove('on'); }
 
 // ==== 08_ai.js ====
 // ===== Creature AI =====
@@ -2481,6 +2532,7 @@ function creatureStep(side, run) {
 }
 function jointCracks(n = 4) { if (!AU.ok) return; for (let k = 0; k < n; k++) oneShotNoise({ type: 'bandpass', f: R(1200, 3500), q: 9, dur: .03, v: R(.3, .6), pos: [AI.pos.x, AI.pos.y + R(.8, 2.2), AI.pos.z], ref: 2, delay: k * R(.04, .12), rev: 0, bus: AU.creBus }); }
 function creatureScreech(v = 1, dur = 1.6) {
+  if (typeof rumble === 'function') rumble(.35 * v, .6 * v, dur * 500);
   if (!AU.ok) return; const ctx = AU.ctx, t = ctx.currentTime; const p = panner(AI.pos.x, AI.pos.y + 2, AI.pos.z, 3, 1);
   const g = gainN(0); const ws = ctx.createWaveShaper(); ws.curve = distCurve(60); const f = filt('bandpass', 1500, .8); chain(ws, f, g, p); p.connect(AU.creBus);
   for (const fr of [310, 467, 622, 893]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(fr * .7, t); o.frequency.exponentialRampToValueAtTime(fr * 1.15, t + .25); o.frequency.linearRampToValueAtTime(fr * .8, t + dur); const vib = ctx.createOscillator(); vib.frequency.value = R(9, 15); const vg = gainN(fr * .03); vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur + .1); o.connect(ws); o.start(t); o.stop(t + dur + .1); }
@@ -3090,7 +3142,7 @@ function onCaught() {
   setAIState('attack'); AI.canCatch = false; PL.locked = true;
   const head = new THREE.Vector3(); CR.bones.head.getWorldPosition(head);
   PL.lookAt = head.clone(); PL.lookK = 14; PL.shake = 1.2;
-  creatureScreech(1.2, 1.4); jointCracks(6);
+  creatureScreech(1.2, 1.4); jointCracks(6); rumble(1, 1, 900);
   const ep = G.epoch; const t0 = performance.now();
   // lunge: move creature so head ends close to camera
   const fwd = new THREE.Vector3(camera.position.x - AI.pos.x, 0, camera.position.z - AI.pos.z).normalize();
@@ -3155,6 +3207,7 @@ let lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  pollPad(dt);
   if (!WORLD_READY || G.state === 'title' || G.state === 'loading' || G.devManual) return;
   if (G.paused || G.state === 'end') { if (G.state === 'end') return; return; }
   step(dt);
@@ -3190,7 +3243,7 @@ function step(dt) {
   updatePool(dt, AI.onScreen ? AI.pos : null);
   updateFear(dt); updateExposure(dt); updateLens(dt); updateAtmos(dt); updateVol(dt);
   // HUD
-  $('click').classList.toggle('on', !pointerLocked && !isTouch && G.state === 'play' && !G.paused && !G.devNoLock);
+  $('click').classList.toggle('on', !pointerLocked && !isTouch && !PAD.active && G.state === 'play' && !G.paused && !G.devNoLock);
   const st = $('stam'); st.style.opacity = PL.stamina < .995 ? .9 : 0; st.firstElementChild.style.width = (PL.stamina * 100) + '%'; st.classList.toggle('low', PL.exhausted);
   if (G.hintT > 0) { G.hintT -= dt; if (G.hintT <= 0) $('hint').classList.remove('on'); }
   // audio
