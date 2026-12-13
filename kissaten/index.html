@@ -277,12 +277,20 @@ function S(geo, mat, matrix, opt = {}) {
   if (opt.uv === 'box') { if (!g.attributes.normal) g.computeVertexNormals(); boxUV(g, opt.grain || 'y', opt.scale || 1, opt.ox || 0, opt.oz || 0); }
   if (opt.tint && mat.vertexColors) { const n = g.attributes.position.count; const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = opt.tint[0]; a[i * 3 + 1] = opt.tint[1]; a[i * 3 + 2] = opt.tint[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
   prepGeo(g, !!mat.vertexColors);
-  const key = mat; if (!STATIC.has(key)) STATIC.set(key, []); STATIC.get(key).push(g);
+  const key = canonMat(mat); if (!STATIC.has(key)) STATIC.set(key, []); STATIC.get(key).push(g);
   return g;
 }
 const bakedMeshes = [];
+// identical one-off materials (no textures) share one batch
+const MATKEY = new Map();
+function canonMat(m) {
+  if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || m.alphaMap || m.normalMap || m.emissiveMap || m.onBeforeCompile.toString().length > 20 && m.onBeforeCompile.toString().includes('fwidth')) return m;
+  const k = [m.color.getHexString(), m.roughness.toFixed(2), m.metalness.toFixed(2), m.emissive.getHexString(), m.emissiveIntensity, m.transparent, m.opacity, m.side, m.flatShading, m.vertexColors].join('|');
+  if (!MATKEY.has(k)) MATKEY.set(k, m); return MATKEY.get(k);
+}
 function bakeStatics(scene) {
   for (const [mat, list] of STATIC) {
+    if (mat.userData.live) continue;
     // chunk to keep index sizes sane
     let chunk = [], cnt = 0; const flush = () => { if (!chunk.length) return; const g = mergeGeometries(chunk, false); if (!g) { console.warn('merge fail', mat.name); chunk = []; cnt = 0; return; } g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = mat.userData.noCast ? false : true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'static:' + (mat.name || ''); if (mat.userData.order) m.renderOrder = mat.userData.order; scene.add(m); bakedMeshes.push(m); chunk = []; cnt = 0; };
     for (const g of list) { chunk.push(g); cnt += g.attributes.position.count; if (cnt > 900000) flush(); }
@@ -2363,7 +2371,7 @@ async function buildProps(ctx) {
   item(photoFrame(fi.x - .52, mt, RZ0 + .1, .2, .09, .12, 0, MAT.silver), { name: '銀の写真立て', en: 'Silver Photo Frame', desc: '色あせた肖像写真。帽子をかぶった若い女性が、少し照れたように笑っている。初代の女主人だと言われている。' });
   item(photoFrame(fi.x + .53, mt, RZ0 + .1, -.25, .08, .1, 1, MAT.gold), { name: '金の写真立て', en: 'Gilt Photo Frame', desc: '開店当時の店の写真。扉の上の文字は、今と同じ「Antique Kissaten」。' });
   // mirror
-  buildMirror(fi.x, mt + .2, RZ0 + .005, .86, 1.12, Q.level >= 1);
+  buildMirror(fi.x, mt + .2, RZ0 + .005, .86, 1.12, Q.level >= 2);
   // fireplace extras: coal scuttle
   { const s = G(SCENE, fi.x - .5, 0, RZ0 + .46, .4); mesh(lathe(smoothProfile([[0, 0], [.1, 0], [.12, .08], [.11, .22], [.13, .26], [0, .24]], 3), 28), MAT.brass, s); mesh(tubeR(curve3([[-.1, .25, 0], [0, .38, 0], [.1, .25, 0]]), 16, () => .006, 6), MAT.brass, s); colCirc(fi.x - .5, RZ0 + .46, .14, 'scuttle'); }
   item(EMBERS.mesh, { kind: 'lamp', light: L.fire, name: '暖炉', en: 'Fireplace', desc: '緑の大理石と鋳鉄の暖炉。薪がはぜる音と、ほのかな樹脂の香り。冬のあいだ、いちばん人気の席はこの前だ。' });
@@ -2853,11 +2861,12 @@ function applyWear() {
 const L = { points: [], rects: [], lampMul: 1, lampsOn: true };
 const WARM = new THREE.Color(0xffb46a), WARM2 = new THREE.Color(0xffc488), CANDLE = new THREE.Color(0xff9a48);
 
-function addPoint(x, y, z, color, intensity, dist, shadow = false, group = 'lamp', flick = 0) {
-  const l = new THREE.PointLight(color, intensity, dist, 2); l.position.set(x, y, z);
+// virtual = no real light (keeps the lamp's switch and glow, costs nothing)
+function addPoint(x, y, z, color, intensity, dist, shadow = false, group = 'lamp', flick = 0, virtual = false) {
+  const l = virtual ? Object.assign(new THREE.Object3D(), { intensity: 0, isVirtual: true }) : new THREE.PointLight(color, intensity, dist, 2); l.position.set(x, y, z);
   if (shadow) { l.castShadow = true; l.shadow.mapSize.set(Q.pointShadow, Q.pointShadow); l.shadow.bias = -0.0015; l.shadow.normalBias = .02; l.shadow.radius = 3; l.shadow.camera.near = .05; l.shadow.camera.far = 9; }
   l.userData = { base: intensity, group, flick, on: true, ph: rnd(0, 100) };
-  SCENE.add(l); L.points.push(l); return l;
+  if (!virtual) SCENE.add(l); L.points.push(l); return l;
 }
 
 function buildLights() {
@@ -2868,23 +2877,20 @@ function buildLights() {
   sun.castShadow = true; sun.shadow.mapSize.set(Q.sunShadow, Q.sunShadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = .015; sun.shadow.camera.near = 4; sun.shadow.camera.far = 30;
   sun.target.position.set(-0.6, 0.6, -0.4); SCENE.add(sun); SCENE.add(sun.target); L.sun = sun;
   // sky fill through each window (soft)
-  for (const w of WINS) {
-    const rl = new THREE.RectAreaLight(0xcfe0ff, 0, w.z1 - w.z0 - .1, WTOP - SILL - .1);
-    rl.position.set(RX0 - .05, (SILL + WTOP) / 2, (w.z0 + w.z1) / 2); rl.lookAt(RX0 + 5, (SILL + WTOP) / 2 - .4, (w.z0 + w.z1) / 2);
-    SCENE.add(rl); L.rects.push(rl);
-  }
-  { const rl = new THREE.RectAreaLight(0xcfe0ff, 0, .5, .9); rl.position.set((DOOR.x0 + DOOR.x1) / 2, 1.75, RZ1 + .02); rl.lookAt((DOOR.x0 + DOOR.x1) / 2, 1.2, 0); SCENE.add(rl); L.rects.push(rl); rl.userData.door = true; }
+  { const rl = new THREE.RectAreaLight(0xcfe0ff, 0, WINS[2].z1 - WINS[0].z0, WTOP - SILL - .1);
+    rl.position.set(RX0 - .05, (SILL + WTOP) / 2, (WINS[0].z0 + WINS[2].z1) / 2); rl.lookAt(RX0 + 5, (SILL + WTOP) / 2 - .4, (WINS[0].z0 + WINS[2].z1) / 2);
+    SCENE.add(rl); L.rects.push(rl); rl.userData.wide = true; }
   // interior lamps
-  L.chand = addPoint(CHAND.x, 2.2, CHAND.z, WARM, 11, 9, true, 'chand');
-  addPoint(1.02, 2.12, -1.95, WARM2, 4.5, 6, Q.level >= 2, 'pend');
-  addPoint(1.02, 2.12, 0.0, WARM2, 4.5, 6, false, 'pend');
-  addPoint(-0.62, 2.18, 1.78, WARM2, 4.5, 6, false, 'pend');
-  addPoint(RX0 + .2, 1.98, -0.95, WARM, 2.5, 4, false, 'sconce');
-  addPoint(RX0 + .2, 1.98, 1.25, WARM, 2.5, 4, false, 'sconce');
-  L.lamp = addPoint(RX0 + .14, 1.22, -2.6, WARM, 6, 4, false, 'lamp');
+  L.chand = addPoint(CHAND.x, 2.2, CHAND.z, WARM, 13, 9, Q.level >= 2, 'chand');
+  addPoint(1.02, 2.12, -1.95, WARM2, 4.5, 6, false, 'pend', 0, true);
+  addPoint(1.02, 2.12, -0.9, WARM2, 6.5, 6, false, 'pend');
+  addPoint(-0.62, 2.18, 1.78, WARM2, 4.5, 6, false, 'pend', 0, true);
+  addPoint(RX0 + .2, 1.98, -0.95, WARM, 2.5, 4, false, 'sconce', 0, true);
+  addPoint(RX0 + .2, 1.98, 1.25, WARM, 2.5, 4, false, 'sconce', 0, true);
+  L.lamp = addPoint(RX0 + .14, 1.22, -2.6, WARM, 6, 4, false, 'lamp', 0, true);
   L.lamp2 = addPoint(-1.0, 1.32, 3.06, WARM, 5, 4, false, 'lamp2');
   L.fire = addPoint(FIRE.x, .35, RZ0 + .45, 0xff7a30, 4, 3.5, false, 'fire', 1);
-  TABLES.forEach((t, i) => { const d = TABLE_DECO[i]; if (d.light === 'lamp') addPoint(t.x + d.lamp[0], .99, t.z + d.lamp[1], WARM2, 1.6, 2.4, false, 'tlamp'); else addPoint(t.x + d.lamp[0], 1.0, t.z + d.lamp[1], CANDLE, 1.1, 2.2, false, 'candle', .6); });
+  TABLES.forEach((t, i) => { const d = TABLE_DECO[i]; if (d.light === 'lamp') addPoint(t.x + d.lamp[0], .99, t.z + d.lamp[1], WARM2, 1.6, 2.4, false, 'tlamp'); else addPoint(t.x + d.lamp[0], 1.0, t.z + d.lamp[1], CANDLE, 1.1, 2.2, false, 'candle', .6, true); });
   // shelf glow inside counter display
   addPoint(1.7, 2.45, 2.0, WARM2, 2.5, 3, false, 'shelf');
 }
@@ -2950,7 +2956,7 @@ function applyTime(h) {
   SKY.mat.uniforms.sunDir.value.copy(dir); SKY.mat.uniforms.sunCol.value.copy(k.sun).multiplyScalar(smooth(-4, 2, k.el) * (1 - rain));
   SKY.mat.uniforms.night.value = 1 - smooth(.05, .5, k.sky); SKY.mat.uniforms.cloud.value = .45 + rain * .55; SKY.mat.uniforms.rain.value = rain;
   const skyCol = new THREE.Color().copy(k.hor).lerp(k.top, .5).lerp(new THREE.Color(0xb0b4bc), rain * .5);
-  for (const rl of L.rects) { rl.color.copy(skyCol).lerp(new THREE.Color(0xffffff), .35); rl.intensity = k.sky * (rl.userData.door ? 1.2 : 2.4) * (1 - rain * .45) + (k.street * .25); if (k.street > .5) rl.color.lerp(new THREE.Color(0x8890b0), .5); }
+  for (const rl of L.rects) { rl.color.copy(skyCol).lerp(new THREE.Color(0xffffff), .35); rl.intensity = k.sky * 1.9 * (1 - rain * .45) + (k.street * .2); if (k.street > .5) rl.color.lerp(new THREE.Color(0x8890b0), .5); }
   L.hemi.intensity = k.amb * .35 * (1 - rain * .3); L.hemi.color.copy(new THREE.Color(0xffe2c0)).lerp(skyCol, .3);
   L.lampMul = k.lampMul;
   OUT.setNight(k.street, k.win, k.sky, rain);
@@ -3068,7 +3074,7 @@ function buildComposer() {
     // keep transparent / alpha-tested decorations out of the AO g-buffer
     const orig = g.render.bind(g); g.render = (r, w, rd, dt, mask) => { const hid = []; SCENE.traverse(o => { if (o.visible && (o.isMesh || o.isPoints) && o.material && (o.material.transparent || o.isReflector)) { hid.push(o); o.visible = false; } }); const sv = SKY.mesh && SKY.mesh.visible; if (SKY.mesh) SKY.mesh.visible = false; orig(r, w, rd, dt, mask); for (const o of hid) o.visible = true; if (SKY.mesh) SKY.mesh.visible = sv; };
   }
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), .14, .22, 3.0); comp.addPass(bloom); RENDER.bloom = bloom;
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 4, size.y / 4), .14, .22, 3.0); comp.addPass(bloom); RENDER.bloom = bloom;
   const bokeh = new BokehPass(SCENE, CAMERA, { focus: 1.0, aperture: .03, maxblur: .012 }); bokeh.enabled = false; comp.addPass(bokeh); RENDER.bokeh = bokeh;
   const grade = new ShaderPass(GradeShader); comp.addPass(grade); RENDER.grade = grade;
   comp.addPass(new OutputPass());
@@ -3131,9 +3137,11 @@ function buildOutside() {
   for (let i = 0; i < 3; i++) mesh(box(1.5, .08, .025), MAT.oak, bench, 0, .62 + i * .12, -.22, .2, 0, 0);
   for (const s of [-1, 1]) mesh(box(.05, .45, .4), MAT.iron, bench, s * .65, .22, -.05);
   for (const [x, z] of [[-4.0, -2.9], [-4.0, -0.0], [-4.0, 2.4], [-8.5, -4.2], [-8.5, 6.8]]) {
-    const pl = G(SCENE, x, -.1, z); mesh(cyl(.26, .2, .45, 16), MAT.ironRust, pl, 0, .22, 0);
-    for (let i = 0; i < 26; i++) { const a = rnd(0, TAU), r = rnd(0, .22); mesh(new THREE.IcosahedronGeometry(rnd(.07, .13), 0), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(rnd(.22, .33), .45, rnd(.16, .28)), roughness: .8, flatShading: true }), pl, Math.cos(a) * r, .5 + rnd(0, .3), Math.sin(a) * r); }
-    for (let i = 0; i < 8; i++) { const a = rnd(0, TAU), r = rnd(0, .2); mesh(new THREE.SphereGeometry(.035, 6, 4), new THREE.MeshStandardMaterial({ color: pick([0xc02838, 0xe8e0d0, 0xd070a0, 0xe0a030]), roughness: .6 }), pl, Math.cos(a) * r, .7 + rnd(0, .12), Math.sin(a) * r); }
+    S(cyl(.26, .2, .45, 16), MAT.ironRust, M(x, .12, z));
+    const parts = [];
+    for (let i = 0; i < 26; i++) { const a = rnd(0, TAU), r = rnd(0, .22); const q = new THREE.IcosahedronGeometry(rnd(.07, .13), 0); q.translate(Math.cos(a) * r, .4 + rnd(0, .3), Math.sin(a) * r); const c = new THREE.Color().setHSL(rnd(.22, .33), .45, rnd(.16, .28)); parts.push([q, null, [c.r, c.g, c.b]]); }
+    for (let i = 0; i < 8; i++) { const a = rnd(0, TAU), r = rnd(0, .2); const q = new THREE.SphereGeometry(.035, 6, 4); q.translate(Math.cos(a) * r, .6 + rnd(0, .12), Math.sin(a) * r); const c = new THREE.Color(pick([0xc02838, 0xe8e0d0, 0xd070a0, 0xe0a030])); parts.push([q, null, [c.r, c.g, c.b]]); }
+    S(mergeCol(parts), OUT.plantMat || (OUT.plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, flatShading: true })), M(x, -.1, z));
   }
   for (const [x, z] of [[-7.9, -9.5], [-7.9, -7.8]]) { const t = G(SCENE, x, -.1, z); mesh(cyl(.3, .3, .03, 20), MAT.iron, t, 0, .72, 0); mesh(cyl(.02, .02, .7, 8), MAT.iron, t, 0, .36, 0); mesh(cyl(.2, .2, .02, 16), MAT.iron, t, 0, .01, 0); for (const s of [-1, 1]) { const c = G(t, s * .55, 0, 0); mesh(cyl(.18, .18, .025, 16), MAT.iron, c, 0, .45, 0); for (let i = 0; i < 4; i++) mesh(cyl(.01, .01, .45, 6), MAT.iron, c, Math.cos(i * PI / 2 + .7) * .14, .22, Math.sin(i * PI / 2 + .7) * .14); } }
   // our shop sign (hanging bracket) outside next to the door, visible through window
@@ -3141,13 +3149,8 @@ function buildOutside() {
   mesh(box(.04, .04, .7), MAT.iron, sg, -.0, 0, .0, 0, PI / 2, 0);
   const sgn = new THREE.Mesh(new THREE.CircleGeometry(.28, 32), new THREE.MeshStandardMaterial({ map: labelTex([{ t: 'KISSATEN', s: 30, y: .44 }, { t: '☕', s: 40, y: .7 }], { w: 256, h: 256, bg: '#1e3328', fg: '#d8b46a', border: '#d8b46a' }), roughness: .6, side: THREE.DoubleSide }));
   sgn.position.set(-.7, -.34, 0); sgn.rotation.y = PI / 2; sg.add(sgn);
-  // distant skyline boxes (beyond facades, above roofs)
-  for (let i = 0; i < 18; i++) { const b = new THREE.Mesh(box(rnd(4, 8), rnd(14, 22), rnd(4, 8)), OUT.farMat || (OUT.farMat = Object.assign(new THREE.MeshStandardMaterial({ color: 0x5a5a62, roughness: 1 }), { userData: { noCast: true } }))); b.position.set(rnd(-30, -16), 7, rnd(-30, 30)); SCENE.add(b); }
-  // church spire far away
-  const sp = new THREE.Mesh(new THREE.ConeGeometry(1.2, 9, 8), new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: .6, metalness: .3 })); sp.position.set(-26, 24, -8); SCENE.add(sp);
-  const tw = new THREE.Mesh(box(3, 18, 3), new THREE.MeshStandardMaterial({ color: 0x7a7266, roughness: 1 })); tw.position.set(-26, 10, -8); SCENE.add(tw);
   // rain
-  const N = 2600; const rp = new Float32Array(N * 6); const rs = new Float32Array(N * 2);
+  const N = 1200; const rp = new Float32Array(N * 6); const rs = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) { const x = rnd(-12, -2.6), z = rnd(-14, 14); const y = rnd(0, 9); rp.set([x, y, z, x, y, z], i * 6); rs[i * 2] = R(); rs[i * 2 + 1] = 1; }
   for (let i = 0; i < N; i++) rs[i * 2 + 1] = 0;
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); const sd = new Float32Array(N * 2); const end = new Float32Array(N * 2); for (let i = 0; i < N; i++) { sd[i * 2] = sd[i * 2 + 1] = R(); end[i * 2] = 0; end[i * 2 + 1] = 1; } rg.setAttribute('seed', new THREE.BufferAttribute(sd, 1)); rg.setAttribute('endp', new THREE.BufferAttribute(end, 1));
@@ -3686,8 +3689,8 @@ INSPECT.toggleNearestLamp = function () {
 const SETTINGS = Object.assign({ q: IS_TOUCH ? 0 : 1, bgm: .55, amb: .6, sfx: .8, sens: 1, fov: 68, dof: 1, time: 16.6, flow: 0, rain: 0 }, (() => { try { return JSON.parse(localStorage.getItem('kissaten_settings') || '{}'); } catch (_) { return {}; } })());
 function saveSettings() { try { localStorage.setItem('kissaten_settings', JSON.stringify(SETTINGS)); } catch (_) { } }
 const QP = [
-  { level: 0, dpr: 1, msaa: 0, sunShadow: 1024, pointShadow: 256, envRes: 128, gtao: false },
-  { level: 1, dpr: 1.5, msaa: 4, sunShadow: 2048, pointShadow: 512, envRes: 256, gtao: false },
+  { level: 0, dpr: .85, msaa: 0, sunShadow: 1024, pointShadow: 256, envRes: 128, gtao: false },
+  { level: 1, dpr: 1.25, msaa: 2, sunShadow: 2048, pointShadow: 512, envRes: 256, gtao: false },
   { level: 2, dpr: 2, msaa: 4, sunShadow: 4096, pointShadow: 1024, envRes: 256, gtao: true },
 ];
 let Q = QP[clamp(SETTINGS.q | 0, 0, 2)];
@@ -3743,7 +3746,7 @@ function enter() {
   toast('ようこそ。ごゆっくり、どうぞ。', 3.5);
 }
 function fitFov() { const a = innerWidth / innerHeight; CAMERA.fov = a < 1 ? Math.max(SETTINGS.fov, 80) : SETTINGS.fov; INSPECT.baseFov = CAMERA.fov; }
-function onResize() { const r = RENDER.r; CAMERA.aspect = innerWidth / innerHeight; fitFov(); CAMERA.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); const s = r.getDrawingBufferSize(new THREE.Vector2()); RENDER.comp.setSize(innerWidth, innerHeight); RENDER.bloom && RENDER.bloom.setSize(s.x / 2, s.y / 2); }
+function onResize() { const r = RENDER.r; CAMERA.aspect = innerWidth / innerHeight; fitFov(); CAMERA.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); const s = r.getDrawingBufferSize(new THREE.Vector2()); RENDER.comp.setSize(innerWidth, innerHeight); RENDER.bloom && RENDER.bloom.setSize(s.x / 4, s.y / 4); }
 
 let lastShadow = 0, envTimer = 0, flowAcc = 0, fpsAcc = 0, fpsN = 0;
 let SIMT = 0;
@@ -3836,6 +3839,7 @@ function setupDev() {
     step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt); },
     render(noShadow) { if (!noShadow) RENDER.r.shadowMap.needsUpdate = true; RENDER.r.info.autoReset = false; RENDER.r.info.reset(); render(); const st = { calls: RENDER.r.info.render.calls, tris: RENDER.r.info.render.triangles }; RENDER.r.info.autoReset = true; return st; },
     pause(v) { paused = v; },
+    perf() { let lights = 0, rect = 0, shadowL = 0; const mats = new Map(); SCENE.traverse(o => { if (o.isLight && o.visible) { lights++; if (o.isRectAreaLight) rect++; if (o.castShadow) shadowL++; } if (o.isMesh && o.name.startsWith('static')) { const n = o.material.name || o.material.uuid.slice(0, 4); mats.set(n, (mats.get(n) ?? 0) + 1); } }); const tiny = bakedMeshes.filter(m => m.geometry.attributes.position.count < 400).length; return { lights, rect, shadowL, statics: bakedMeshes.length, tiny, named: [...mats].filter(a => a[1] > 1) }; },
     count() { let n = 0, dyn = 0; SCENE.traverse(o => { if (o.isMesh || o.isSprite) { n++; if (!o.name.startsWith('static')) dyn++; } }); return { n, dyn, statics: bakedMeshes.length }; },
     stats() { return { calls: RENDER.r.info.render.calls, tris: RENDER.r.info.render.triangles, geos: RENDER.r.info.memory.geometries, tex: RENDER.r.info.memory.textures }; },
     lookAt(x, y, z) { const d = V3(x, y, z).sub(CAMERA.position); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); CAMERA.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); CAMERA.updateMatrixWorld(); },
