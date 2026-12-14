@@ -3075,7 +3075,9 @@ function buildComposer() {
     const orig = g.render.bind(g); g.render = (r, w, rd, dt, mask) => { const hid = []; SCENE.traverse(o => { if (o.visible && (o.isMesh || o.isPoints) && o.material && (o.material.transparent || o.isReflector)) { hid.push(o); o.visible = false; } }); const sv = SKY.mesh && SKY.mesh.visible; if (SKY.mesh) SKY.mesh.visible = false; orig(r, w, rd, dt, mask); for (const o of hid) o.visible = true; if (SKY.mesh) SKY.mesh.visible = sv; };
   }
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 4, size.y / 4), .14, .22, 3.0); comp.addPass(bloom); RENDER.bloom = bloom;
-  const bokeh = new BokehPass(SCENE, CAMERA, { focus: 1.0, aperture: .03, maxblur: .012 }); bokeh.enabled = false; comp.addPass(bokeh); RENDER.bokeh = bokeh;
+  const bokeh = new BokehPass(SCENE, CAMERA, { focus: 1.0, aperture: .02, maxblur: .01 }); bokeh.enabled = false; comp.addPass(bokeh); RENDER.bokeh = bokeh;
+  // blur only what lies BEHIND the focus plane, so the inspected object stays perfectly sharp
+  bokeh.materialBokeh.fragmentShader = bokeh.materialBokeh.fragmentShader.replace('float factor = ( focus + viewZ );', 'float factor = max( -viewZ - focus, 0.0 );'); bokeh.materialBokeh.needsUpdate = true;
   const grade = new ShaderPass(GradeShader); comp.addPass(grade); RENDER.grade = grade;
   comp.addPass(new OutputPass());
   RENDER.comp = comp;
@@ -3564,7 +3566,7 @@ INSPECT.update = function (dt) {
     this.rotY += (this.trY - this.rotY) * Math.min(1, dt * 10); this.rotX += (this.trX - this.rotX) * Math.min(1, dt * 10);
     H.spin.rotation.set(this.rotX, this.rotY, 0, 'YXZ');
     H.obj.position.lerpVectors(H.p0, H.p1, e); H.obj.quaternion.slerpQuaternions(H.q0, H.q1, e);
-    if (RENDER.bokeh) RENDER.bokeh.uniforms.focus.value = this.dist;
+    if (RENDER.bokeh) RENDER.bokeh.uniforms.focus.value = this.dist + (H.md || .1) * .7 + .05;
   }
   if (this.mode === 'return' && this.hold) {
     const H = this.hold; H.t = Math.min(1, H.t + dt * 3.4); const e = smooth(0, 1, H.t);
@@ -3574,7 +3576,7 @@ INSPECT.update = function (dt) {
   if (this.mode === 'view' && this.view) {
     const V = this.view; V.t = Math.min(1, V.t + dt * 2.2); const e = smooth(0, 1, V.t);
     CAMERA.position.lerpVectors(V.p0, V.p1, e); CAMERA.quaternion.slerpQuaternions(V.q0, V.q1, e);
-    if (RENDER.bokeh) RENDER.bokeh.uniforms.focus.value = V.dist;
+    if (RENDER.bokeh) RENDER.bokeh.uniforms.focus.value = V.dist + .15;
   }
   if (this.mode === 'unview' && this.view) {
     const V = this.view; V.t = Math.min(1, V.t + dt * 2.6); const e = smooth(0, 1, V.t);
@@ -3618,7 +3620,7 @@ INSPECT.startHold = function (obj, info, onDone) {
   H.lp = obj.position.clone(); H.lq = obj.quaternion.clone(); H.ls = obj.scale.clone();
   // bounding info in world
   const bb = new THREE.Box3().setFromObject(obj); const size = bb.getSize(V3()); const center = bb.getCenter(V3());
-  const md = Math.max(size.x, size.y, size.z);
+  const md = Math.max(size.x, size.y, size.z); H.md = md;
   this.dist = this.tdist = clamp(md * 1.55 + .1, .2, .7); this.minD = Math.max(.14, md * .9); this.maxD = Math.max(.6, md * 3.2);
   this.rotX = this.trX = 0; this.rotY = this.trY = 0;
   H.pivot = new THREE.Group(); CAMERA.add(H.pivot); H.pivot.position.set(0, -.01, -this.dist);
@@ -3781,6 +3783,8 @@ let paused = false;
 const DYN = { acc: 0, n: 0, scale: 1 };
 function adaptRes(rawDt) {
   if (!P.enabled || MENU.open) return;
+  // while inspecting, always render at full resolution (no soft, upscaled image)
+  if (INSPECT.mode) { DYN.acc = 0; DYN.n = 0; if (DYN.scale < 1) { DYN.scale = 1; RENDER.r.setPixelRatio(Math.min(devicePixelRatio, Q.dpr)); onResize(); } return; }
   DYN.acc += rawDt; DYN.n++;
   if (DYN.acc < 2) return;
   const ft = DYN.acc / DYN.n; DYN.acc = 0; DYN.n = 0;
