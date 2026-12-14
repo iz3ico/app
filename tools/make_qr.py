@@ -38,6 +38,7 @@ ITEMS = [  # (ファイル名, タイトル, 小見出し, URL, アクセント�
     ('deadzone', 'DEAD ZONE', '撃つ', 'https://iz3ico.github.io/app/deadzone/', (180, 60, 44)),
     ('kissaten', 'ANTIQUE KISSATEN', '眺める', 'https://iz3ico.github.io/app/kissaten/', (170, 120, 70)),
     ('pond', 'THE POND', '眺める', 'https://iz3ico.github.io/app/pond/', (96, 160, 120)),
+    ('court', 'THE MOST USELESS COURT', '裁く', 'https://iz3ico.github.io/app/court/', (150, 118, 60)),
 ]
 SERIF = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc'
 SANS = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
