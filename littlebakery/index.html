@@ -141,7 +141,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, QSET[QUALITY].dpr));
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -149,6 +149,7 @@ const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdfe8ee);
+scene.environmentIntensity = 1.5;
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.03, 200);
 camera.rotation.order = 'YXZ';
 
@@ -1112,13 +1113,13 @@ function buildArchitecture() {
     addBX(MAT.rope, new THREE.CylinderGeometry(0.002, 0.002, 0.26, 4), (x0 + x1) / 2 - 0.07, 1.8, z - t / 2 - 0.016, 0, 0, -0.5); addBX(MAT.rope, new THREE.CylinderGeometry(0.002, 0.002, 0.26, 4), (x0 + x1) / 2 + 0.07, 1.8, z - t / 2 - 0.016, 0, 0, 0.5);
     // shop bell on a curled bracket above the door
     const bc = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0, 0, 0), V3(0, -0.02, -0.08), V3(0, 0.01, -0.15), V3(0, -0.03, -0.18), V3(0, -0.07, -0.16)]), 24, 0.004, 6); xf(bc, (x0 + x1) / 2 + 0.2, d3 + 0.1, 0); addB(MAT.iron, bc);
-    const bell = lathe([[0, 0.05], [0.012, 0.048], [0.02, 0.035], [0.024, 0.012], [0.032, 0.0], [0.03, -0.003], [0.02, 0.01], [0, 0.012]], 24); xf(bell, (x0 + x1) / 2 + 0.2, d3 + 0.0, -0.16); addB(MAT.brass, bell);
+    const bell = lathe([[0, 0.05], [0.012, 0.048], [0.02, 0.035], [0.024, 0.012], [0.032, 0.0], [0.03, -0.003], [0.02, 0.01], [0, 0.012]].reverse(), 24); xf(bell, (x0 + x1) / 2 + 0.2, d3 + 0.0, -0.16); addB(MAT.brass, bell);
   }
   solid(X0, X1, -0.05, 0.4);
   // ceiling: old planks between beams, beams across the shop, wall plates along both sides
   const cl = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0 + 0.2); cl.rotateX(PI / 2); cl.translate(0, H, (Z0 + Z1) / 2);
   { const p = cl.attributes.position, uv = cl.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i), p.getX(i)); }
-  mesh(cl, MAT.woodDark, 0, 0, 0, { cast: false });
+  mesh(cl, MAT.woodDark, 0, 0, 0, { cast: true });
   for (const z of [-0.75, -2.15, -3.55, -4.95, -6.35 + 0.06, -7.15]) { const g = grainUV(new THREE.BoxGeometry(X1 - X0, 0.24, 0.2), 'x'); xf(g, 0, H - 0.12, z, 0, 0, rr(-0.005, 0.005)); addB(MAT.beam, g); }
   for (const x of [X0 + 0.08, X1 - 0.08]) woodBar(MAT.beam, x - 0.08, x + 0.08, H - 0.2, H, Z0, Z1, 'z');
   // partition between shop and the small storage room (doorway at the left, lintel above)
@@ -1214,7 +1215,7 @@ const LABEL_CACHE = {};
 function canister(F, lx, ly, lz, r, h, label, mat = MAT.ceramic) {
   const [x, z] = F.W(lx, lz);
   addBX(mat, lathe([[0, 0], [r * 0.95, 0], [r, 0.01], [r, h * 0.92], [r * 0.9, h], [0, h]], 32), x, ly, z);
-  addBX(mat, lathe([[0, h + 0.03], [r * 0.18, h + 0.03], [r * 0.2, h + 0.015], [r * 0.85, h + 0.01], [r * 0.95, h - 0.004], [r * 0.95, h - 0.01]], 32), x, ly, z);
+  addBX(mat, lathe([[0, h + 0.03], [r * 0.18, h + 0.03], [r * 0.2, h + 0.015], [r * 0.85, h + 0.01], [r * 0.95, h - 0.004], [r * 0.95, h - 0.01]].reverse(), 32), x, ly, z);
   addBX(MAT.ceramic, new THREE.SphereGeometry(r * 0.17, 12, 8), x, ly + h + 0.035, z);
   if (label) {
     const t = LABEL_CACHE[label] || (LABEL_CACHE[label] = labelTex(label));
@@ -1240,11 +1241,11 @@ function pendant(x, z, y, kind = 0) {
   const cord = new THREE.CylinderGeometry(0.004, 0.004, H - y - 0.24, 5); xf(cord, x, (H - 0.24 + y) / 2 + 0.1, z); addB(MAT.black, cord);
   addBX(MAT.iron, new THREE.CylinderGeometry(0.035, 0.035, 0.02, 16), x, H - 0.25, z);
   if (kind === 0) { // enamel dome shade, dark green outside, white inside
-    const sh = lathe([[0.02, 0.2], [0.05, 0.19], [0.06, 0.15], [0.12, 0.08], [0.2, 0.02], [0.215, 0.0], [0.21, -0.006]], 36); xf(sh, x, y, z); addB(MAT.enamel, sh);
-    const ins = lathe([[0.205, -0.004], [0.19, 0.02], [0.115, 0.075], [0.055, 0.14], [0.02, 0.18]], 36); xf(ins, x, y, z); addB(MAT.ceramic, ins);
+    const sh = lathe([[0.02, 0.2], [0.05, 0.19], [0.06, 0.15], [0.12, 0.08], [0.2, 0.02], [0.215, 0.0], [0.21, -0.006]].reverse(), 36); xf(sh, x, y, z); addB(MAT.enamel, sh);
+    const ins = lathe([[0.205, -0.004], [0.19, 0.02], [0.115, 0.075], [0.055, 0.14], [0.02, 0.18]].reverse(), 36); xf(ins, x, y, z); addB(MAT.ceramic, ins);
   } else { // brass bell shade
-    const sh = lathe([[0.02, 0.24], [0.045, 0.23], [0.05, 0.16], [0.09, 0.1], [0.15, 0.04], [0.17, 0.0], [0.165, -0.006]], 36); xf(sh, x, y, z); addB(MAT.brass, sh);
-    const ins = lathe([[0.16, -0.004], [0.14, 0.035], [0.085, 0.095], [0.045, 0.15], [0.02, 0.2]], 36); xf(ins, x, y, z); addB(MAT.ceramic, ins);
+    const sh = lathe([[0.02, 0.24], [0.045, 0.23], [0.05, 0.16], [0.09, 0.1], [0.15, 0.04], [0.17, 0.0], [0.165, -0.006]].reverse(), 36); xf(sh, x, y, z); addB(MAT.brass, sh);
+    const ins = lathe([[0.16, -0.004], [0.14, 0.035], [0.085, 0.095], [0.045, 0.15], [0.02, 0.2]].reverse(), 36); xf(ins, x, y, z); addB(MAT.ceramic, ins);
   }
   addBX(MAT.brass, new THREE.CylinderGeometry(0.022, 0.022, 0.05, 14), x, y + 0.13, z);
   const bulb = mesh(new THREE.SphereGeometry(0.045, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.5).multiplyScalar(6) }), x, y + 0.06, z, { cast: false, recv: false });
@@ -1269,7 +1270,7 @@ function apron(F, lx, ly, lz, mat) {
 }
 function bell(F, lx, ly, lz) {
   F.add(MAT.black, new THREE.CylinderGeometry(0.045, 0.048, 0.014, 24), lx, ly + 0.007, lz);
-  F.add(MAT.brass, lathe([[0, 0.058], [0.008, 0.058], [0.01, 0.052], [0.025, 0.045], [0.036, 0.03], [0.04, 0.016], [0.042, 0.014]], 28), lx, ly, lz);
+  F.add(MAT.brass, lathe([[0, 0.058], [0.008, 0.058], [0.01, 0.052], [0.025, 0.045], [0.036, 0.03], [0.04, 0.016], [0.042, 0.014]].reverse(), 28), lx, ly, lz);
   F.add(MAT.brass, new THREE.CylinderGeometry(0.003, 0.003, 0.018, 8), lx, ly + 0.066, lz); F.add(MAT.brass, new THREE.SphereGeometry(0.007, 10, 6), lx, ly + 0.076, lz);
 }
 
@@ -1598,18 +1599,18 @@ const SUN_COL = new THREE.Color(1.0, 0.92, 0.8), WARM = new THREE.Color(1.0, 0.7
 const LIGHTS = {};
 function buildLights(pend) {
   RectAreaLightUniformsLib.init();
-  const sun = new THREE.DirectionalLight(SUN_COL, 5.2);
+  const sun = new THREE.DirectionalLight(SUN_COL, 11);
   const tgt = V3(-0.3, 0, -2.6); sun.position.copy(tgt).addScaledVector(SUN_DIR, -26); sun.target.position.copy(tgt); scene.add(sun, sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); const sc = sun.shadow.camera; sc.left = -5.5; sc.right = 5.5; sc.top = 5.5; sc.bottom = -5.5; sc.near = 14; sc.far = 40;
+  sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); const sc = sun.shadow.camera; sc.left = -7.5; sc.right = 7.5; sc.top = 7.5; sc.bottom = -7.5; sc.near = 14; sc.far = 40;
   sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.018; sun.shadow.radius = 2.5; LIGHTS.sun = sun;
   const hemi = new THREE.HemisphereLight(0xe8eef2, 0x8a6a50, 0.18); scene.add(hemi); LIGHTS.hemi = hemi;
   // daylight through the glass: soft area lights in each opening
   const win = (x, y, z, w, h, k, ry = 0) => { const r = new THREE.RectAreaLight(SKY, k, w, h); r.position.set(x, y, z); r.lookAt(x + Math.sin(ry) * -1, y - 0.25, z - Math.cos(ry)); scene.add(r); return r; };
   const [a0, a1, a2, a3] = OPEN.winL, [d0, d1, , d3] = OPEN.door, [b0, b1, b2, b3] = OPEN.winR;
-  win((a0 + a1) / 2, (a2 + a3) / 2, 0.02, a1 - a0, a3 - a2, 3.2); win((d0 + d1) / 2, 1.45, 0.02, d1 - d0 - 0.2, 1.7, 2.2); win((b0 + b1) / 2, (b2 + b3) / 2, 0.02, b1 - b0, b3 - b2, 2.6);
+  win((a0 + a1) / 2, (a2 + a3) / 2, 0.02, a1 - a0, a3 - a2, 4.2); win((d0 + d1) / 2, 1.45, 0.02, d1 - d0 - 0.2, 1.7, 3.0); win((b0 + b1) / 2, (b2 + b3) / 2, 0.02, b1 - b0, b3 - b2, 3.4);
   { const r = new THREE.RectAreaLight(SKY, 2.0, 0.6, 0.5); r.position.set(1.05, 2.15, Z0 + 0.03); r.lookAt(1.05, 1.6, Z0 + 1); scene.add(r); }
   // pendants (warm, no shadows) and the pastry case glow
-  for (const p of pend) { const l = new THREE.PointLight(WARM, p.k || 3.2, 0, 2); l.position.copy(p.v); scene.add(l); }
+  for (const p of pend) { const l = new THREE.PointLight(WARM, p.k || 6, 0, 2); l.position.copy(p.v); scene.add(l); }
   const cl = new THREE.PointLight(new THREE.Color(1, 0.82, 0.6), 0.5, 1.6, 2); cl.position.copy(CASE_LIGHT); scene.add(cl);
 }
 // light shafts: one prism per opening, shaded by projecting each fragment back onto the window plane (mullions cast stripes)
@@ -1864,7 +1865,7 @@ function initAudio() {
       const hum = (b) => t0 + b * beat + (Math.random() - 0.5) * 0.015;
       // guitar: bass on 1, chord on 2 and 3 (or a rolling arpeggio)
       pluck(ch[0], hum(0), 0.95, -0.15);
-      if (bar % 4 === 3 || Math.random() < 0.25) { const arp = [ch[1][0], ch[1][1], ch[1][2], ch[1][1] + 12 > 76 ? ch[1][1] : ch[1][1] + 12, ch[1][2], ch[1][1]]; arp.forEach((m, i) => pluck(m, hum(i * 0.5 + 0.5 * (i ? 1 : 1)), 0.5, 0.1)); }
+      if (bar % 4 === 3 || Math.random() < 0.25) { const arp = [ch[1][0], ch[1][1], ch[1][2], ch[1][1] + 12 > 76 ? ch[1][1] : ch[1][1] + 12, ch[1][2]]; arp.forEach((m, i) => pluck(m, hum(0.5 + i * 0.5), i === 3 ? 0.5 : 0.42, 0.1)); }
       else for (const b of [1, 2]) ch[1].forEach((m, i) => pluck(m, hum(b) + i * 0.014, b === 1 ? 0.42 : 0.34, 0.12));
       // accordion phrases: 4 bars on, 4 bars off, first 8 bars guitar alone
       if (bar >= 8 && Math.floor(bar / 4) % 2 === 0) {
@@ -1961,8 +1962,8 @@ async function main() {
   buildArchitecture(); buildOutside();
   progress(0.7, 'Filling the shelves'); await nextFrame();
   buildFurniture();
-  const pend = [{ v: pendant(0, -2.75, 2.12, 0) }, { v: pendant(0.35, -5.4, 2.18, 1) }, { v: pendant(-1.35, -1.25, 2.22, 0) }, { v: pendant(1.6, -3.9, 2.25, 1), k: 2.4 }];
-  { const sb = V3(-0.3, 2.3, -7.0); addBX(MAT.black, new THREE.CylinderGeometry(0.004, 0.004, H - 2.3, 5), sb.x, (H + 2.3) / 2 + 0.05, sb.z); mesh(new THREE.SphereGeometry(0.035, 16, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.55).multiplyScalar(5) }), sb.x, sb.y, sb.z, { cast: false, recv: false }); pend.push({ v: sb, k: 1.4 }); }
+  const pend = [{ v: pendant(0, -2.75, 2.12, 0) }, { v: pendant(0.35, -5.4, 2.18, 1) }, { v: pendant(-1.35, -1.25, 2.22, 0), k: 4.5 }, { v: pendant(1.6, -3.9, 2.25, 1), k: 4.5 }];
+  { const sb = V3(-0.3, 2.3, -7.0); addBX(MAT.black, new THREE.CylinderGeometry(0.004, 0.004, H - 2.3, 5), sb.x, (H + 2.3) / 2 + 0.05, sb.z); mesh(new THREE.SphereGeometry(0.035, 16, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.55).multiplyScalar(5) }), sb.x, sb.y, sb.z, { cast: false, recv: false }); pend.push({ v: sb, k: 3 }); }
   progress(0.8, 'Arranging'); await nextFrame();
   flushBreads(); flushTags(); flushLeaves(); flushBatches();
   progress(0.86, 'Sunlight'); await nextFrame();
