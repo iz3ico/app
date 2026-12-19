@@ -71,7 +71,7 @@ const U={time:{value:0},sunDir:{value:v3(.3,.5,-.4)},sunCol:{value:v3(8,7,6)},su
  vSky:{value:null},vSunA:{value:null},vSunB:{value:null},vMix:{value:0},lampSc:{value:.02},vLamp:{value:null},bounce:{value:v3(1,.82,.64)},
  lampP:{value:Array.from({length:NL},()=>new T.Vector4())},lampC:{value:Array.from({length:NL},()=>v3())},lampOn:{value:0},stainT:{value:null},stA:{value:Array.from({length:16},()=>new T.Vector4())},stB:{value:Array.from({length:16},()=>new T.Vector4())},stC:{value:Array.from({length:16},()=>new T.Vector4())},stN:{value:0},chRoom:{value:0},chBox:{value:new T.Vector4(0,0,0,0)},roomA:{value:Array.from({length:8},()=>new T.Vector4())},roomB:{value:Array.from({length:8},()=>new T.Vector4())},lampRm:{value:new Array(NL).fill(0)},lampSh:{value:null},
  probe:{value:null},probeMip:{value:6},pano:{value:null},panoB:{value:null},panoMix:{value:0},panoRot:{value:0},skyGain:{value:1},
- fogD:{value:.004},fogCol:{value:v3(.5,.6,.7)},wind:{value:new T.Vector4(1,.2,.5,0)},wet:{value:.6},night:{value:0},C:{value:null},N:{value:null},R:{value:null},
+ fogD:{value:.004},envEx:{value:1},shT3:{value:null},shM3:{value:new T.Matrix4()},fogCol:{value:v3(.5,.6,.7)},wind:{value:new T.Vector4(1,.2,.5,0)},wet:{value:.6},night:{value:0},C:{value:null},N:{value:null},R:{value:null},
  cobC:{value:null},cobN:{value:null},cobR:{value:null},stones:{value:[]},folC:{value:null},folN:{value:null},cells:{value:[]},res:{value:new T.Vector2(1,1)},frame:{value:0},winOn:{value:0},cam:{value:v3()}};
 
 // ───────── shared GLSL ─────────
@@ -104,7 +104,14 @@ vec4 volT(highp sampler3D t,vec3 p,float w){float n=float(textureSize(t,0).z)*.5
 vec3 shIrr(vec3 n){return max(vec3(0),sh[0]*.886227+2.*.511664*(sh[1]*n.y+sh[2]*n.z+sh[3]*n.x)+2.*.429043*(sh[4]*n.x*n.y+sh[5]*n.y*n.z+sh[7]*n.x*n.z)+sh[6]*(.743125*n.z*n.z-.247708)+.429043*sh[8]*(n.x*n.x-n.y*n.y))*.31831;}
 float l1(vec4 c,vec3 n){return max(0.,c.x+dot(c.yzw*2.-1.,n)*c.x);}
 float sunShadow2(vec3 p,vec3 ng){vec4 s=shM2*vec4(p+ng*.12+sunDir*.05,1.);vec3 c=s.xyz*.5+.5;if(any(lessThan(c.xy,vec2(.002)))||any(greaterThan(c.xy,vec2(.998)))||c.z>1.)return 1.;float rnd=ign(gl_FragCoord.xy)*6.2831853,r=0.;for(int i=0;i<4;i++){float a=rnd+float(i)*1.5708;r+=step(c.z-.0006,texture(shT2,c.xy+vec2(cos(a),sin(a))*shPar2.x*1.3).r);}return r*.25;}
+#ifdef CASTLE
+uniform highp sampler2D shT3;uniform mat4 shM3;
+float castleShadow(vec3 p,vec3 ng){vec4 q=shM3*vec4(p+ng*.35+sunDir*.3,1.);vec3 c=q.xyz*.5+.5;if(any(lessThan(c.xy,vec2(.001)))||any(greaterThan(c.xy,vec2(.999)))||c.z>1.)return 1.;vec2 px=1./vec2(textureSize(shT3,0));float rnd=ign(gl_FragCoord.xy)*6.28,r=0.;for(int i=0;i<6;i++){float a=rnd+float(i)*1.047;r+=step(c.z-.0004,texture(shT3,c.xy+vec2(cos(a),sin(a))*px*1.6).r);}return r/6.;}
+#endif
 float sunShadow(vec3 p,vec3 ng){
+#ifdef CASTLE
+ return castleShadow(p,ng);
+#endif
  float nl=dot(ng,sunDir);vec3 q=p+ng*(.018+.05*(1.-clamp(nl,0.,1.)))+sunDir*.015;vec4 s=shM*vec4(q,1.);vec3 c=s.xyz*.5+.5;
  float e=max(abs(c.x-.5),abs(c.y-.5));if(e>.495||c.z>1.)return sunShadow2(p,ng);float fb=smoothstep(.43,.495,e);float s2=fb>0.?sunShadow2(p,ng):1.;
  float rnd=ign(gl_FragCoord.xy)*6.2831853;float bl=0.,bn=0.;vec2 tx=vec2(shPar.x);float sr=shPar.z; // search radius in uv
@@ -144,6 +151,10 @@ vec3 stainTint(vec3 p){for(int i=0;i<16;i++){if(float(i)>=stN)break;vec2 q;if(st
 vec3 shade(Surf s){
  float nv=max(dot(s.n,s.v),.03);float a=max(s.rough*s.rough,.0035);vec3 f0=mix(vec3(.04),s.alb,s.metal),kd=s.alb*(1.-s.metal);vec3 col=vec3(0);
  vec3 vp=s.p+s.ng*.5;float vw=volW(vp);vec4 sv=volT(vSky,vp,vw);float sky=l1(sv,s.n);
+#ifdef CASTLE
+ sky=.8+.2*s.n.y;
+#endif
+
  // sun
  float nl=dot(s.n,sunDir),ngl=dot(s.ng,sunDir);float sd=0.;bool tr=s.trans.x+s.trans.y>0.;
  if((nl>0.&&ngl>-.05||tr)&&sunCol.x+sunCol.z>.0005)sd=sunShadow(s.p,tr?sunDir*.6:s.ng);
@@ -156,9 +167,17 @@ vec3 shade(Surf s){
   if(tr){float b=pow(clamp(dot(-s.v,sunDir),0.,1.),6.);col+=sunC*sd*s.trans*(clamp(-nl*.75+.35,0.,1.)*.31831+b*.10);}}
  // ambient
  vec3 am=shIrr(s.n)*sky;
- float bn=mix(l1(volT(vSunA,vp,vw),s.n),l1(volT(vSunB,vp,vw),s.n),vMix);am+=bounce*sunCol*bn;
+ float bn=mix(l1(volT(vSunA,vp,vw),s.n),l1(volT(vSunB,vp,vw),s.n),vMix);
+#ifdef CASTLE
+ bn=.06;
+#endif
+ am+=bounce*sunCol*bn;
  vec3 alp=vec3(0);
+
+#ifndef CASTLE
  if(lampOn>.001){float lb=l1(volT(vLamp,vp,vw),s.n);am+=vec3(1.,.62,.34)*lb*lampOn*lampSc;}
+#endif
+
  {int rm=roomOf(s.p);
   for(int i=0;i<NL;i++){vec3 d=lampP[i].xyz-s.p;float d2=dot(d,d);float R=abs(lampP[i].w);if(d2>R*R||R<.1)continue;if(int(lampRm[i]+.5)!=rm)continue;float on=lampP[i].w<0.?1.:lampOn;if(on<.001)continue;float dl=sqrt(d2);vec3 l=d/dl;float n1=dot(s.n,l);float w=n1;if(tr)w=abs(n1)*.6+.2;if(w<=0.)continue;float at=1./(d2+.12)*pow(clamp(1.-pow(dl/R,4.),0.,1.),2.);float sh1=lampShadow(i,s.p,s.ng);if(sh1<=0.)continue;vec3 h=normalize(s.v+l);float a3=min(1.,a+.06/dl);vec3 F=F_(f0,max(dot(s.v,h),0.));alp+=on*lampC[i]*at*sh1*w*(kd*.31831+(tr?vec3(0):D_(max(dot(s.n,h),0.),a3)*Vs(max(n1,0.),nv,a3)*F));}
   col+=alp;}
@@ -1427,6 +1446,147 @@ function mkHills(){matHill=lit({name:'hill',vs:`out vec3 vP,vN;void main(){vP=po
  const m2=lit({name:'wood',vs:`in vec2 k;out vec3 vP,vN;out vec2 vK;void main(){vP=position;vN=normal;vK=k;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,fs:`in vec3 vP,vN;in vec2 vK;float n3(vec3 p){return vn(p.xy+p.z*1.7)*.5+vn(p.yz*1.1+p.x*1.3+9.)*.5;}void main(){Surf s;s.p=vP;s.ng=normalize(vN);s.v=normalize(cameraPosition-vP);float d=length(cameraPosition-vP);float q=n3(vP*1.15),q2=n3(vP*3.1+4.),q3=n3(vP*7.3)*smoothstep(160.,50.,d)+.5*smoothstep(50.,160.,d);float l=q*.45+q2*.33+q3*.22;float rim=1.-max(dot(s.ng,s.v),0.);if(rim+ (1.-l)*.62>1.12)discard;vec3 e=vec3(.18,0,0);vec3 g=vec3(n3((vP+e.xyy)*2.2),n3((vP+e.yxy)*2.2),n3((vP+e.yyx)*2.2))-n3(vP*2.2);s.n=normalize(s.ng-g*2.6+(vec3(q,q2,q3)-.5)*.9);bool nr=vK.x>1.5;vec3 c=mix(vec3(.034,.060,.020),vec3(.070,.088,.026),fract(vK.x));c=mix(c,vec3(.032,.052,.026),step(.75,fract(vK.x*7.)));if(nr)c*=.45;s.alb=c*(.35+1.25*l);s.ao=clamp(vK.y*1.1+.12,0.,1.)*smoothstep(.22,.62,l);s.rough=.9;s.metal=0.;s.trans=vec3(0);O=vec4(shade(s),1.);}`});const M2=new T.Mesh(g2,m2);M2.matrixAutoUpdate=false;M2.name='wood';M2.userData.noShadow=1;m.userData.extra=M2}
  return m}
 
+// ───────── the ancient castle: a mountain to the north-north-east with a great castle on its summit (seen, never reached) ─────────
+const CAS=(()=>{const b=.175,d=950;return{C:[sin(b)*d,-cos(b)*d],HS:262,RM:420,S:1.25,yaw:atan2(-sin(b),cos(b))}})();
+CAS.peaks=[[-250,60,150,105],[215,-40,130,95],[50,-280,200,120],[-150,-235,140,90]];
+// world height of the castle mountain (or -1e9 outside it)
+function mtnH(x,z){const dx=x-CAS.C[0],dz=z-CAS.C[1],r=hypot(dx,dz);if(r>CAS.RM)return -1e9;const th=atan2(dz,dx);const base=hillH(x,z)-10;
+ const n1=noise3(dx*.006,1.7,dz*.006),n2=noise3(dx*.021,4.1,dz*.021),n3=noise3(dx*.06,8.3,dz*.06);
+ const Rp=CAS.S*(100+16*noise3(cos(th)*1.4,2.2,sin(th)*1.4))+7*noise3(cos(th)*7,5.5,sin(th)*7)+3*noise3(cos(th)*19,9.1,sin(th)*19);const HS=CAS.HS;let h;
+ if(r<Rp)h=HS+2.5*n2-7*pow(r/Rp,4);
+ else{const ta=noise3(cos(th)*2.6,7.7,sin(th)*2.6);const cw=14+22*(ta*.5+.5)+6*n2,cd=38+48*(noise3(cos(th)*1.9,3.3,sin(th)*1.9)*.5+.5);const u=min(1,(r-Rp)/cw);const ledge=sin(u*PI*3+th*5)*5*u;const top=HS-7-cd*pow(u,.8)*(1.2-.2*u)+ledge+n3*9*u+abs(noise3(dx*.04,2,dz*.04))*12*u+(abs(noise3(dx*.11,3,dz*.11))-.3)*7*u;
+  if(r<Rp+cw)h=top;else{const t=clamp((r-Rp-cw)/(CAS.RM-Rp-cw));const lo=HS-7-cd;const spur=(1-abs(2*noise3(cos(th)*3.2,sin(th)*3.2,r*.006)-1))*55*t*(1-t)*4;h=base+(lo-base)*pow(1-t,1.35)+spur*(1-t)+n2*14*(1-t)+n3*6+(1-abs(noise3(dx*.012,6,dz*.012)))*18*(1-t)*t*3}}
+ for(const[px,pz,ph,pr]of CAS.peaks){const d=hypot(dx-px,dz-pz);const k=exp(-pow(d/pr,1.25));const rg=1-abs(noise3((dx-px)*.018,11,(dz-pz)*.018));h=max(h,base+ph*k*(.85+.3*n1)+rg*28*k+n3*12*k)}
+ const fade=sstep(CAS.RM,CAS.RM*.8,r);return base+(h-base)*fade}
+// what dragons must clear: the ground, the mountain, the castle on top
+function castleGround(x,z){const m=mtnH(x,z);const r=hypot(x-CAS.C[0],z-CAS.C[1]);return max(hillH(x,z),m+(r<190?190:0))}
+
+// fog: keep the castle clear of most of the haze the last pass will add (pre-compensated here)
+const G_CFOG=`uniform float fogD,envEx;
+vec3 cfog(vec3 c,vec3 p){return c;}`;
+
+// ── the mountain: a fine radial mesh with cliffs below the summit, spurs and lesser peaks, forests and rock
+function mkMountain(){const R=[];for(let r=0;r<80;r+=10)R.push(r);for(let r=80;r<210;r+=2.6)R.push(r);for(let r=210;r<=CAS.RM;r+=7)R.push(r);const na=200;const P=[],I=[];
+ for(const r of R)for(let j=0;j<=na;j++){const a=j/na*TAU;const x=CAS.C[0]+cos(a)*max(r,.01),z=CAS.C[1]+sin(a)*max(r,.01);P.push(x,mtnH(x,z),z)}
+ const W=na+1;for(let i=0;i<R.length-1;i++)for(let j=0;j<na;j++){const a=i*W+j;I.push(a,a+1,a+W,a+1,a+W+1,a+W)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
+ const m=lit({name:'mountain',defines:{CASTLE:1},vs:`out vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+  fs:G_PANO+G_CFOG+`uniform sampler2DArray C,N,R;in vec3 vP,vN;
+void main(){Surf s;s.p=vP;s.ng=normalize(vN);s.n=s.ng;s.v=normalize(cameraPosition-vP);float sl=1.-s.ng.y;float hn=fbm(vP.xz*.011),h2=fbm(vP.xz*.07+3.),h3=vn(vP.xz*.4);
+ float rock=smoothstep(.36,.5,sl+(hn-.5)*.35+(h3-.5)*.1)+smoothstep(${CAS.HS-95}.,${CAS.HS-30}.,vP.y)*smoothstep(.2,.4,sl);rock=clamp(rock,0.,1.);
+ float alt=smoothstep(${CAS.HS-70}.,${CAS.HS-20}.,vP.y);float forest=(1.-rock)*smoothstep(.2,.36,hn+h2*.35)*(1.-alt*.6);
+ vec3 an=abs(s.ng);vec2 tu=an.y>.75?vP.xz:(an.x>an.z?vP.zy:vP.xy);tu*=.035;vec3 rk=texture(C,vec3(tu,8.)).rgb;rk=mix(vec3(dot(rk,vec3(.33))),rk,.3)*vec3(.6,.59,.56);float hz=an.x>an.z?vP.z:vP.x;rk*=mix(1.,.62+.5*vn(vec2(hz*.09,vP.y*.006)),smoothstep(.3,.7,sl));rk*=1.-.25*smoothstep(.6,.95,vn(vec2(hz*.02,vP.y*.18)));
+ rk*=.72+.45*vn(vec2(vP.y*.12+hn*3.,dot(vP.xz,vec2(.6,.8))*.008));rk*=mix(1.,.55,smoothstep(.55,.9,sl)*vn(vP.xz*.05+vP.y*.02));rk*=mix(vec3(1),vec3(1.08,.98,.85),vn(vP.xz*.02+5.));rk*=.8+.4*vn(vec2(dot(vP.xz,vec2(.8,-.6))*.05,vP.y*.01));
+ vec3 gr=mix(vec3(.10,.115,.042),vec3(.17,.155,.065),h2);vec3 fo=mix(vec3(.024,.037,.016),vec3(.05,.06,.024),h3);
+ s.alb=mix(mix(gr,fo,forest),rk,rock);vec3 tn=texture(N,vec3(tu,8.)).xyz*2.-1.;mat3 tb=cotan(s.ng,vP,tu);
+ s.n=normalize(mix(s.ng+vec3(h3-.5,0.,vn(vP.xz*.4+7.)-.5)*.6*forest,tb*vec3(tn.xy*1.5,tn.z),rock));s.rough=.93;s.metal=0.;s.ao=1.-forest*.35*h3;s.trans=vec3(0);
+ float rr=length(vP.xz-vec2(${CAS.C[0].toFixed(1)},${CAS.C[1].toFixed(1)}))/${CAS.RM}.;O=vec4(shade(s),mix(.34,1.,smoothstep(.45,.9,rr)));}`});
+ const mesh=new T.Mesh(g,m);mesh.matrixAutoUpdate=false;mesh.name='mountain';mesh.userData.noProbe=1;mesh.userData.noShadow=1;return mesh}
+
+// ── the castle itself, built into its own chunk (house-style geometry, a material that knows about the castle)
+let matCastle;const CW={win:[],flags:[],tops:[]};
+function buildCastle(){chunk('castle');const R=RNG(1717);RND=R;
+ const ST={l:L.ashlar,t:[.86,.84,.79],g:.55,m:.12,ts:3.5},ST2={l:L.stoneA,t:[.8,.79,.75],g:.65,m:.22,ts:3.5},STL={l:L.ashlar,t:[.95,.93,.88],g:.3,m:0,ts:2},
+  SL={l:L.slate,t:[.4,.42,.46],g:.25,m:.06,ts:2.6},SL2={l:L.slate,t:[.46,.41,.37],g:.25,m:.06,ts:2.6},DK={l:L.slate,t:[.035,.035,.04],g:0,m:0},WD={...WOOD,t:[.32,.22,.15],g:.2,m:0};
+ const M0=mat(CAS.C[0],CAS.HS,CAS.C[1],CAS.yaw,0,0,CAS.S);const W=(x,y,z)=>{const e=M0;return[e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]]};
+ const Wn=(x,y,z)=>{const e=M0;return V.nrm([e[0]*x+e[4]*y+e[8]*z,e[1]*x+e[5]*y+e[9]*z,e[2]*x+e[6]*y+e[10]*z])};
+ const pc=(P,n,o)=>{const g=V.cross(V.sub(P[1],P[0]),V.sub(P[2],P[0]));if(V.dot(g,n)<0)P=[...P].reverse();BT.poly(P,n,P.map(p=>[(p[0]+p[2])/2.6,p[1]/2.6]),o)};
+ withM(M0,()=>{
+  // a window on a face: centre c, outward normal n (horizontal), size; a lighter frame; pointed head; maybe lit at night
+  const win=(c,n,w,h,lit=.22,off=[0,0,0])=>{const ya=atan2(n[0],n[2]);withM(mat(c[0],c[1],c[2],ya),()=>{box(0,0,.1,w+.7,h+.8,.3,STL);box(0,0,.22,w,h,.3,DK);withM(mat(0,h/2,.22,0,0,PI/4),()=>box(0,0,0,w*.7,w*.7,.3,DK))});if(R()<lit)CW.win.push({p:W(c[0]+n[0]*1.3+off[0],c[1]+off[1],c[2]+n[2]*1.3+off[2]),n:Wn(n[0],0,n[2]),w:w*CAS.S,h:h*CAS.S})};
+  // a round tower with a roof: 'cone' (slate), 'needle' (tall, slender), 'crown' (battlements)
+  const tower=(x,z,r,h,roof,rh,o={})=>{withM(mat(x,0,z),()=>{lathe([[r*1.04,-30],[r,-2],[r,h-3]],o.seg||20,o.m||ST);lathe([[r,h-3.2],[r+.9,h-2.2],[r+.9,h+.4],[r+.6,h+.4]],o.seg||20,STL);
+    const rows=max(1,floor(h/9));for(let k=0;k<rows;k++){const y=6+k*(h-10)/max(1,rows-.5);for(let i=0;i<4;i++){const a=(i+(k%2)*.5)/4*TAU+R()*.3;win([sin(a)*(r+.05),y,cos(a)*(r+.05)],[sin(a),0,cos(a)],1.1,2.8,.22,[x,0,z])}}
+    if(roof=='crown'){const n=max(8,floor(r*TAU/2.6));for(let i=0;i<n;i++){const a=i/n*TAU;withM(mat(sin(a)*(r+.45),h+1.3,cos(a)*(r+.45),a),()=>box(0,0,0,1.4,1.8,.9,STL))}CW.tops.push(W(x,h+2,z))}
+    else{const k=roof=='needle'?.06:.12;lathe([[r+1.5,h+.3],[r+1.1,h+1.2],[r*k+.3,h+rh*.93],[0,h+rh]],o.seg||20,o.roof||SL);tube([[0,h+rh-.5,0],[0,h+rh+3.5,0]],.25,4,irect({}));withM(mat(0,h+rh+2.2,0),()=>lathe([[0,-.6],[.6,0],[0,.6]],6,irect({})));CW.tops.push(W(x,h+rh+3.5,z));
+     if(rh>14&&roof=='cone')for(let i=0;i<3;i++){const a=i/3*TAU+.5,rr=r*.55,y=h+rh*.32;withM(mat(sin(a)*rr,y,cos(a)*rr,a),()=>{box(0,.9,.8,1.6,1.8,1.6,STL);box(0,.9,1.62,.8,1.2,.1,DK);lathe([[1.15,1.8],[0,3.4]],4,o.roof||SL)})}}
+    if(o.flag)CW.flags.push({p:W(x,h+rh+3.5,z),s:o.flag})})};
+  // a block with a steep gable roof, windows in rows, buttresses
+  const hall=(x0,x1,z0,z1,h,rp,o={})=>{const cx=(x0+x1)/2,cz=(z0+z1)/2,sx=x1-x0,sz=z1-z0,alongX=sx>=sz;box(cx,(h-20)/2,cz,sx,h+20,sz,o.m||ST);
+   const L=alongX?sx:sz,S=alongX?sz:sx,rh=S/2*rp;const y=h;
+   if(alongX){pc([[x0,y,z1+.8],[x1,y,z1+.8],[x1,y+rh,cz],[x0,y+rh,cz]],V.nrm([0,1/rp,1]),o.roof||SL);pc([[x1,y,z0-.8],[x0,y,z0-.8],[x0,y+rh,cz],[x1,y+rh,cz]],V.nrm([0,1/rp,-1]),o.roof||SL);for(const s of[-1,1]){const xe=s<0?x0:x1;pc([[xe,y,z0],[xe,y,z1],[xe,y+rh,cz]],[s,0,0],o.m||ST);withM(mat(xe,y+rh,cz),()=>lathe([[1,0],[.8,1],[0,5]],4,STL))}}
+   else{pc([[x1+.8,y,z0],[x1+.8,y,z1],[cx,y+rh,z1],[cx,y+rh,z0]],V.nrm([1,1/rp,0]),o.roof||SL);pc([[x0-.8,y,z1],[x0-.8,y,z0],[cx,y+rh,z0],[cx,y+rh,z1]],V.nrm([-1,1/rp,0]),o.roof||SL);for(const s of[-1,1]){const ze=s<0?z0:z1;pc([[x0,y,ze],[x1,y,ze],[cx,y+rh,ze]],[0,0,s],o.m||ST);withM(mat(cx,y+rh,ze),()=>lathe([[1,0],[.8,1],[0,5]],4,STL))}}
+   box(cx,y-.6,cz,sx+1.2,1.2,sz+1.2,STL);
+   const rows=max(1,floor((h-4)/7));for(const s of[-1,1])for(let k=0;k<rows;k++){const yy=5+k*7;const n=floor(L/5.5);for(let i=0;i<n;i++){const t=(i+.5)/n*L-L/2;if(alongX)win([cx+t,yy,s<0?z0:z1],[0,0,s],1.5,3.6);else win([s<0?x0:x1,yy,cz+t],[s,0,0],1.5,3.6)}}
+   for(const s of[-1,1]){const n=floor(L/9);for(let i=0;i<=n;i++){const t=i/n*L-L/2;if(alongX)box(cx+t,h/2-6,(s<0?z0:z1)+s*.7,1.3,h+12,1.4,ST);else box((s<0?x0:x1)+s*.7,h/2-6,cz+t,1.4,h+12,1.3,ST)}}
+   if(o.dorm){const n=o.dorm;for(let i=0;i<n;i++){const t=(i+.5)/n*L-L/2;for(const s of[-1,1]){const p=alongX?[cx+t,y+rh*.35,cz+s*S*.32]:[cx+s*S*.32,y+rh*.35,cz+t];const ya=alongX?(s>0?0:PI):(s>0?PI/2:-PI/2);withM(mat(...p,ya),()=>{box(0,1.4,0,2.4,2.8,3,ST);box(0,1.3,1.52,1.1,1.9,.1,DK);withM(mat(0,2.8,0,0,0,0),()=>{pc([[-1.5,0,1.6],[1.5,0,1.6],[0,1.9,1.6]],[0,0,1],ST);pc([[-1.5,0,1.6],[-1.5,0,-1.4],[0,1.9,-1.4],[0,1.9,1.6]],V.nrm([-1,.8,0]),SL);pc([[1.5,0,-1.4],[1.5,0,1.6],[0,1.9,1.6],[0,1.9,-1.4]],V.nrm([1,.8,0]),SL)})})}}}};
+  // a curtain wall between two points, with a walk and merlons on the outer side (outward = to the left of a→b)
+  const wallSeg=(a,b,h,t)=>{const d=V.sub(b,a),L=hypot(d[0],d[2]),ya=atan2(d[0],d[2]);withM(mat((a[0]+b[0])/2,0,(a[2]+b[2])/2,ya),()=>{box(0,(h-24)/2,0,t,h+24,L,ST2);box(0,h-.4,0,t+.8,.8,L,STL);const n=floor(L/3.2);for(let i=0;i<n;i++){const z=(i+.5)/n*L-L/2;box(t/2-.4,h+1.0,z,.8,2,1.7,ST2)}
+    for(let i=0;i<floor(L/14);i++){const z=(i+.5)/floor(L/14)*L-L/2;win([t/2+.02,h-6,z],[1,0,0],.6,1.8,0)}})};
+  // outer curtain on the cliff edge with towers at the corners
+  const CP=[[-72,0,44],[-34,0,64],[-12,0,66],[12,0,66],[34,0,64],[70,0,40],[80,0,-8],[58,0,-50],[2,0,-62],[-54,0,-50],[-82,0,-6]];
+  for(let i=0;i<CP.length;i++){const a=CP[i],b=CP[(i+1)%CP.length];if(i==2)continue;wallSeg(b,a,14,4)}
+  CP.forEach((p,i)=>{if(i==2||i==3)return;const big=i%2==0;tower(p[0],p[2],big?6.8:5.4,big?27:22,i==6?'crown':'cone',big?15:12,{roof:i%3==1?SL2:SL})});
+  // the gatehouse: two drum towers and a great pointed arch
+  for(const s of[-1,1])tower(s*11,67,7.2,31,'cone',16,{flag:s>0?1:0});
+  box(0,4,68,15,40,10,ST2);box(0,24.5,68,16,1,11,STL);for(let i=0;i<5;i++)box(-6+i*3,26.2,73,1.6,2.4,1,ST2);
+  box(0,-2,73.3,10,16,.6,STL);box(0,-3,73.6,8,14,.6,DK);withM(mat(0,4,73.6,0,0,PI/4),()=>box(0,0,0,5.66,5.66,.6,DK));box(0,-4,73.2,7,12,.4,WD);for(let i=0;i<5;i++)box(-2.6+i*1.3,-3,73.8,.25,13,.25,irect({}));
+  for(let k=0;k<2;k++)for(const s of[-1,1])win([s*4,14+k*6,73.1],[0,0,1],1,2.6);
+  // the palas: a long hall with dormers, turrets on its corners
+  hall(-56,8,-6,16,30,1.45,{dorm:5});for(const[x,z]of[[-56,16],[8,16],[-56,-6]])tower(x,z,2.8,36,'cone',9,{seg:14});
+  // the great keep: square, very tall, bartizans and a spire
+  {const kx=22,kz=2,ks=24,kh=74;box(kx,kh/2-12,kz,ks,kh+24,ks,ST);box(kx,kh-1,kz,ks+2.4,2,ks+2.4,STL);
+   for(let i=0;i<4;i++){const a=i*PI/2;const nx=Math.round(sin(a)),nz=Math.round(cos(a));for(let k=0;k<7;k++){const y=10+k*9;for(const u of[-6,6])if((k+i)%2==0||abs(u)<7)win([kx+nx*(ks/2+.05)+(nz?u:0)*1,y,kz+nz*(ks/2+.05)+(nx?u:0)*1],[nx,0,nz],1.4,3.4)}
+    const n=8;for(let j=0;j<n;j++){const t=(j+.5)/n*ks-ks/2;box(kx+nx*(ks/2+.8)+nz*t,kh+1.4,kz+nz*(ks/2+.8)+nx*t,nz?1.6:.9,2.2,nx?1.6:.9,ST)}}
+   for(const sx of[-1,1])for(const sz of[-1,1])withM(mat(kx+sx*(ks/2+1),kh-6,kz+sz*(ks/2+1)),()=>{lathe([[0,-4],[2.6,-1],[2.6,7]],12,ST);lathe([[3.1,7],[.25,15],[0,16.5]],12,SL)});
+   withM(mat(kx,kh,kz,PI/4),()=>{lathe([[ks*.52,0],[ks*.5,1.5],[.6,38],[0,40]],4,SL)});withM(mat(kx,kh,kz),()=>{for(const a of[0,PI/2,PI,PI*1.5])withM(mat(sin(a)*5.5,10,cos(a)*5.5,a),()=>{box(0,1.6,0,2.6,3.2,2.6,STL);box(0,1.6,1.32,1.1,2,.1,DK);lathe([[1.9,3.2],[0,7]],4,SL)})});
+   tube([[kx,kh+39,kz],[kx,kh+46,kz]],.3,4,irect({}));CW.flags.push({p:W(kx,kh+46,kz),s:2});CW.tops.push(W(kx,kh+46,kz))}
+  // the tallest round tower and a slender needle tower
+  tower(-62,8,8.5,60,'cone',26,{flag:3});tower(46,24,5.6,64,'needle',30,{flag:0});tower(10,18,4.2,44,'cone',12,{seg:16});
+  // the chapel with its spire, a second hall, a hall on the north side
+  hall(-24,4,-36,-24,22,1.6,{dorm:0});{const x=8,z=-30;box(x,10,z,8,44,8,ST);box(x,32.6,z,9,1.2,9,STL);for(const a of[0,PI/2,PI,PI*1.5])win([x+sin(a)*4.05,26,z+cos(a)*4.05],[sin(a),0,cos(a)],1.2,4);withM(mat(x,33,z,PI/8),()=>lathe([[5.4,0],[5,2],[.4,38],[0,40]],8,SL));tube([[x,73,z],[x,77,z],],.25,4,irect({}));CW.tops.push(W(x,77,z))}
+  hall(32,60,-32,-14,22,1.4,{dorm:3,roof:SL2});hall(-50,-24,-44,-28,18,1.4,{dorm:2});
+  // small guard turrets corbelled out from the curtain
+  for(const[x,z]of[[-52,56],[52,54],[78,18],[-80,20],[30,-58],[-30,-58]])withM(mat(x,0,z),()=>{lathe([[0,6],[2.4,10],[2.4,19]],12,ST2);lathe([[2.9,19],[0,27]],12,SL)});
+ });
+ // the castle's own material: the wall surface, plus castle shadows, open-sky light and kept clear of the haze
+ matCastle=lit({name:'castle',side:T.DoubleSide,defines:{CASTLE:1},vs:VS_W,fs:FS_WALL+G_PANO+G_CFOG+`in vec3 vP,vN;in vec2 vUV;in vec4 vC;flat in vec4 vM;
+void main(){Surf s;s.p=vP;s.ng=normalize(vN)*(gl_FrontFacing?1.:-1.);s.v=normalize(cameraPosition-vP);s.trans=vec3(0);surf(s,vUV,floor(vM.x*255.+.5),vC,vM);if(dot(s.n,s.v)<0.)s.n=normalize(s.n-s.v*dot(s.n,s.v)*1.02);
+ float lowd=smoothstep(${CAS.HS+10}.,${CAS.HS-18}.,vP.y);s.alb*=mix(1.,.62,lowd);O=vec4(shade(s),.26);}`})}
+
+// ── lit windows at night, flags in the wind, birds round the towers, mist on the slopes
+function mkCastleExtras(){const out=[];
+ {const P=[],Q=[];for(const w of CW.win){const n=w.n,u=V.nrm([n[2],0,-n[0]]);const c=w.p;const hw=w.w*.42,hh=w.h*.45;const k=Math.random();for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...V.add(V.add(c,V.mul(u,a*hw)),[0,b*hh,0]));Q.push(k,a,b)}}
+  const I=[];for(let i=0;i<CW.win.length;i++){const b=i*4;I.push(b,b+1,b+2,b,b+2,b+3)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('q',new T.Float32BufferAttribute(Q,3));g.setIndex(I);
+  const m=lit({name:'castlewin',nolight:true,vs:`in vec3 q;out vec3 vQ,vP;void main(){vQ=q;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+   fs:`uniform float winOn,time,fogD,envEx;uniform vec3 cam;in vec3 vQ,vP;void main(){float on=step(.45,fract(vQ.x*7.13+floor(time/300.)*.37))*0.+1.;float f=.85+.15*sin(time*(2.+vQ.x*3.)+vQ.x*40.);vec2 e=abs(vQ.yz);float a=(1.-smoothstep(.6,1.,e.x))*(1.-smoothstep(.7,1.,e.y));
+ float L=length(vP-cam);float T=max(exp(-fogD*L*1.35),.22),Tc=max(exp(-fogD*L*1.35*.22),.7);vec3 c=vec3(1.,.55,.24)*(1.2+vQ.x)*winOn*f*a*on;O=vec4(c,0.);}`,transparent:true,depthWrite:false,blending:T.CustomBlending,side:T.DoubleSide});m.blendSrc=T.OneFactor;m.blendDst=T.OneFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;
+  const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.noProbe=1;me.renderOrder=3;out.push(me)}
+ // flags: a grid per flag, waved in the vertex shader
+ {const P=[],A=[],I=[];const nu=14,nv=7;CW.flags.forEach((f,fi)=>{const b=P.length/3;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){P.push(...f.p);A.push(i/nu,j/nv,fi+f.s*10)}for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=b+j*(nu+1)+i;I.push(a,a+1,a+nu+2,a,a+nu+2,a+nu+1)}});
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('fa',new T.Float32BufferAttribute(A,3));g.setIndex(I);
+  const m=lit({name:'castleflag',defines:{CASTLE:1},side:T.DoubleSide,vs:`uniform float time;in vec3 fa;out vec3 vP,vN;out vec3 vA;
+vec3 fp(float u,float v,float ph){vec3 wd=normalize(vec3(.8,0.,.6));vec3 sd=vec3(-wd.z,0.,wd.x);float w=sin(u*5.5-time*2.6+ph)*u*1.3+sin(u*11.-time*4.1+ph*2.)*u*.35;return wd*u*12.+vec3(0.,-v*7.-u*u*1.2,0.)+sd*w;}
+void main(){float ph=fa.z*1.7;vec3 p=position+fp(fa.x,fa.y,ph);vec3 du=fp(fa.x+.02,fa.y,ph)-fp(fa.x,fa.y,ph),dv=fp(fa.x,fa.y+.02,ph)-fp(fa.x,fa.y,ph);vN=normalize(cross(du,dv));vP=p;vA=fa;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+   fs:G_PANO+G_CFOG+`in vec3 vP,vN;in vec3 vA;void main(){Surf s;s.p=vP;s.ng=normalize(vN);if(!gl_FrontFacing)s.ng=-s.ng;s.n=s.ng;s.v=normalize(cameraPosition-vP);int k=int(floor(vA.z/10.+.01));
+ vec3 c0=k==1?vec3(.32,.07,.06):k==2?vec3(.06,.09,.22):k==3?vec3(.2,.18,.06):vec3(.08,.1,.2);vec3 c1=vec3(.5,.4,.15);float st=step(.42,abs(vA.y-.5))*0.+step(abs(vA.y-.5),.09);s.alb=mix(c0,c1,st);
+ s.rough=.85;s.metal=0.;s.ao=1.;s.trans=s.alb*.6;O=vec4(shade(s),.26);}`});
+  const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.noProbe=1;out.push(me)}
+ // birds: dark specks circling the high towers now and then
+ {const N=14,P=[],A=[],I=[];for(let i=0;i<N;i++){const t=CW.tops[i%CW.tops.length];const b=P.length/3;for(const[x,y]of[[-1,0],[0,.15],[1,0],[0,-.1]]){P.push(...t);A.push(x,y,i)}I.push(b,b+1,b+3,b+1,b+2,b+3)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('ba',new T.Float32BufferAttribute(A,3));g.setIndex(I);
+  const m=lit({name:'castlebird',nolight:true,vs:`uniform float time,night;in vec3 ba;out vec3 vP;void main(){float i=ba.z;float h=fract(sin(i*12.9898)*43758.5);float r=22.+h*40.;float sp=(.12+h*.1)*(mod(i,2.)>.5?1.:-1.);float a=time*sp+i*2.4;
+ float vis=step(0.,sin(time*.013+i*.9+h*5.))*(1.-night);vec3 c=position+vec3(cos(a)*r,8.+12.*h+3.*sin(time*.2+i),sin(a)*r);vec3 fw=normalize(vec3(-sin(a),0.,cos(a))*sign(sp));vec3 sd=vec3(fw.z,0.,-fw.x);float fl=sin(time*7.+i*3.)*.6;
+ vec3 p=c+sd*ba.x*1.9*vis+vec3(0.,(ba.y+abs(ba.x)*fl)*1.6*vis,0.)+fw*ba.y*2.*vis;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+   fs:`uniform vec3 sh[9];in vec3 vP;void main(){O=vec4(vec3(.012,.011,.01)*(sh[0].g*2.+.2),.26);}`,side:T.DoubleSide});
+  const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.noProbe=1;out.push(me)}
+ // mist: soft sheets drifting round the lower slopes
+ {const N=18,P=[],A=[],I=[];const R=RNG(55);for(let i=0;i<N;i++){const a=R()*TAU,r=200+R()*210,y=CAS.HS-150-R()*140;const c=[CAS.C[0]+cos(a)*r,y,CAS.C[1]+sin(a)*r];const s=110+R()*120;const b=P.length/3;for(const[x,z]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...c);A.push(x,z,s,i)}I.push(b,b+1,b+2,b,b+2,b+3)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('ma',new T.Float32BufferAttribute(A,4));g.setIndex(I);
+  const m=lit({name:'castlemist',nolight:true,vs:`uniform float time;in vec4 ma;out vec2 vU;out float vI;out vec3 vP;void main(){vec3 c=position+vec3(sin(time*.01+ma.w)*25.,0.,cos(time*.008+ma.w*1.3)*25.);vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vec3 p=c+rt*ma.x*ma.z+vec3(0.,ma.y*ma.z*.32,0.);vU=ma.xy;vI=ma.w;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+   fs:`uniform vec3 sh[9],sunCol;uniform float time,mistK;in vec2 vU;in float vI;in vec3 vP;
+void main(){float d=length(vU);float a=(1.-smoothstep(.2,1.,d));vec2 q=vU*2.+vec2(vI*3.1,time*.01);float n=vn(q*1.5)*.6+vn(q*4.)*.4;a*=smoothstep(.3,.8,n)*mistK;vec3 c=sh[0]*1.6+sunCol*.08;O=vec4(c,a);}`,transparent:true,depthWrite:false});
+  m.uniforms.mistK={value:.2};CW.mistM=m;const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.noProbe=1;me.renderOrder=4;out.push(me)}
+ return out}
+
+// ── castle shadows: an orthographic map round the summit, redrawn when the sun moves
+let castleMeshes=[],csCam,csLast=v3(9,9,9);
+function castleShadowInit(){const s=Q.sh>=4096?2048:Q.sh>=2048?1536:1024;RT.sh3=new T.WebGLRenderTarget(s,s,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,format:T.RedFormat,type:T.UnsignedByteType});RT.sh3.depthTexture=new T.DepthTexture(s,s,T.UnsignedIntType);
+ RT.sh3.depthTexture.minFilter=RT.sh3.depthTexture.magFilter=T.NearestFilter;U.shT3.value=RT.sh3.depthTexture;csCam=new T.OrthographicCamera(-215,215,215,-215,1,1100)}
+function castleTick(){if(!csCam)return;U.envEx.value=ENV.exp;if(CW.mistM)CW.mistM.uniforms.mistK.value=clamp(.16+.18*((ENV.fog||1)-1),0,.6);
+ const d=U.sunDir.value;if(d.distanceTo(csLast)<.003)return;csLast.copy(d);const c=v3(CAS.C[0],CAS.HS+40,CAS.C[1]);csCam.position.copy(c).addScaledVector(d,550);csCam.up.set(0,1,0);if(abs(d.y)>.98)csCam.up.set(0,0,1);csCam.lookAt(c);csCam.updateMatrixWorld(true);
+ U.shM3.value.multiplyMatrices(csCam.projectionMatrix,csCam.matrixWorldInverse);const vis=scene.children.map(m=>m.visible);scene.children.forEach(m=>m.visible=castleMeshes.includes(m));scene.overrideMaterial=depthWall;REN.setRenderTarget(RT.sh3);REN.clear();REN.render(scene,csCam);scene.overrideMaterial=null;scene.children.forEach((m,i)=>m.visible=vis[i])}
+
 // ───────── atmosphere (CPU + GPU), clouds, stars, light of the day ─────────
 const ATM=`
 const float RE=6360.,RA=6440.;const vec3 bR=vec3(5.802,13.558,33.1)*1e-3;const float bM=5.2e-3,aM=.6e-3;const vec3 bO=vec3(.650,1.881,.085)*1e-3;
@@ -1743,7 +1903,7 @@ function mkDragons(){const out=[];const gHi=drGeo(false),gLo=drGeo(true);
 // ── flight paths ────────────────────────────────────────────────
 function drSpline(pts){const S=[];const n=pts.length;const g=i=>pts[max(0,min(n-1,i))];for(let i=0;i<n-1;i++){const p0=g(i-1),p1=g(i),p2=g(i+1),p3=g(i+2);const L=V.len(V.sub(p2,p1));const k=max(4,Math.ceil(L/6));for(let s=0;s<k;s++){const t=s/k,t2=t*t,t3=t2*t;S.push([0,1,2].map(c=>.5*((2*p1[c])+(-p0[c]+p2[c])*t+(2*p0[c]-5*p1[c]+4*p2[c]-p3[c])*t2+(-p0[c]+3*p1[c]-3*p2[c]+p3[c])*t3)))}}S.push(pts[n-1]);
  // keep clear of the hills and the rooftops, smoothly
- for(const p of S){const r=hypot(p[0],p[2]);const m=r<150?58:max(48,hillH(p[0],p[2])+46);p.m=m}
+ for(const p of S){const r=hypot(p[0],p[2]);const m=r<150?58:max(48,castleGround(p[0],p[2])+46);p.m=m}
  for(let it=0;it<3;it++)for(let i=0;i<S.length;i++){const p=S[i];let m=p.m;for(let j=max(0,i-25);j<min(S.length,i+25);j++)m=max(m,S[j].m-abs(i-j)*.9);if(p[1]<m)p[1]=m}
  const C=[0];for(let i=1;i<S.length;i++)C.push(C[i-1]+V.len(V.sub(S[i],S[i-1])));return{P:S,C,L:C[C.length-1]}}
 function drAt(path,s){const{P,C}=path;s=clamp(s,0,path.L-.01);let lo=0,hi=C.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(C[m]<=s)lo=m;else hi=m}const t=(s-C[lo])/max(1e-6,C[hi]-C[lo]);return V.mix(P[lo],P[hi],t)}
@@ -1928,7 +2088,7 @@ function mkPost(){const iv={value:new T.Matrix4()},ip={value:new T.Matrix4()},nf
  vec3 agx(vec3 v){const mat3 m=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);v=m*v;v=clamp(log2(max(v,1e-8)),-12.47393,4.026069);v=(v+12.47393)/16.5;vec3 a=v*v,b=a*a;return 15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;}
  vec3 agxI(vec3 v){const mat3 m=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);v=m*v;return pow(max(v,vec3(0)),vec3(2.2));}
  void main(){vec3 c=textureLod(hdr,vU,0.).rgb;float z=textureLod(d,vU,0.).r;vec3 v=vpos(vU);float L=length(v);vec3 rd=normalize(mat3(iv)*v);bool sky=z>=.99999;
-  if(!sky){float a=texture(ao,vU).r;c*=mix(1.,a,aoK);float T=max(exp(-fogD*L*1.35),.22+.0*L);vec3 hd=normalize(vec3(rd.x,.035+max(rd.y,0.)*.5,rd.z));vec3 fc=min(skyPano(hd,6.),vec3(2.4)/max(ex,.05))*.86;c=mix(fc,c,T);}
+  if(!sky){float a=texture(ao,vU).r;c*=mix(1.,a,aoK);float fk=clamp(textureLod(hdr,vU,0.).a,0.,1.);float T=max(exp(-fogD*L*1.35*fk),mix(.72,.22,fk));vec3 hd=normalize(vec3(rd.x,.035+max(rd.y,0.)*.5,rd.z));vec3 fc=min(skyPano(hd,6.),vec3(2.4)/max(ex,.05))*.86;if(fk<.99)fc=mix(min(fc,skyPano(normalize(vec3(rd.x,.4,rd.z)),6.)*.82),fc,fk);c=mix(fc,c,T);}
   c+=textureLod(vol,vU,0.).rgb;vec3 b=textureLod(bl,vU,0.).rgb;c=mix(c,b,.017);float ad=clamp(exp2((-2.45-texelFetch(lm,ivec2(0),0).r)*.42),.72,1.85);c*=ex*mix(ad,max(ad*.9,1.),night*.6);
   c*=mix(vec3(1),vec3(1.07,1.,.89),warm);vec3 o=agx(c);
   // film look: gentle contrast, warm highs, cool lows
@@ -2039,17 +2199,17 @@ async function boot(){const cv=$('cv');let o={canvas:cv,antialias:false,alpha:fa
  REN.outputColorSpace=T.LinearSRGBColorSpace;REN.toneMapping=T.NoToneMapping;REN.autoClear=false;REN.info.autoReset=false;REN.setPixelRatio(1);REN.shadowMap.enabled=false;REN.setClearColor(0,1);cam=new T.PerspectiveCamera(50,1,.08,1600);
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();$('ldt').textContent='描画が中断されました。ページを読み直してください。';$('load').classList.remove('done')});
  await loadPack();say(.02,'素材を並べています');await tickUI();await loadArrays();await loadModels();await loadBake();say(.46,'石を積んでいます');await tickUI();
- mkWall();mkTile();mkFol();buildSite();buildTown();say(.60,'草木を育てています');await tickUI();buildPlants();say(.70);await tickUI();
- const hills=mkHills();const BM=[];for(const b of chunks){if(b.I.length)BM.push(reg(batchMesh(b,matWall)))}if(!window.__keep){for(const b of chunks){b.P=b.N=b.UV=b.C=b.M=null;b.I=[]}}for(const t of tiles)if(t.n)reg(tileMesh(t));lodInit(BM);intInit(BM);stainInit();reg(mkDust());{const f=mkFlames();if(f)reg(f)}for(const m of folMeshes())reg(m);reg(mkGround());reg(hills);reg(hills.userData.extra);reg(mkPool());reg(mkStreams());reg(mkDrops());reg(mkGlass());reg(mkLampGlass());reg(mkDrift());reg(mkSmoke());for(const m of mkCat())reg(m);for(const m of mkDragons())reg(m);const hd=mkHands();hd&&reg(hd);
+ mkWall();mkTile();mkFol();buildSite();buildTown();buildCastle();say(.60,'草木を育てています');await tickUI();buildPlants();say(.70);await tickUI();
+ const hills=mkHills();const BM=[];for(const b of chunks){if(b.I.length){const m=reg(batchMesh(b,b.name=='castle'?matCastle:matWall));if(b.name=='castle'){m.userData.noProbe=1;castleMeshes.push(m);probeHide.push(m)}else BM.push(m)}}{const mt=reg(mkMountain());castleMeshes.push(mt);for(const m of mkCastleExtras())reg(m)}if(!window.__keep){for(const b of chunks){b.P=b.N=b.UV=b.C=b.M=null;b.I=[]}}for(const t of tiles)if(t.n)reg(tileMesh(t));lodInit(BM);intInit(BM);stainInit();reg(mkDust());{const f=mkFlames();if(f)reg(f)}for(const m of folMeshes())reg(m);reg(mkGround());reg(hills);reg(hills.userData.extra);reg(mkPool());reg(mkStreams());reg(mkDrops());reg(mkGlass());reg(mkLampGlass());reg(mkDrift());reg(mkSmoke());for(const m of mkCat())reg(m);for(const m of mkDragons())reg(m);const hd=mkHands();hd&&reg(hd);
  // lamps
  lampInit();
- say(.76,'空を晴らしています');await tickUI();mkRT();mkSky();scene.add(mkDome());mkPost();say(.82);await tickUI();
+ say(.76,'空を晴らしています');await tickUI();mkRT();castleShadowInit();mkSky();scene.add(mkDome());mkPost();say(.82);await tickUI();
  lights(CL.t);skyInit(true);say(.88);await tickUI();fov();resize();for(const m of scene.children)m.updateMatrixWorld();
  drawLampShadows();drawShadow();drawShadow2();for(let i=0;i<(window.__fast?6:12);i++){probeFace();if(i%3==2)await tickUI()}say(.95);movePlayer(.001);PP.fin.uniforms.fade.value=0;frameDraw();say(1,'');initInput(cv);initUI();$('load').classList.add('done');document.body.classList.add('ready');last=performance.now();requestAnimationFrame(loop)}
 let scale=1;function resize(){const w=innerWidth,h=innerHeight;const dpr=min(devicePixelRatio||1,2);let W=w*dpr,H=h*dpr;const k=min(1,sqrt(Q.px/(W*H)))*scale;W=max(16,Math.round(W*k));H=max(16,Math.round(H*k));if(RT.w==W&&RT.h==H)return;REN.setSize(W,H,false);size(W,H);fov()}
 let last=0,fr=0,acc=0,avg=16,fadeT=0,uiT=0,slow=0,lastSh=-1,panoT=0;
 function step(dt){U.time.value+=dt;U.frame.value=fr;CL.t=(CL.t+RATE[CL.speed]*dt*1+24)%24;SKY.ct=(SKY.ct||0)+dt*.0058;const g=U.time.value;const a=.6+.35*sin(g*.021);U.wind.value.set(cos(a),sin(a),.42+.26*sin(g*.047)+.16*sin(g*.113+1),0);movePlayer(dt)}
-function render(dt=0){catTick();drTick(dt);lodTick(cam.position.x,cam.position.z);intTick(cam.position.x,cam.position.z);doorTick(cam.position.x,cam.position.z,dt);lampTick(cam.position.x,cam.position.z,dt);if(fr%10==0||forceL){lights(CL.t);setHands(CL.t);PP.fin.uniforms.warm.value=exp(-pow((CL.t-17.5)/1.3,2));PP.vol.uniforms.vk.value=.8+.55*exp(-pow((CL.t-17.5)/1.1,2))+.9*exp(-pow((CL.t-6.7)/1.2,2))}
+function render(dt=0){catTick();drTick(dt);castleTick();lodTick(cam.position.x,cam.position.z);intTick(cam.position.x,cam.position.z);doorTick(cam.position.x,cam.position.z,dt);lampTick(cam.position.x,cam.position.z,dt);if(fr%10==0||forceL){lights(CL.t);setHands(CL.t);PP.fin.uniforms.warm.value=exp(-pow((CL.t-17.5)/1.3,2));PP.vol.uniforms.vk.value=.8+.55*exp(-pow((CL.t-17.5)/1.1,2))+.9*exp(-pow((CL.t-6.7)/1.2,2))}
  const every=QN=='high'?2:QN=='mid'?4:10;if(fr%every==0||forceL)drawShadow();if(fr%(QN=='low'?90:40)==7||forceL)drawShadow2();if(forceL){skyInit(true);for(let i=0;i<6;i++)probeFace();forceL=false}else{if(skyStep(QN=='high'?1:1)){}U.panoMix.value=SKY.row/(Q.strips||48);if(fr%(QN=='low'?14:7)==3)probeFace()}REN.info.reset();frameDraw();fr++}
 let forceL=false;
 function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;if(Q.fps==30&&dt<.026)return;if(dt<0)dt=0;last=now;if(document.hidden)return;avg=lerp(avg,dt*1000,.04);dt=min(dt,.1);
