@@ -112,6 +112,8 @@ float castleShadow(vec3 p,vec3 ng){vec4 q=shM3*vec4(p+ng*.35+sunDir*.3,1.);vec3 
 #endif
 float sunShadow(vec3 p,vec3 ng){
 #ifdef CASTLE
+ {vec4 s=shM*vec4(p+ng*.05+sunDir*.02,1.);vec3 c=s.xyz*.5+.5;float e=max(abs(c.x-.5),abs(c.y-.5));
+  if(e<.495&&c.z<=1.){float rnd=ign(gl_FragCoord.xy)*6.2831853;float s1=0.;for(int i=0;i<6;i++){float a=rnd+float(i)*2.39996,r=sqrt((float(i)+.5)/6.)*shPar.x*2.5;s1+=step(c.z-.0003,texture(shT,c.xy+vec2(cos(a),sin(a))*r).r);}s1/=6.;float fb=smoothstep(.40,.495,e);return fb>0.?mix(s1,castleShadow(p,ng),fb):s1;}}
  return castleShadow(p,ng);
 #endif
  float nl=dot(ng,sunDir);vec3 q=p+ng*(.018+.05*(1.-clamp(nl,0.,1.)))+sunDir*.015;vec4 s=shM*vec4(q,1.);vec3 c=s.xyz*.5+.5;
@@ -1451,7 +1453,7 @@ function mkHills(){roadMaskTex();matHill=lit({name:'hill',vs:`in float pk;out ve
  const m2=lit({name:'wood',vs:`in vec2 k;out vec3 vP,vN;out vec2 vK;void main(){vP=position;vN=normal;vK=k;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,fs:`in vec3 vP,vN;in vec2 vK;float n3(vec3 p){return vn(p.xy+p.z*1.7)*.5+vn(p.yz*1.1+p.x*1.3+9.)*.5;}void main(){Surf s;s.p=vP;s.ng=normalize(vN);s.v=normalize(cameraPosition-vP);float d=length(cameraPosition-vP);float q=n3(vP*1.15),q2=n3(vP*3.1+4.),q3=n3(vP*7.3)*smoothstep(160.,50.,d)+.5*smoothstep(50.,160.,d);float l=q*.45+q2*.33+q3*.22;float rim=1.-max(dot(s.ng,s.v),0.);if(rim+ (1.-l)*.62>1.12)discard;vec3 e=vec3(.18,0,0);vec3 g=vec3(n3((vP+e.xyy)*2.2),n3((vP+e.yxy)*2.2),n3((vP+e.yyx)*2.2))-n3(vP*2.2);s.n=normalize(s.ng-g*2.6+(vec3(q,q2,q3)-.5)*.9);bool nr=vK.x>1.5;vec3 c=mix(vec3(.034,.060,.020),vec3(.070,.088,.026),fract(vK.x));c=mix(c,vec3(.032,.052,.026),step(.75,fract(vK.x*7.)));if(nr)c*=.45;s.alb=c*(.35+1.25*l);s.ao=clamp(vK.y*1.1+.12,0.,1.)*smoothstep(.22,.62,l);s.rough=.9;s.metal=0.;s.trans=vec3(0);O=vec4(shade(s),1.);}`});const M2=new T.Mesh(g2,m2);M2.matrixAutoUpdate=false;M2.name='wood';M2.userData.noShadow=1;m.userData.extra=M2}
  return m}
 
-// ───────── the ancient castle: a mountain to the north-north-east with a great castle on its summit (seen, never reached) ─────────
+// ───────── the ancient castle: a distant landmark on a mountain north-north-east of the town ─────────
 const CAS=(()=>{const b=.175,d=950;return{C:[sin(b)*d,-cos(b)*d],HS:262,RM:420,S:1.25,yaw:atan2(-sin(b),cos(b))}})();
 CAS.peaks=[[-250,60,150,105],[215,-40,130,95],[50,-280,200,120],[-150,-235,140,90]];
 // the spur: a long ridge running down from the approach side of the summit into the valley, carrying the road
@@ -1486,7 +1488,7 @@ function mkMountain(){const R=[];for(let r=0;r<80;r+=10)R.push(r);for(let r=80;r
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
  const m=lit({name:'mountain',defines:{CASTLE:1},vs:`in float pk;out vec3 vP,vN;out float vPk;void main(){vP=position;vN=normal;vPk=pk;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
   fs:G_PANO+G_CFOG+`uniform sampler2DArray C,N,R;
-`+G_ROAD+`in vec3 vP,vN;in float vPk;
+`+G_ROAD+G_GARDEN()+`in vec3 vP,vN;in float vPk;
 void main(){vec2 rq=roadQ(vP);if(roadPatchCut(vP,rq,vPk))discard;Surf s;s.p=vP;s.ng=normalize(vN);s.n=s.ng;s.v=normalize(cameraPosition-vP);float sl=1.-s.ng.y;float hn=fbm(vP.xz*.011),h2=fbm(vP.xz*.07+3.),h3=vn(vP.xz*.4);
  float rock=smoothstep(.36,.5,sl+(hn-.5)*.35+(h3-.5)*.1)+smoothstep(${CAS.HS-95}.,${CAS.HS-30}.,vP.y)*smoothstep(.2,.4,sl);{vec2 cd=vP.xz-vec2(${CAS.C[0].toFixed(1)},${CAS.C[1].toFixed(1)});float th=atan(cd.y,cd.x);float t0=${atan2(cos(.175),-sin(.175)).toFixed(4)};float df=atan(sin(th-t0),cos(th-t0));float kn=exp(-df*df/(.3*.3))*smoothstep(${(CAS.S*100+6).toFixed(0)}.,${(CAS.S*100+30).toFixed(0)}.,length(cd));rock*=1.-.85*kn*smoothstep(.75,.45,sl);}rock=clamp(rock,0.,1.);
  float alt=smoothstep(${CAS.HS-70}.,${CAS.HS-20}.,vP.y);float forest=(1.-rock)*smoothstep(.2,.36,hn+h2*.35)*(1.-alt*.6);
@@ -1494,7 +1496,7 @@ void main(){vec2 rq=roadQ(vP);if(roadPatchCut(vP,rq,vPk))discard;Surf s;s.p=vP;s
  rk*=.72+.45*vn(vec2(vP.y*.12+hn*3.,dot(vP.xz,vec2(.6,.8))*.008));rk*=mix(1.,.55,smoothstep(.55,.9,sl)*vn(vP.xz*.05+vP.y*.02));rk*=mix(vec3(1),vec3(1.08,.98,.85),vn(vP.xz*.02+5.));rk*=.8+.4*vn(vec2(dot(vP.xz,vec2(.8,-.6))*.05,vP.y*.01));
  vec3 gr=mix(vec3(.10,.115,.042),vec3(.17,.155,.065),h2);vec3 fo=mix(vec3(.024,.037,.016),vec3(.05,.06,.024),h3);
  s.alb=mix(mix(gr,fo,forest),rk,rock);vec3 tn=texture(N,vec3(tu,8.)).xyz*2.-1.;mat3 tb=cotan(s.ng,vP,tu);
- s.n=normalize(mix(s.ng+vec3(h3-.5,0.,vn(vP.xz*.4+7.)-.5)*.6*forest,tb*vec3(tn.xy*1.5,tn.z),rock));s.rough=.93;s.metal=0.;s.ao=1.-forest*.35*h3;s.trans=vec3(0);roadSurf(s,vP,rq);
+ s.n=normalize(mix(s.ng+vec3(h3-.5,0.,vn(vP.xz*.4+7.)-.5)*.6*forest,tb*vec3(tn.xy*1.5,tn.z),rock));s.rough=.93;s.metal=0.;s.ao=1.-forest*.35*h3;s.trans=vec3(0);gardenSurf(s,vP);roadSurf(s,vP,rq);
  float rr=length(vP.xz-vec2(${CAS.C[0].toFixed(1)},${CAS.C[1].toFixed(1)}))/${CAS.RM}.;O=vec4(shade(s),-mix(.34,1.,smoothstep(.45,.9,rr)));}`});
  const mesh=new T.Mesh(g,m);mesh.matrixAutoUpdate=false;mesh.name='mountain';mesh.userData.noProbe=1;mesh.userData.noShadow=1;return mesh}
 
@@ -1574,25 +1576,10 @@ void main(){Surf s;s.p=vP;s.ng=normalize(vN)*(gl_FrontFacing?1.:-1.);s.v=normali
 function castleCourt(M0,{ST,ST2,STL,SL,DK,WD}){const R=RNG(9191);const iS=1/CAS.S;const fl=-.48;
  const FLAG={l:L.stoneA,t:[.66,.64,.6],g:.7,m:.18,ts:1.6},COB={l:L.stoneW,t:[.6,.58,.55],g:.75,m:.25,ts:1.2},HAY={l:L.plaster,t:[.8,.66,.38],g:.15,m:.05,ts:1.2},CL={l:L.cloth,rect:[.02,.02,.46,.46],t:[1,1,1],g:.1,m:0};
  const CP=[[-72,44],[-34,64],[-12,66],[12,66],[34,64],[70,40],[80,-8],[58,-50],[2,-62],[-54,-50],[-82,-6]];
- // flagstones over the whole bailey, a worn lane of cobbles from the gate to the keep
- {const P=CP.map(([x,z])=>{const l=hypot(x,z);return[x*(l-2)/l,fl,z*(l-2)/l]});P.push([12,fl,70],[-12,fl,70]);const ord=[P[0],P[1],P[2],P[11],P[12],P[3],P[4],P[5],P[6],P[7],P[8],P[9],P[10]];
-  const c=[0,fl,20];for(let i=0;i<ord.length;i++){const a=ord[i],b=ord[(i+1)%ord.length];{const g=(b[0]-c[0])*(a[2]-c[2])-(b[2]-c[2])*(a[0]-c[0]);const T3=g<0?[c,b,a]:[c,a,b];BT.poly(T3,[0,1,0],T3.map(q=>[q[0]/1.6,q[2]/1.6]),FLAG)}}
-  const lane=[[0,72],[0,52],[6,36],[14,20]];for(let i=0;i<lane.length-1;i++){const a=lane[i],b=lane[i+1];beam([a[0],fl+.03,a[1]],[b[0],fl+.03,b[1]],5,.06,[0,1,0],COB)}}
- // the well
- withM(mat(-14,fl,40),()=>{lathe([[1.9,0],[1.9,1.0],[2.25,1.0],[2.25,1.15],[1.6,1.15],[1.6,0.2]],16,ST2);lathe([[1.6,.25],[0,.25]],16,{l:L.slate,t:[.05,.06,.06],g:0,m:0});for(const sx of[-1,1])box(sx*1.75,2.2,0,.3,3,.3,WD);box(0,3.6,0,4,.25,.25,WD);for(const sx of[-1,1])BT.poly([[-2.2,3.6,sx*1.3],[2.2,3.6,sx*1.3],[2.2,4.6,0],[-2.2,4.6,0]],V.nrm([0,1.3,sx]),[[0,0],[2,0],[2,.8],[0,.8]],SL);box(0,2.6,0,.15,2,.15,irect({}))});
- CASCOL.push({t:'c',x:-14,z:40,r:2.4});
- // barrels, crates and sacks in groups by the walls; a hay cart
- const grp=(x,z,ya,n)=>{withM(mat(x,fl,z,ya,0,0,iS),()=>{for(let i=0;i<n;i++){const k=R.i(3),px=R.s(1.6),pz=R.s(1.2);if(k==0)model('barrel',mat(px,0,pz,R()*TAU,0,0,R.r(.9,1.05)),{g:.4,m:.08});else if(k==1)model('crate',mat(px,0,pz,R.s(.4),0,0,R.r(.85,1.05)),{g:.4,m:.1});else model('basket',mat(px,0,pz,R()*TAU,0,0,1),{g:.3,m:.05})}});CASCOL.push({t:'c',x,z,r:2.2*iS})};
- for(const[x,z,ya,n]of[[-30,52,.3,5],[28,50,-.4,6],[44,34,.9,4],[-44,30,.2,5],[-8,22,0,4],[38,12,.5,3]])grp(x,z,ya,n);
- withM(mat(24,fl,40,-.5,0,0,iS),()=>{box(0,.95,0,2.2,.12,4,WD);for(const sx of[-1,1]){box(sx*1.12,1.3,0,.1,.6,4,WD);withM(mat(sx*1.25,.62,-.6,0,0,PI/2),()=>lathe([[.62,-.06],[.62,.06]],14,WD))}box(0,.8,2.6,.12,.12,2.4,WD);box(0,1.6,0,1.9,.9,3.4,HAY);lathe([[0,0],[.9,.05],[.7,.7],[0,.9]],10,HAY)});CASCOL.push({t:'c',x:24,z:40,r:2.2});
- // doors into the keep and the palas, with steps
- for(const[x,z,ya,w,h]of[[22,14.05,0,2.6,4.2],[-24,16.05,0,2.4,3.8],[-50,16.05,0,2.2,3.6]]){withM(mat(x,fl,z,ya),()=>{box(0,h/2+.4,.15,w+1,h+1,.4,STL);box(0,h/2+.2,.38,w,h,.2,WD);for(let k=0;k<3;k++)box(0,.12+k*.2,.9+(2-k)*.45,w+1.6,.24,.5+k*.45,STL)})}
- // torches by the gate and the doors (lit at night), banners on the keep
+ // a little paved yard between the gatehouse and the garden range
+ {const Q=[[-9,fl,60.5],[9,fl,60.5],[9,fl,63.2],[-9,fl,63.2]];BT.poly([Q[0],Q[3],Q[2],Q[1]],[0,1,0],[Q[0],Q[3],Q[2],Q[1]].map(q=>[q[0]/1.6,q[2]/1.6]),FLAG)}
  const torch=(x,y,z,ya)=>{withM(mat(x,y,z,ya),()=>{box(0,0,.2,.12,.5,.4,irect({}));lathe([[.0,-.2],[.12,.1],[.1,.35]],8,irect({}))});const w=wpt(M0,x+sin(ya)*.25,y+.55,z+cos(ya)*.25);FLAMES.push([w[0],w[1],w[2],.14,1]);lampJobs.push({p:[w[0],w[1]+.2,w[2]],I:1.1,R:11,fl:1,col:[1,.55,.25]})};
- torch(-4.6,fl+4.2,62.3,PI);torch(4.6,fl+4.2,62.3,PI);torch(-4.6,fl+4.2,73.7,0);torch(4.6,fl+4.2,73.7,0);torch(19.5,fl+5.6,14.3,0);torch(24.5,fl+5.6,14.3,0);torch(-24,fl+5.2,16.3,0);
- for(const x of[17,27])withM(mat(x,fl+30,14.2),()=>{box(0,0,0,3,.2,.2,irect({}));box(0,-5,.05,2.6,10,.08,CL)});
- // a few small trees and lantern posts in the bailey
- for(const[x,z]of[[-38,46],[36,26],[-2,44]]){CASTREE.push(wpt(M0,x,fl,z));CASCOL.push({t:'c',x,z,r:.45})}
+ torch(-4.6,fl+4.2,62.3,PI);torch(4.6,fl+4.2,62.3,PI);torch(-4.6,fl+4.2,73.7,0);torch(4.6,fl+4.2,73.7,0);
 }
 function wpt(M,x,y,z){const e=M;return[e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]]}
 const CASTREE=[];
@@ -1615,13 +1602,15 @@ void main(){float ph=fa.z*1.7;vec3 p=position+fp(fa.x,fa.y,ph);vec3 du=fp(fa.x+.
  s.rough=.85;s.metal=0.;s.ao=1.;s.trans=s.alb*.6;O=vec4(shade(s),-.26);}`});
   const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.noProbe=1;out.push(me)}
  // birds: dark specks circling the high towers now and then
- {const N=14,P=[],A=[],I=[];for(let i=0;i<N;i++){const t=CW.tops[i%CW.tops.length];const b=P.length/3;for(const[x,y]of[[-1,0],[0,.15],[1,0],[0,-.1]]){P.push(...t);A.push(x,y,i)}I.push(b,b+1,b+3,b+1,b+2,b+3)}
+ const flock=(tops,N,rA,rB,sz,yA,yB,name)=>{const P=[],A=[],I=[];for(let i=0;i<N;i++){const t=tops[i%tops.length];const b=P.length/3;for(const[x,y]of[[-1,0],[0,.15],[1,0],[0,-.1]]){P.push(...t);A.push(x,y,i)}I.push(b,b+1,b+3,b+1,b+2,b+3)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('ba',new T.Float32BufferAttribute(A,3));g.setIndex(I);
-  const m=lit({name:'castlebird',nolight:true,vs:`uniform float time,night;in vec3 ba;out vec3 vP;void main(){float i=ba.z;float h=fract(sin(i*12.9898)*43758.5);float r=22.+h*40.;float sp=(.12+h*.1)*(mod(i,2.)>.5?1.:-1.);float a=time*sp+i*2.4;
- float vis=step(0.,sin(time*.013+i*.9+h*5.))*(1.-night);vec3 c=position+vec3(cos(a)*r,8.+12.*h+3.*sin(time*.2+i),sin(a)*r);vec3 fw=normalize(vec3(-sin(a),0.,cos(a))*sign(sp));vec3 sd=vec3(fw.z,0.,-fw.x);float fl=sin(time*7.+i*3.)*.6;
- vec3 p=c+sd*ba.x*1.9*vis+vec3(0.,(ba.y+abs(ba.x)*fl)*1.6*vis,0.)+fw*ba.y*2.*vis;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  const m=lit({name,nolight:true,vs:`uniform float time,night;in vec3 ba;out vec3 vP;void main(){float i=ba.z;float h=fract(sin(i*12.9898)*43758.5);float r=${rA.toFixed(1)}+h*${rB.toFixed(1)};float sp=(.12+h*.1)*(mod(i,2.)>.5?1.:-1.);float a=time*sp+i*2.4;
+ float vis=step(0.,sin(time*.013+i*.9+h*5.))*(1.-night);vec3 c=position+vec3(cos(a)*r,${yA.toFixed(1)}+${yB.toFixed(1)}*h+.25*${yB.toFixed(1)}*sin(time*.2+i),sin(a)*r);vec3 fw=normalize(vec3(-sin(a),0.,cos(a))*sign(sp));vec3 sd=vec3(fw.z,0.,-fw.x);float fl=sin(time*7.+i*3.)*.6;
+ vec3 p=c+(sd*ba.x*1.9+vec3(0.,(ba.y+abs(ba.x)*fl)*1.6,0.)+fw*ba.y*2.)*vis*${sz.toFixed(2)};vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
    fs:`uniform vec3 sh[9];in vec3 vP;void main(){O=vec4(vec3(.012,.011,.01)*(sh[0].g*2.+.2),-.26);}`,side:T.DoubleSide});
-  const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.noProbe=1;out.push(me)}
+  const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.noProbe=1;out.push(me)};
+ flock(CW.tops,14,22,40,1,8,12,'castlebird');
+ {gdnFrame();const w=gdnW(GDN.tree[0],GDN.tree[1]);flock([[w[0],GDN.o[1]+10,w[1]]],9,3,9,.18,0,6,'gardenbird')}
  // mist: soft sheets drifting round the lower slopes
  {const N=18,P=[],A=[],I=[];const R=RNG(55);for(let i=0;i<N;i++){const a=R()*TAU,r=200+R()*210,y=CAS.HS-150-R()*140;const c=[CAS.C[0]+cos(a)*r,y,CAS.C[1]+sin(a)*r];const s=110+R()*120;const b=P.length/3;for(const[x,z]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...c);A.push(x,z,s,i)}I.push(b,b+1,b+2,b,b+2,b+3)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('ma',new T.Float32BufferAttribute(A,4));g.setIndex(I);
@@ -2255,12 +2244,13 @@ function buildCampsite(){chunk('camp');const c=cos(CAMP.yaw),s=sin(CAMP.yaw),py=
  // the trees of CAMPFIRE: the great tree behind the cooking place, a frame of trees and a ring round the clearing.
  // Trunks and limbs keep CAMPFIRE's shapes; each spray of leaves becomes two of our leaf cards, so they light and sway like the town's trees
  {const rng=R.RNG(1234);const trees=[];const pd=R.pathD;
-  const tLeaves=(geo,M,tint,keep)=>{const p=geo.attributes.position.array,c=geo.attributes.color?geo.attributes.color.array:null;const n=p.length/18;const v=new T.Vector3();const P=k=>{v.set(p[k*3],p[k*3+1],p[k*3+2]).applyMatrix4(M);return[v.x,v.y,v.z]};
+  const tLeaves=(geo,M,tint,keep,grp='cmp')=>{const p=geo.attributes.position.array,c=geo.attributes.color?geo.attributes.color.array:null;const n=p.length/18;const v=new T.Vector3();const P=k=>{v.set(p[k*3],p[k*3+1],p[k*3+2]).applyMatrix4(M);return[v.x,v.y,v.z]};
    for(let i=0;i<n;i++){if(rng()>keep)continue;const b=i*6;const a0=P(b),a1=P(b+1),m0=P(b+2),m1=P(b+3),e0=P(b+4),e1=P(b+5);const base=V.mix(a0,a1,.5),mid=V.mix(m0,m1,.5),tip=V.mix(e0,e1,.5);const side=V.sub(a1,a0);
     const ao=c?c[b*3+1]:1;for(const[q0,q1]of[[base,mid],[mid,tip]]){const d=V.sub(q1,q0);const L_=V.len(d);if(L_<1e-3)continue;const nr=V.nrm(V.cross(side,d));const up=nr[1]<0?V.mul(nr,-1):nr;const w=rng();
-     leaf(q0,L_*1.25,quatYZ(d,up),'twig'+(w<.3?0:w<.5?1:w<.7?2:w<.8?3:w<.9?4:5),{t:V.mul(tint,clamp(ao,.35,1.1)),fx:.85,tr:.62,n:up,nb:.45,ao:clamp(ao*1.1,.4,1),grp:'cmp',cs:40,ph:rng()})}}};
-  const tBark=(geo,M,tint)=>{const p=geo.attributes.position.array,nn=geo.attributes.normal.array,uv=geo.attributes.uv.array,c=geo.attributes.color?geo.attributes.color.array:null,ix=geo.index.array;const e=M.elements;BT.M4=e;const o={l:L.bark,t:tint,g:.3,m:.25};const id=new Int32Array(p.length/3);
+     leaf(q0,L_*1.25,quatYZ(d,up),'twig'+(w<.3?0:w<.5?1:w<.7?2:w<.8?3:w<.9?4:5),{t:V.mul(tint,clamp(ao,.35,1.1)),fx:.85,tr:.62,n:up,nb:.45,ao:clamp(ao*1.1,.4,1),grp,cs:40,ph:rng()})}}};
+  const tBark=(geo,M,tint,mo=.25)=>{const p=geo.attributes.position.array,nn=geo.attributes.normal.array,uv=geo.attributes.uv.array,c=geo.attributes.color?geo.attributes.color.array:null,ix=geo.index.array;const e=M.elements;BT.M4=e;const o={l:L.bark,t:tint,g:.3,m:mo};const id=new Int32Array(p.length/3);
    for(let i=0;i<id.length;i++){const k=c?c[i*3]:1;o.t=[tint[0]*k,tint[1]*k,tint[2]*k];id[i]=BT.v([p[i*3],p[i*3+1],p[i*3+2]],[nn[i*3],nn[i*3+1],nn[i*3+2]],uv[i*2]/TS[L.bark],uv[i*2+1]/TS[L.bark],o)}for(let i=0;i<ix.length;i+=3)BT.tri(id[ix[i]],id[ix[i+1]],id[ix[i+2]]);BT.M4=null};
+  CAMP.R=R;CAMP.tBark=tBark;CAMP.tLeaves=tLeaves;
   const CM=new T.Matrix4().fromArray(mat(CAMP.c[0],py,CAMP.c[1],CAMP.yaw));
   const onRoad=(x,z)=>{const w=W(x,z);const q=rdNear(w[0],w[1],8);return(q&&q.d<RD.hw+3.5)||hypot(w[0],w[1])<TR+2.5};
   // the great tree
@@ -2317,6 +2307,139 @@ function trvAnswer(go){const kind=TRV.ask;if(!kind)return;TRV.ask=null;const d=$
 // watch for the end of the lane
 function trvTick(){if(!PL.on||TRV.ask||TRV.busy)return;trvZones();const t=TRV.zone=='town'?TRV.trigT:TRV.trigC;if(!t)return;const d=hypot(PL.x-t[0],PL.z-t[1]);const kind=TRV.zone=='town'?'castle':'town';
  if(TRV.cool==kind){if(d>6)TRV.cool=null;return}if(d<3.6)trvAsk(kind)}
+
+// ───────── the castle garden: an inner courtyard ringed by old ranges and arcades, an ancient tree at its heart ─────────
+// Garden-local metres: origin at the foot of the tree's lawn, +z towards the gate (and the town), +x east. The ground is y=0.
+const GDN={IX:21,IZn:-17,IZs:19,OX:30,OZn:-26,OZs:28,GF:4.6,E:12.2,tree:[0,1],col:[]};
+function gdnFrame(){if(GDN.o)return;const o=cPt(43.5,0);GDN.o=[o[0],CAS.HS-.6,o[1]];GDN.ex=[cos(.175),sin(.175)];GDN.ez=[-sin(.175),cos(.175)]}
+const gdnW=(x,z)=>{gdnFrame();return[GDN.o[0]+GDN.ex[0]*x+GDN.ez[0]*z,GDN.o[2]+GDN.ex[1]*x+GDN.ez[1]*z]};
+function buildGarden(){gdnFrame();chunk('garden');const R=RNG(4040);RND=R;const G=GDN;const{IX,IZn,IZs,OX,OZn,OZs,GF,E}=G;
+ const ST={l:L.stoneA,t:[.78,.76,.71],g:.7,m:.3,ts:2.1},STW={l:L.stoneW,t:[.74,.72,.68],g:.75,m:.35,ts:1.9},ASH={l:L.ashlar,t:[.9,.88,.83],g:.4,m:.12,ts:1.5},ASH2={l:L.ashlar,t:[.82,.8,.75],g:.55,m:.2,ts:1.5},
+  SL={l:L.slate,t:[.42,.43,.46],g:.3,m:.12,ts:2.2},DK={l:L.slate,t:[.035,.035,.04],g:0,m:0},WD={...WOOD,t:[.36,.26,.18],g:.3,m:.05},WD2={...WOOD,t:[.26,.2,.15],g:.4,m:.1},FLAG={l:L.stoneA,t:[.7,.68,.64],g:.65,m:.25,ts:1.4},
+  SOIL={l:L.soil,t:[.55,.48,.4],g:.6,m:.1},GRAV={l:L.soil,t:[.62,.6,.56],g:.4,m:.15},CLAY={l:L.clay,t:[.78,.5,.38],g:.4,m:.05,ts:1};
+ const col=(c)=>G.col.push(c);
+ const qy=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),CAS.yaw),cy=cos(CAS.yaw),sy=sin(CAS.yaw);
+ const gl=(p,size,q,cell,o)=>{const w=gdnW(p[0],p[2]);const q2=qy.clone().multiply(q);const n=o.n?[o.n[0]*cy+o.n[2]*sy,o.n[1],-o.n[0]*sy+o.n[2]*cy]:undefined;leaf([w[0],G.o[1]+p[1],w[1]],size,q2,cell,{...o,n})};
+ const pq=(P,n,o)=>{const g=V.cross(V.sub(P[1],P[0]),V.sub(P[2],P[0]));if(V.dot(g,n)<0)P=[...P].reverse();BT.poly(P,n,P.map(p=>[(abs(n[0])>.7?p[2]:p[0])/2.2,(abs(n[1])>.7?p[2]:p[1])/2.2]),o)};
+ withM(mat(G.o[0],G.o[1],G.o[2],CAS.yaw),()=>{
+ // ── windows, doors, arches
+ const gwin=(x,y,z,nx,nz,w,h,lit=.2)=>{const ya=atan2(nx,nz);withM(mat(x,y,z,ya),()=>{box(0,h/2,.08,w+.5,h+.5,.24,ASH);box(0,h/2,.2,w,h,.2,DK);withM(mat(0,h,.2,0,0,PI/4),()=>box(0,0,0,w*.7,w*.7,.2,DK));box(0,h+.55,.12,w+.7,.22,.3,ASH);box(0,-.1,.18,w+.8,.16,.42,ASH);if(w>1.1)box(0,h*.55,.3,.12,h*1.1,.08,ASH)});
+  if(R()<lit){const p=gdnW(x+nx*.45,z+nz*.45);const n=[GDN.ex[0]*nx+GDN.ez[0]*nz,0,GDN.ex[1]*nx+GDN.ez[1]*nz];CW.win.push({p:[p[0],G.o[1]+y+h*.55,p[1]],n,w,h:h*1.05})}};
+ const rwin=(x,y,z,nx,nz,w,h)=>{const ya=atan2(nx,nz);withM(mat(x,y,z,ya),()=>{box(0,h/2,.08,w+.4,h+.4,.22,ASH);box(0,h/2,.2,w,h,.2,DK);for(const sx of[-1,1])ibox(sx*w*.25,h/2,.32,.05,h,.05);ibox(0,h/2,.32,w,.05,.05)})};
+ const door=(x,z,nx,nz,w,h,open=0)=>{const ya=atan2(nx,nz);withM(mat(x,0,z,ya),()=>{for(const sx of[-1,1])box(sx*(w/2+.3),(h-w/2)/2,.12,.6,h-w/2,.34,ASH);for(let k=0;k<=10;k++){const a=k/10*PI;box(-cos(a)*(w/2+.3),h-w/2+sin(a)*(w/2+.3),.12,.62,.5,.34,{...ASH,r:[0,0,a-PI/2]})}
+   if(!open){box(0,(h-w/2)/2,.06,w,h-w/2,.14,WD);for(let k=0;k<6;k++){const a=k/5*PI;box(-cos(a)*w/2*.92,h-w/2+sin(a)*w/2*.88,.06,w/5,.4,.14,WD)}for(const y of[.8,h-w/2-.6])ibox(0,y,.16,w*.94,.12,.04)}box(0,.06,.6,w+1.2,.12,1.1,ASH2)})};
+ // a wall pierced by one round arch: faces at x=xc±t/2, the opening centred on zc
+ const archWall=(xc,zc,hw,sp,rise,top,t)=>{const N=14;const P=[];for(let k=0;k<=N;k++){const a=k/N*PI;P.push([zc-cos(a)*hw,sp+sin(a)*rise])}
+  for(const f of[-1,1]){const x=xc+f*t/2,n=[f,0,0];for(let k=0;k<N;k++){const a=P[k],b=P[k+1];pq([[x,a[1],a[0]],[x,b[1],b[0]],[x,top,b[0]],[x,top,a[0]]],n,ST)}
+   for(let k=0;k<N;k++){const a=P[k],b=P[k+1];const ra=[(a[0]-zc)/hw,(a[1]-sp)/rise],rb=[(b[0]-zc)/hw,(b[1]-sp)/rise];const o=.34;pq([[x+f*.03,a[1],a[0]],[x+f*.03,b[1],b[0]],[x+f*.03,b[1]+rb[1]*o,b[0]+rb[0]*o],[x+f*.03,a[1]+ra[1]*o,a[0]+ra[0]*o]],n,ASH)}}
+  for(let k=0;k<N;k++){const a=P[k],b=P[k+1];const nn=V.nrm([0,-(a[1]+b[1])/2+sp,-((a[0]+b[0])/2-zc)]);pq([[xc-t/2,a[1],a[0]],[xc+t/2,a[1],a[0]],[xc+t/2,b[1],b[0]],[xc-t/2,b[1],b[0]]],nn,ASH2)}};
+ const string=(x0,x1,z0,z1,y)=>box((x0+x1)/2,y,(z0+z1)/2,abs(x1-x0)+.01,.3,abs(z1-z0)+.01,ASH);
+ const roof=(x0,x1,z0,z1,alongZ)=>{const cx=(x0+x1)/2,cz=(z0+z1)/2,w=alongZ?x1-x0:z1-z0,rh=w/2,y=E;if(alongZ){pq([[x0-.6,y-.4,z0],[x0-.6,y-.4,z1],[cx,y+rh,z1],[cx,y+rh,z0]],V.nrm([-1,1,0]),SL);pq([[x1+.6,y-.4,z1],[x1+.6,y-.4,z0],[cx,y+rh,z0],[cx,y+rh,z1]],V.nrm([1,1,0]),SL);box(cx,y+rh+.12,cz,.4,.3,z1-z0,ASH2)}
+   else{pq([[x0,y-.4,z0-.6],[x1,y-.4,z0-.6],[x1,y+rh,cz],[x0,y+rh,cz]],V.nrm([0,1,-1]),SL);pq([[x1,y-.4,z1+.6],[x0,y-.4,z1+.6],[x0,y+rh,cz],[x1,y+rh,cz]],V.nrm([0,1,1]),SL);box(cx,y+rh+.12,cz,x1-x0,.3,.4,ASH2)}box(cx,y-.2,cz,x1-x0+.6,.4,z1-z0+.6,ASH)};
+ // ── the east and west ranges: an open arcade on the ground floor, two floors of chambers above
+ for(const sd of[-1,1]){const xi=sd*IX,xb=sd*(IX+3.6),xo=sd*OX;const z0=OZn,z1=OZs;
+  box((xb+xo)/2,GF/2,(z0+z1)/2,abs(xo-xb),GF,z1-z0,STW);box((xi+xo)/2,(GF+E)/2,(z0+z1)/2,abs(xo-xi),E-GF,z1-z0,ST);box((xi+xb)/2,GF-.15,(IZn+IZs)/2,abs(xb-xi),.3,IZs-IZn,WD2);
+  string(xi+sd*.15,xi-sd*.05,z0,z1,GF+.15);string(xi+sd*.15,xi-sd*.05,z0,z1,GF+3.8);
+  // arcade: columns and round arches, spandrels up to the string course
+  const nb=10,bw=(IZs-IZn)/nb;for(let b=0;b<=nb;b++){const z=IZn+b*bw;withM(mat(xi-sd*.35,0,z),()=>{if(b==0||b==nb)box(0,GF/2,0,.9,GF,.9,ASH);else{lathe([[.42,0],[.42,.25],[.3,.4],[.26,.6],[.26,2.7],[.32,2.85],[.44,3.0],[.44,3.15],[0,3.15]],12,ASH);box(0,(3.15+GF)/2,0,.62,GF-3.15,.86,ST)}});if(b>0&&b<nb)col({t:'c',x:xi-sd*.35,z,r:.38})}
+  for(let b=0;b<nb;b++){const za=IZn+b*bw,zc=za+bw/2;const sp=3.15,hw=bw/2-.42,rise=hw;archWall(xi-sd*.35,zc,hw,sp,rise,GF,.62)}
+  for(let b=0;b<nb;b++){const zc=IZn+(b+.5)*bw;
+   // back wall of the walk: doors and small windows
+   if(b%3==1)door(xb,zc,-sd,0,1.5,3.1,0);else rwin(xb,1.4,zc,-sd,0,.7,1.0)}
+  col({t:'b',x:(xb+xo)/2,z:(z0+z1)/2,hx:abs(xo-xb)/2+.1,hz:(z1-z0)/2});
+  // upper floors
+  for(let b=0;b<nb;b++){const zc=IZn+(b+.5)*bw;gwin(xi,GF+1.1,zc,-sd,0,1.0,2.0,.18);gwin(xi,GF+4.5,zc,-sd,0,.9,1.7,.14)}
+  roof(sd<0?xo:xi,sd<0?xi:xo,z0,z1,true);
+  // arcade floor
+  pq([[xi,.02,IZn],[xb,.02,IZn],[xb,.02,IZs],[xi,.02,IZs]],[0,1,0],FLAG);
+  // a chimney
+  box(sd*(IX+5.5),E+4.5,IZn+8,1.4,4,1.1,ST);box(sd*(IX+5.5),E+6.6,IZn+8,1.7,.3,1.4,ASH)}
+ // ── the north range: solid wall, the door into the castle, a wooden gallery, statues in niches
+ {const zi=IZn,zo=OZn;box(0,E/2,(zi+zo)/2,2*OX,E,zi-zo>0?zi-zo:zo-zi,ST);col({t:'b',x:0,z:(zi+zo)/2,hx:OX,hz:abs(zi-zo)/2+.1});
+  string(-OX,OX,zi-.05,zi+.15,GF+.15);string(-OX,OX,zi-.05,zi+.15,GF+3.8);box(0,.35,zi+.2,2*IX,.7,.4,ASH2);
+  door(0,zi,0,1,2.6,4.2,0);for(const x of[-4.2,4.2]){withM(mat(x,1.0,zi+.1),()=>{box(0,1.3,0,1.3,2.9,.3,ASH);box(0,1.2,.05,1.0,2.4,.12,{l:L.slate,t:[.12,.12,.12],g:0,m:0});box(0,-.05,.35,1.3,.25,.7,ASH)});
+   withM(mat(x,1.05,zi+.55),()=>{lathe([[.34,0],[.36,.3],[.3,1.1],[.24,1.5],[.2,1.62],[0,1.66]],12,ASH2);withM(mat(0,1.8,.02),()=>lathe([[0,-.18],[.15,-.12],[.17,0],[.14,.12],[0,.2]],10,ASH2));withM(mat(0,1.84,-.04),()=>lathe([[.2,-.25],[.22,0],[.16,.2],[0,.26]],10,ASH2))});col({t:'c',x,z:zi+.6,r:.5})}
+  for(const x of[-17,-12,-7.5,7.5,12,17])rwin(x,1.6,zi,0,1,.8,1.2);for(let i=0;i<9;i++){const x=-18+i*4.5;if(abs(x-12.5)<5)continue;gwin(x,GF+4.5,zi,0,1,.95,1.8,.18)}
+  // gallery at first-floor level, on brackets
+  const gx0=-11,gx1=6.2,gd=1.7;box((gx0+gx1)/2,GF+.05,zi+gd/2,gx1-gx0,.16,gd,WD);for(let x=gx0;x<=gx1+.01;x+=(gx1-gx0)/7){withM(mat(x,GF-.7,zi+.55),()=>{withM(mat(0,0,0,0,-PI/4,0),()=>box(0,0,0,.16,1.5,.16,WD2))});box(x,GF+.6,zi+gd-.08,.1,1.1,.1,WD2)}
+  box((gx0+gx1)/2,GF+1.12,zi+gd-.08,gx1-gx0,.1,.12,WD2);box((gx0+gx1)/2,GF+.55,zi+gd-.08,gx1-gx0,.06,.06,WD2);for(const x of[gx0,gx1])box(x,GF+.6,zi+gd/2,.1,1.1,gd,WD2);
+  for(const x of[-7,1.5]){withM(mat(x,GF+.13,zi+.02),()=>{box(0,1.25,.06,1.3,2.5,.2,ASH);box(0,1.1,.12,1.0,2.2,.12,WD)})}
+  roof(-OX,OX,zo,zi,false);box(-18,E+4.8,(zi+zo)/2,1.6,4.2,1.2,ST);box(-18,E+7,(zi+zo)/2,1.9,.3,1.5,ASH)}
+ // ── the south range: the entrance passage from the gate
+ {const zi=IZs,zo=OZs,pw=2.5,ph=4.4;for(const sx of[-1,1]){box(sx*(OX+pw)/2,E/2,(zi+zo)/2,OX-pw,E,zo-zi,ST);col({t:'b',x:sx*(OX+pw)/2,z:(zi+zo)/2,hx:(OX-pw)/2,hz:(zo-zi)/2+.1})}
+  box(0,(ph+1.2+E)/2,(zi+zo)/2,2*pw,E-ph-1.2,zo-zi,ST);for(let k=0;k<=12;k++){const a=k/12*PI;box(-cos(a)*pw*.99,ph+sin(a)*1.1,(zi+zo)/2,.8,.45,zo-zi-.02,ASH2)}
+  for(const fz of[zi,zo]){const nz=fz==zi?-1:1;for(const sx of[-1,1])box(sx*(pw+.3),ph/2,fz+nz*.1,.6,ph,.3,ASH);for(let k=0;k<=12;k++){const a=k/12*PI;box(-cos(a)*(pw+.3),ph+sin(a)*1.4,fz+nz*.1,.6,.5,.3,{...ASH,r:[0,0,a-PI/2]})}}
+  for(const sx of[-1,1]){box(sx*(pw-.25),2.2,zi+1.7,.14,4.3,2.6,WD);for(const y of[.8,3.4])ibox(sx*(pw-.34),y,zi+1.7,.04,.12,2.5)}
+  pq([[-pw,.02,zi],[pw,.02,zi],[pw,.02,zo],[-pw,.02,zo]],[0,1,0],FLAG);
+  string(-OX,OX,zi-.15,zi+.05,GF+.15);string(-OX,OX,zi-.15,zi+.05,GF+3.8);
+  for(const x of[-17,-12,-7,7,12,17]){rwin(x,1.5,zi,0,-1,.8,1.2);gwin(x,GF+1.1,zi,0,-1,1.0,2.0,.15);gwin(x,GF+4.5,zi,0,-1,.9,1.7,.12)}
+  for(const x of[-13,-6,6,13]){gwin(x,GF+1.1,zo,0,1,1.0,2.0,.1);gwin(x,GF+4.5,zo,0,1,.9,1.7,.1)}
+  roof(-OX,OX,zi,zo,false)}
+ // ── the ancient tree's lawn: stone paths, flowerbeds, benches, urns, planters, lanterns
+ const TC=G.tree;
+ const stone=(x,z,w,d,ya)=>{const h=.08;const g=R.r(.86,1.06);withM(mat(x,h/2-.055+R.r(0,.012),z,ya),()=>box(0,0,0,w,h,d,{l:L.ashlar,t:[.92*g,.9*g,.84*g],g:.5,m:R.r(.02,.16),ts:1.1,b:.03}))};
+ const lay=(P,wd)=>{let acc=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];const L_=hypot(b[0]-a[0],b[1]-a[1]);const tx=(b[0]-a[0])/L_,tz=(b[1]-a[1])/L_;for(let s=0;s<L_;s+=.6){const cx=a[0]+tx*s,cz=a[1]+tz*s;for(let o=-wd/2+.3;o<wd/2;o+=.58){if(R()<.06)continue;const j=R.s(.06);stone(cx-tz*(o+j)+R.s(.04),cz+tx*(o+j)+R.s(.04),R.r(.52,.62),R.r(.5,.6),atan2(tx,tz)+R.s(.12))}}}};
+ {const ring=[];for(let i=0;i<=72;i++){const a=i/72*TAU;const r=10.6+.5*sin(a*3+1);ring.push([TC[0]+sin(a)*r,TC[1]+cos(a)*r])}lay(ring,2.1);
+  const sp=[[[0,TC[1]+11.4],[.6,14],[-.3,16.6],[0,IZs+.2]],[[0,TC[1]-11],[-.5,-13],[.2,-15],[0,IZn+.6]],[[TC[0]+11.4,TC[1]],[14,1.6],[17,.6],[IX+.2,1]],[[TC[0]-11.4,TC[1]],[-14,.4],[-17,1.5],[-IX-.2,1]]];for(const P of sp)lay(crSpline(P,1.2),1.9)}
+ // gravel round the benches beneath the tree
+ for(const a of[.5,2.6,4.6]){const x=TC[0]+sin(a)*6.4,z=TC[1]+cos(a)*6.4;const P=[];for(let i=0;i<14;i++){const t=i/14*TAU;P.push([x+cos(t)*1.9,.015,z+sin(t)*1.2])}const Pc=[x,.015,z];for(let i=0;i<14;i++)pq([Pc,P[i],P[(i+1)%14]],[0,1,0],GRAV);
+  withM(mat(x,0,z,a+PI),()=>{for(const sx of[-1,1])box(sx*.7,.22,0,.32,.44,.42,ASH2);box(0,.49,0,1.9,.12,.5,ASH)});col({t:'c',x,z,r:.8})}
+ // flowerbeds in the four corners, with low stone kerbs
+ const FL=[[.95,.94,.88],[.93,.78,.8],[.95,.9,.66],[.7,.62,.86],[.9,.86,.82]];
+ const bed=(cx,cz,rx,rz,ya)=>{const n=26,P=[];for(let i=0;i<n;i++){const t=i/n*TAU;const w=1+.12*sin(t*2+cx)+.08*sin(t*3+cz);P.push([cx+(cos(t)*rx*cos(ya)-sin(t)*rz*sin(ya))*w,cz+(cos(t)*rx*sin(ya)+sin(t)*rz*cos(ya))*w])}
+  const c=[cx,.1,cz];for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];pq([c,[a[0],.1,a[1]],[b[0],.1,b[1]]],[0,1,0],SOIL);const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];withM(mat(m[0],.09,m[1],atan2(b[0]-a[0],b[1]-a[1])),()=>box(0,0,0,.3,.2,hypot(b[0]-a[0],b[1]-a[1])+.08,{...ASH2,t:[.78,.76,.7],m:.4}))}
+  // flowers in drifts, a bush or two
+  for(let k=0;k<rx*rz*14*Q.leaf;k++){const t=R()*TAU,q=sqrt(R())*.9;const x=cx+(cos(t)*rx*cos(ya)-sin(t)*rz*sin(ya))*q,z=cz+(cos(t)*rx*sin(ya)+sin(t)*rz*cos(ya))*q;const drift=floor((noise3(x*.35,z*.35,4.2)*.5+.5)*FL.length*.999);const tint=FL[min(FL.length-1,max(0,drift))];
+   const hgt=R.r(.18,.5);for(let j=0;j<2;j++){const a=R()*TAU;gl([x+R.s(.08),.1,z+R.s(.08)],R.r(.18,.3),quatYZ([R.s(.2),1,R.s(.2)],[sin(a),.1,cos(a)]),'tuft'+R.i(2),{t:V.mul([.8,.9,.66],R.r(.7,1)),fx:.5,tr:.45,n:[0,1,0],nb:.5,grp:'gd',cs:30})}
+   const an=R()*TAU;gl([x,.1+hgt,z],R.r(.08,.13),quatYZ([sin(an),.35,cos(an)],[R.s(.3),1,R.s(.3)]),R()<.1?'yel':'flw'+R.i(2),{t:tint,fx:.6,tr:1,n:[0,1,0],nb:.2,grp:'gd',cs:30})}
+  for(let k=0;k<2+R.i(2);k++){const t=R()*TAU,q=sqrt(R())*.55;bush(cx+(cos(t)*rx*cos(ya)-sin(t)*rz*sin(ya))*q,cz+(cos(t)*rx*sin(ya)+sin(t)*rz*cos(ya))*q,R.r(.5,.85),R()<.5)}
+  col({t:'c',x:cx,z:cz,r:min(rx,rz)*.9})};
+ const bush=(x,z,r,rose)=>{const n=floor(70*r*r*Q.leaf)+20;for(let k=0;k<n;k++){const u=R()*TAU,v=Math.acos(R.r(-.2,1)),rr=r*Math.cbrt(R());const p=[x+sin(v)*cos(u)*rr,.1+r*.85+cos(v)*rr*.85,z+sin(v)*sin(u)*rr];const d=V.nrm([p[0]-x,p[1]-r*.7,p[2]-z]);
+   gl(p,R.r(.22,.34),quatYZ([d[0]+R.s(.4),d[1]+.6,d[2]+R.s(.4)],d),'twig'+R.i(6),{t:V.mul([.33,.38,.28],R.r(.7,1)),fx:.6,tr:.35,n:d,nb:.5,ao:lerp(.45,1,clamp(rr/r)),grp:'gd',cs:30})}
+  if(rose)for(let k=0;k<14*r;k++){const u=R()*TAU,v=Math.acos(R.r(.1,1));const p=[x+sin(v)*cos(u)*r*.95,.1+r*.85+cos(v)*r*.8,z+sin(v)*sin(u)*r*.95];gl(p,R.r(.05,.08),quatYZ(V.nrm([p[0]-x,.4,p[2]-z]),[0,1,0]),'flw'+R.i(2),{t:R.pick([[.93,.78,.8],[.95,.94,.88]]),fx:.6,tr:1,n:[0,1,0],nb:.2,grp:'gd',cs:30})}};
+ G.bush=bush;
+ for(const[cx,cz,rx,rz,ya]of[[-15.5,-11.5,3.6,2.3,.5],[15.2,-11.8,3.4,2.4,-.45],[-15.8,13.2,3.3,2.2,-.4],[15.6,13.5,3.5,2.2,.5],[-6.5,-15.2,2.6,.9,0],[6.2,-15.2,2.0,.9,0]])bed(cx,cz,rx,rz,ya);
+ // low bushes along the arcades, ferns in the shaded corners
+ for(const sd of[-1,1])for(let z=-14;z<=16;z+=3.6){if(abs(z-1)<2.5)continue;if(R()<.35)continue;bush(sd*(IX-1.4)+R.s(.3),z+R.s(.6),R.r(.45,.7),R()<.25)}
+ for(const[cx,cz]of[[-IX+1.2,IZn+1.2],[IX-1.2,IZn+1.2],[-IX+1.2,IZs-1.2],[IX-1.2,IZs-1.2]])for(let k=0;k<26*Q.leaf;k++){const a=R()*TAU,r=R.r(0,1.5);const x=cx+sin(a)*r,z=cz+cos(a)*r;const an=R()*TAU;gl([x,.02,z],R.r(.35,.6),quatYZ([sin(an)*.8,.6,cos(an)*.8],[R.s(.3),1,R.s(.3)]),'pl0',{t:V.mul([.6,.72,.5],R.r(.6,1)),fx:.6,tr:.5,n:[0,1,0],nb:.4,grp:'gd',cs:30})}
+ // urns on pedestals where the paths meet the ring, stone planters by the arcades
+ for(const[x,z]of[[3.2,TC[1]+12.6],[-3.2,TC[1]+12.6],[3.2,TC[1]-12.2],[-3.2,TC[1]-12.2]]){withM(mat(x,0,z),()=>{box(0,.45,0,.7,.9,.7,ASH2);box(0,.95,0,.85,.1,.85,ASH);lathe([[.0,1.0],[.18,1.0],[.14,1.08],[.3,1.3],[.36,1.5],[.3,1.68],[.36,1.74],[.3,1.78],[0,1.7]],12,ASH2)});col({t:'c',x,z,r:.5})}
+ for(const[x,z]of[[-IX+1.0,-.8],[-IX+1.0,2.8],[IX-1.0,-.8],[IX-1.0,2.8]]){withM(mat(x,0,z),()=>{box(0,.35,0,.9,.7,.9,ASH2);box(0,.72,0,1.0,.08,1.0,ASH)});for(let k=0;k<18*Q.leaf;k++){const an=R()*TAU;gl([x+R.s(.3),.74+R()*.25,z+R.s(.3)],R.r(.16,.24),quatYZ([sin(an),.4,cos(an)],[R.s(.3),1,R.s(.3)]),'ger'+R.i(2),{t:V.mul([.9,.82,.86],R.r(.75,1)),fx:.6,tr:.6,n:[0,1,0],nb:.3,grp:'gd',cs:30})}col({t:'c',x,z,r:.6})}
+ // clay pots by the walls, barrels and tools by the service door
+ for(const[x,z,s]of[[-IX+.8,IZn+3.5,1.1],[-IX+1.4,IZn+4.2,.8],[IX-.8,IZs-3.2,1.2],[IX-1.3,IZs-4,.85],[-2.6,IZs-.8,1],[2.6,IZs-.8,1]]){model('pot',mat(x,0,z,R()*TAU,0,0,s),{t:[.85,.62,.5],g:.3,m:.1});for(let k=0;k<10;k++){const an=R()*TAU;gl([x+R.s(.12),.42*s+R()*.15,z+R.s(.12)],R.r(.14,.2),quatYZ([sin(an),.5,cos(an)],[R.s(.3),1,R.s(.3)]),'ger'+R.i(2),{t:[.88,.8,.84],fx:.6,tr:.6,n:[0,1,0],nb:.3,grp:'gd',cs:30})}}
+ {const bx_=IX+2.4,bz=IZn+2.2;model('barrel',mat(bx_,0,bz,.4,0,0,.95),{g:.4,m:.1});model('barrel',mat(bx_+.75,0,bz+.25,1.2,0,0,.9),{g:.4,m:.1});model('crate',mat(bx_+.3,0,bz+1.1,.2,0,0,.9),{g:.4,m:.1});col({t:'c',x:bx_+.4,z:bz+.4,r:1});
+  withM(mat(IX+3.45,0,IZn+5.2,0,0,0),()=>{withM(mat(0,.85,0,0,0,.15),()=>{box(0,0,0,.05,1.7,.05,WD2);ibox(0,.82,0,.5,.06,.06)});withM(mat(0,.8,.4,0,0,-.12),()=>{box(0,0,0,.05,1.5,.05,WD2);ibox(0,-.82,0,.22,.3,.03)})});model('can',mat(IX+3.1,0,IZn+6.2,1,0,0,1),{g:.3})}
+ // wooden benches by the paths
+ for(const[x,z,ya]of[[12.5,4.2,0],[-12.5,-2.4,PI],[3.2,16.4,PI/2]]){withM(mat(x,0,z,ya),()=>{for(const s of[-.75,.75]){box(s,.22,0,.08,.44,.4,WD2)}box(0,.46,0,1.8,.06,.42,WD);box(0,.8,-.19,1.8,.28,.05,WD);for(const s of[-.75,.75])box(s,.62,-.19,.06,.4,.06,WD2)});col({t:'c',x,z,r:.8})}
+ // iron lanterns on the walls, lit at night
+ for(const[x,z,nx,nz]of[[-IX-3.5,-6,1,0],[-IX-3.5,8,1,0],[IX+3.5,-6,-1,0],[IX+3.5,8,-1,0],[-1.9,IZn+.1,0,1],[1.9,IZn+.1,0,1],[-3.6,IZs-.1,0,-1],[3.6,IZs-.1,0,-1]]){const ya=atan2(nx,nz);withM(mat(x,2.7,z,ya),()=>{ibox(0,.3,.15,.05,.05,.3);ibox(0,.05,.32,.24,.36,.24);box(0,.05,.32,.18,.28,.2,{l:L.plaster,t:[1.5,1.25,.85],g:0,m:0});lathe([[.17,.24],[0,.42]],4,irect({}))});
+  const p=gdnW(x+nx*.32,z+nz*.32);FLAMES.push([p[0],G.o[1]+2.75,p[1],.04,1]);lampJobs.push({p:[p[0],G.o[1]+2.8,p[1]],I:.8,R:9,fl:1,col:[1,.62,.32]})}
+ // ivy climbing the old walls
+ const ivyW=(x0,z0,x1,z1,nx,nz,t0,t1,den,holes)=>{const L_=hypot(x1-x0,z1-z0);const u=[(x1-x0)/L_,0,(z1-z0)/L_];const F={at:(a=0,b=0,c=0)=>[x0+u[0]*a+nx*c,b,z0+u[2]*a+nz*c],u,n:[nx,0,nz]};ivy(F,0,L_,t0,t1,den,{holes:holes||[]})};
+ ivyW(-IX-.05,IZn+.3,-IX-.05,IZn+9,-1,0,GF+.3,E-.6,95);ivyW(IX+.05,IZs-.3,IX+.05,IZs-7,1,0,GF+.3,E-1.4,85);ivyW(-IX+.2,IZn+.05,-12.5,IZn+.05,0,1,0,E-1.2,100,[[1.8,4.2,.9,3.2]]);ivyW(14,IZs-.05,IX-.2,IZs-.05,0,-1,0,9,90,[[2.2,4,1.3,2.8]]);
+ });
+ // the colliders into the world
+ for(const c of G.col){const w=gdnW(c.x,c.z);if(c.t=='c')COL.push({t:'c',x:w[0],z:w[1],r:c.r});else COL.push({t:'b',x:w[0],z:w[1],hx:c.hx,hz:c.hz,yaw:(c.yaw||0)+CAS.yaw})}
+ gardenTree()}
+// the ancient tree, grown with CAMPFIRE's tree builder, bigger and older; leaves fallen round its roots
+function gardenTree(){if(!CAMP.R)return;gdnFrame();const R=RNG(777);RND=R;const T0=GDN.tree;const w=gdnW(T0[0],T0[1]);
+ const t=CAMP.R.genTree(91919,{q:2,h:19,r:1.35,seg:44,card:1.25,cards:4400,sub:9,crown:.36,path:[[-.3,-.6,.2],[-.1,.7,.1],[.35,2.2,-.1],[.8,3.9,-.35],[.55,5.6,-.75],[.1,7.6,-.6],[.4,9.8,-.3],[.9,12.2,0],[.6,14.6,.2]],
+  limbs:[{t:.3,d:[1,.22,.3],len:10,r:.42},{t:.34,d:[-.9,.28,.5],len:9.4,r:.4},{t:.4,d:[.2,.3,-1],len:8.6,r:.36},{t:.46,d:[-.4,.35,-.9],len:8,r:.34},{t:.52,d:[.6,.45,.8],len:7.6,r:.3},{t:.58,d:[-1,.5,-.2],len:7,r:.28},{t:.66,d:[.9,.6,-.4],len:6,r:.24},{t:.74,d:[-.3,.7,.8],len:5.2,r:.2},{t:.82,d:[.5,.8,.3],len:4.4,r:.16},{t:.92,d:[-.4,1,-.3],len:3.4,r:.11}]});
+ const M=new T.Matrix4().fromArray(mat(w[0],GDN.o[1]-.15,w[1],CAS.yaw+.6)).multiply(new T.Matrix4().makeScale(1.35,1.3,1.35));CAMP.tBark(t.bark,M,[.56,.52,.47],.45);CAMP.tLeaves(t.leaf,M,[.34,.37,.27],1,'gdt');
+ COL.push({t:'c',x:w[0],z:w[1],r:2.4});
+ // fallen leaves on the lawn and the paths
+ for(let k=0;k<700*Q.leaf;k++){const a=R()*TAU,r=pow(R(),.7)*13;const x=T0[0]+sin(a)*r,z=T0[1]+cos(a)*r;const p=gdnW(x,z);const an=R()*TAU;leaf([p[0],GDN.o[1]+.015+R()*.02,p[1]],R.r(.06,.11),quatYZ([sin(an),.04,cos(an)],[R.s(.25),1,R.s(.25)]),'fall'+R.i(8),{t:V.mul([.9,.84,.7],R.r(.6,1)),fx:.1,tr:.3,n:[0,1,0],nb:.2,grp:'gd',cs:30})}
+ // grass tufts over the lawn, thicker away from the paths and the shade
+ for(let k=0;k<4200*Q.leaf;k++){const x=R.r(-GDN.IX+.3,GDN.IX-.3),z=R.r(GDN.IZn+.3,GDN.IZs-.3);const dt=hypot(x-T0[0],z-T0[1]);if(abs(dt-10.6)<1.4)continue;if(abs(x)<1.3&&abs(dt)>11)continue;if(abs(z-1)<1.3&&abs(dt)>11)continue;if(noise3(x*.3,z*.3,7.7)<-.25+(dt<5?.4:0))continue;
+  const p=gdnW(x,z);const n=1+R.i(3);for(let j=0;j<n;j++){const a=R()*TAU;leaf([p[0]+R.s(.06),GDN.o[1]-.01,p[1]+R.s(.06)],R.r(.14,.34),quatYZ([R.s(.2),1,R.s(.2)],[sin(a),.1,cos(a)]),'tuft'+R.i(2),{t:V.mul([.86,.94,.7],R.r(.6,1)),fx:.5,tr:.45,n:[0,1,0],nb:.5,grp:'gd',cs:30})}
+  if(R()<.05){const an=R()*TAU;leaf([p[0],GDN.o[1]+.12+R()*.1,p[1]],R.r(.03,.05),quatYZ([sin(an),.3,cos(an)],[R.s(.3),1,R.s(.3)]),R()<.5?'yel':'flw1',{t:R.pick([[.95,.94,.88],[.92,.88,.7]]),fx:.6,tr:1,n:[0,1,0],nb:.2,grp:'gd',cs:30})}}}
+// the lawn itself, painted on the summit's ground: worn soil under the tree, dry patches, moss along the walls
+const G_GARDEN=()=>{gdnFrame();return`void gardenSurf(inout Surf s,vec3 p){vec2 q=p.xz-vec2(${GDN.o[0].toFixed(2)},${GDN.o[2].toFixed(2)});float x=dot(q,vec2(${GDN.ex[0].toFixed(5)},${GDN.ex[1].toFixed(5)})),z=dot(q,vec2(${GDN.ez[0].toFixed(5)},${GDN.ez[1].toFixed(5)}));
+ if(abs(x)>${(GDN.IX+.5).toFixed(1)}||z<${(GDN.IZn-.5).toFixed(1)}||z>${(GDN.IZs+.5).toFixed(1)})return;float n=vn(p.xz*.7),n2=vn(p.xz*3.1+2.),n3=vn(p.xz*11.);float dt=length(vec2(x,z)-vec2(${GDN.tree[0].toFixed(1)},${GDN.tree[1].toFixed(1)}));
+ vec3 g=mix(vec3(.075,.095,.035),vec3(.11,.125,.05),n)*(.9+.2*n3);vec3 dry=vec3(.2,.18,.09)*(.8+.4*n2);g=mix(g,dry,smoothstep(.6,.85,n2)*.4);
+ vec3 so=texture(C,vec3(p.xz*.5,13.)).rgb*vec3(.62,.55,.46);float ks=smoothstep(5.5,2.,dt+(n-.5)*2.5);g=mix(g,mix(so,vec3(.08,.1,.04),smoothstep(.5,.7,n3)*.6),ks*.85);
+ float ed=min(min(${GDN.IX.toFixed(1)}-abs(x),z-(${GDN.IZn.toFixed(1)})),${GDN.IZs.toFixed(1)}-z);float km=smoothstep(1.8,.2,ed+(n2-.5)*.8);g=mix(g,vec3(.05,.07,.025)*(.8+.4*n3),km*.7);
+ s.alb=g;s.rough=.85;s.ao*=1.-.25*km-.2*smoothstep(4.,1.5,dt);}`};
 
 // ───────── atmosphere (CPU + GPU), clouds, stars, light of the day ─────────
 const ATM=`
@@ -2894,7 +3017,7 @@ AU.start=async()=>{if(AU.ctx){AU.ctx.resume();return}try{if(navigator.audioSessi
  const cr=()=>{const nn=sstep(18.6,20,ENV.t)+sstep(5.2,4.2,ENV.t);if(nn>.1&&C.state=='running')AU.cricket(min(1,nn));setTimeout(cr,700+Math.random()*1700)};setTimeout(cr,2000)};
 AU.playBgm=buf=>{const C=AU.ctx;const ov=0;const play=(at)=>{const s=C.createBufferSource();s.buffer=buf;s.connect(AU.bgm);s.start(at);const nx=at+buf.duration+9;setTimeout(()=>play(max(nx,C.currentTime+.1)),max(1000,(nx-C.currentTime-12)*1000))};play(C.currentTime+1.2)};
 AU.at=(buf,p,v,rate=1,rev=.5)=>{const C=AU.ctx;if(!buf||C.state!='running')return;const s=C.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=C.createGain();g.gain.value=v;const q=C.createPanner();q.panningModel='HRTF';q.refDistance=8;q.rolloffFactor=.8;AU.set(q,...p);s.connect(g);g.connect(q);q.connect(AU.env);const r=C.createGain();r.gain.value=rev;g.connect(r);r.connect(AU.rev);s.start()};
-AU.bird=()=>{const a=Math.random()*TAU,r=12+Math.random()*14;const near=Math.random()<.4;AU.at(AU.birds[floor(Math.random()*AU.birds.length)],near?[TREE[0],7,TREE[1]]:[sin(a)*r,8,cos(a)*r],.22+Math.random()*.25,.94+Math.random()*.12,.35)};
+AU.bird=()=>{const a=Math.random()*TAU,r=12+Math.random()*14;const near=Math.random()<.4;let c=[TREE[0],7,TREE[1]],o=[0,0,0];if(TRV.zone=='castle'){const w=gdnW(GDN.tree[0],GDN.tree[1]);c=[w[0],GDN.o[1]+9,w[1]];o=[w[0],GDN.o[1],w[1]]}AU.at(AU.birds[floor(Math.random()*AU.birds.length)],near?c:[o[0]+sin(a)*r,o[1]+8,o[2]+cos(a)*r],.22+Math.random()*.25,.94+Math.random()*.12,.35)};
 AU.cricket=k=>{const C=AU.ctx,t=C.currentTime+.05;const i=floor(Math.random()*4);const P=[[-14,.2,10],[14,.2,12],[3,.2,-20],[-12,.2,-13]][i],f=[4250,4480,3980,4620][i];const g=C.createGain(),q=C.createPanner();q.panningModel='HRTF';q.refDistance=4;AU.set(q,...P);const o=C.createOscillator();o.type='sine';o.frequency.value=f;g.gain.value=0;const n=3+floor(Math.random()*3);for(let r=0;r<n;r++)for(let j=0;j<4;j++){const a=t+r*.42+j*.034;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.014*k,a+.008);g.gain.linearRampToValueAtTime(0,a+.028)}o.connect(g);g.connect(q);q.connect(AU.env);o.start(t);o.stop(t+n*.42+.3)};
 // church bell, struck on the hour
 AU.bell=(n=1)=>{const C=AU.ctx;if(!C||C.state!='running')return;const q=C.createPanner();q.panningModel='HRTF';q.refDistance=14;q.rolloffFactor=.7;AU.set(q,-5.4,14,-32);const lp=C.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;lp.connect(q);q.connect(AU.env);const r=C.createGain();r.gain.value=.9;lp.connect(r);r.connect(AU.rev);const f0=196;const P=[[.5,.55,9],[1,.8,6.5],[1.183,.55,4.6],[1.506,.35,3.6],[2,.62,3.2],[2.514,.22,1.9],[2.662,.2,1.7],[3.011,.22,1.4],[4.166,.13,.9],[5.43,.08,.6]];for(let k=0;k<n;k++){const t=C.currentTime+.1+k*2.7;for(const[m,a,d]of P)for(const dt of[-.35,.4]){const o=C.createOscillator(),g=C.createGain();o.frequency.value=f0*m+dt*m*.5;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*.085,t+.006);g.gain.exponentialRampToValueAtTime(.0002,t+d);o.connect(g);g.connect(lp);o.start(t);o.stop(t+d+.05)}}};
@@ -2934,8 +3057,8 @@ async function boot(){const cv=$('cv');let o={canvas:cv,antialias:false,alpha:fa
  REN.outputColorSpace=T.LinearSRGBColorSpace;REN.toneMapping=T.NoToneMapping;REN.autoClear=false;REN.info.autoReset=false;REN.setPixelRatio(1);REN.shadowMap.enabled=false;REN.setClearColor(0,1);cam=new T.PerspectiveCamera(50,1,.08,1600);
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();$('ldt').textContent='描画が中断されました。ページを読み直してください。';$('load').classList.remove('done')});
  await loadPack();say(.02,'素材を並べています');await tickUI();await loadArrays();await loadModels();await loadBake();say(.46,'石を積んでいます');await tickUI();
- mkWall();mkTile();mkFol();buildSite();buildTown();buildCastle();buildValley();buildCampsite();say(.60,'草木を育てています');await tickUI();buildPlants();say(.70);await tickUI();
- const hills=mkHills();const BM=[];for(const b of chunks){if(b.I.length){const m=reg(batchMesh(b,b.name=='castle'?matCastle:b.name=='valley'?(matValley||mkValleyMat()):matWall));if(b.name=='valley'){m.userData.noProbe=1;probeHide.push(m);continue}if(b.name=='camp')continue;if(b.name=='castle'){m.userData.noProbe=1;castleMeshes.push(m);probeHide.push(m)}else BM.push(m)}}{const mt=reg(mkMountain());castleMeshes.push(mt);for(const m of mkRoadPatch(matHill,mt.material))reg(m);reg(mkBrookWater());for(const m of mkCastleExtras())reg(m)}if(!window.__keep){for(const b of chunks){b.P=b.N=b.UV=b.C=b.M=null;b.I=[]}}for(const t of tiles)if(t.n)reg(tileMesh(t));lodInit(BM);intInit(BM);stainInit();reg(mkDust());{const f=mkFlames();if(f)reg(f)}for(const m of folMeshes())reg(m);reg(mkGround());reg(hills);reg(hills.userData.extra);reg(mkPool());reg(mkStreams());reg(mkDrops());reg(mkGlass());reg(mkLampGlass());reg(mkDrift());reg(mkSmoke());for(const m of mkCat())reg(m);for(const m of mkDragons())reg(m);const hd=mkHands();hd&&reg(hd);
+ mkWall();mkTile();mkFol();buildSite();buildTown();buildCastle();buildValley();buildCampsite();buildGarden();say(.60,'草木を育てています');await tickUI();buildPlants();say(.70);await tickUI();
+ const hills=mkHills();const BM=[];for(const b of chunks){if(b.I.length){const m=reg(batchMesh(b,(b.name=='castle'||b.name=='garden')?matCastle:b.name=='valley'?(matValley||mkValleyMat()):matWall));if(b.name=='valley'){m.userData.noProbe=1;probeHide.push(m);continue}if(b.name=='camp')continue;if(b.name=='garden'){m.userData.noProbe=1;castleMeshes.push(m);probeHide.push(m);continue}if(b.name=='castle'){m.userData.noProbe=1;castleMeshes.push(m);probeHide.push(m)}else BM.push(m)}}{const mt=reg(mkMountain());castleMeshes.push(mt);for(const m of mkRoadPatch(matHill,mt.material))reg(m);reg(mkBrookWater());for(const m of mkCastleExtras())reg(m)}if(!window.__keep){for(const b of chunks){b.P=b.N=b.UV=b.C=b.M=null;b.I=[]}}for(const t of tiles)if(t.n)reg(tileMesh(t));lodInit(BM);intInit(BM);stainInit();reg(mkDust());{const f=mkFlames();if(f)reg(f)}for(const m of folMeshes())reg(m);reg(mkGround());reg(hills);reg(hills.userData.extra);reg(mkPool());reg(mkStreams());reg(mkDrops());reg(mkGlass());reg(mkLampGlass());reg(mkDrift());reg(mkSmoke());for(const m of mkCat())reg(m);for(const m of mkDragons())reg(m);const hd=mkHands();hd&&reg(hd);
  // lamps
  lampInit();
  say(.76,'空を晴らしています');await tickUI();mkRT();castleShadowInit();valleyShadowInit();mkSky();scene.add(mkDome());mkPost();say(.82);await tickUI();
