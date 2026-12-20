@@ -1470,6 +1470,7 @@ function mtnH(x,z){const dx=x-CAS.C[0],dz=z-CAS.C[1],r=hypot(dx,dz);if(r>CAS.RM)
   if(r<Rp+cw)h=top;else{const t=clamp((r-Rp-cw)/(CAS.RM-Rp-cw));const lo=HS-7-cd;const spur=(1-abs(2*noise3(cos(th)*3.2,sin(th)*3.2,r*.006)-1))*55*t*(1-t)*4;h=base+(lo-base)*pow(1-t,1.35)+spur*(1-t)+n2*14*(1-t)+n3*6+(1-abs(noise3(dx*.012,6,dz*.012)))*18*(1-t)*t*3}}
  for(const[px,pz,ph,pr]of CAS.peaks){const d=hypot(dx-px,dz-pz);const k=exp(-pow(d/pr,1.25));const rg=1-abs(noise3((dx-px)*.018,11,(dz-pz)*.018));h=max(h,base+ph*k*(.85+.3*n1)+rg*28*k+n3*12*k)}
  h=max(h,castleSpur(x,z,base));
+ if(r<112)h=lerp(CAS.HS-.6,h,sstep(104,112,r));
  const fade=sstep(CAS.RM,CAS.RM*.8,r);return base+(h-base)*fade}
 // what dragons must clear: the ground, the mountain, the castle on top
 function castleGround(x,z){const m=mtnH(x,z);const r=hypot(x-CAS.C[0],z-CAS.C[1]);return max(hillH(x,z),m+(r<190?190:0))}
@@ -1499,6 +1500,7 @@ void main(){vec2 rq=roadQ(vP);if(roadPatchCut(vP,rq,vPk))discard;Surf s;s.p=vP;s
 
 // ── the castle itself, built into its own chunk (house-style geometry, a material that knows about the castle)
 let matCastle;const CW={win:[],flags:[],tops:[]};
+const CASCOL=[];
 function buildCastle(){chunk('castle');const R=RNG(1717);RND=R;
  const ST={l:L.ashlar,t:[.86,.84,.79],g:.55,m:.12,ts:3.5},ST2={l:L.stoneA,t:[.8,.79,.75],g:.65,m:.22,ts:3.5},STL={l:L.ashlar,t:[.95,.93,.88],g:.3,m:0,ts:2},
   SL={l:L.slate,t:[.4,.42,.46],g:.25,m:.06,ts:2.6},SL2={l:L.slate,t:[.46,.41,.37],g:.25,m:.06,ts:2.6},DK={l:L.slate,t:[.035,.035,.04],g:0,m:0},WD={...WOOD,t:[.32,.22,.15],g:.2,m:0};
@@ -1509,14 +1511,14 @@ function buildCastle(){chunk('castle');const R=RNG(1717);RND=R;
   // a window on a face: centre c, outward normal n (horizontal), size; a lighter frame; pointed head; maybe lit at night
   const win=(c,n,w,h,lit=.22,off=[0,0,0])=>{const ya=atan2(n[0],n[2]);withM(mat(c[0],c[1],c[2],ya),()=>{box(0,0,.1,w+.7,h+.8,.3,STL);box(0,0,.22,w,h,.3,DK);withM(mat(0,h/2,.22,0,0,PI/4),()=>box(0,0,0,w*.7,w*.7,.3,DK))});if(R()<lit)CW.win.push({p:W(c[0]+n[0]*1.3+off[0],c[1]+off[1],c[2]+n[2]*1.3+off[2]),n:Wn(n[0],0,n[2]),w:w*CAS.S,h:h*CAS.S})};
   // a round tower with a roof: 'cone' (slate), 'needle' (tall, slender), 'crown' (battlements)
-  const tower=(x,z,r,h,roof,rh,o={})=>{withM(mat(x,0,z),()=>{lathe([[r*1.04,-30],[r,-2],[r,h-3]],o.seg||20,o.m||ST);lathe([[r,h-3.2],[r+.9,h-2.2],[r+.9,h+.4],[r+.6,h+.4]],o.seg||20,STL);
+  const tower=(x,z,r,h,roof,rh,o={})=>{CASCOL.push({t:'c',x,z,r:r+.3});withM(mat(x,0,z),()=>{lathe([[r*1.04,-30],[r,-2],[r,h-3]],o.seg||20,o.m||ST);lathe([[r,h-3.2],[r+.9,h-2.2],[r+.9,h+.4],[r+.6,h+.4]],o.seg||20,STL);
     const rows=max(1,floor(h/9));for(let k=0;k<rows;k++){const y=6+k*(h-10)/max(1,rows-.5);for(let i=0;i<4;i++){const a=(i+(k%2)*.5)/4*TAU+R()*.3;win([sin(a)*(r+.05),y,cos(a)*(r+.05)],[sin(a),0,cos(a)],1.1,2.8,.22,[x,0,z])}}
     if(roof=='crown'){const n=max(8,floor(r*TAU/2.6));for(let i=0;i<n;i++){const a=i/n*TAU;withM(mat(sin(a)*(r+.45),h+1.3,cos(a)*(r+.45),a),()=>box(0,0,0,1.4,1.8,.9,STL))}CW.tops.push(W(x,h+2,z))}
     else{const k=roof=='needle'?.06:.12;lathe([[r+1.5,h+.3],[r+1.1,h+1.2],[r*k+.3,h+rh*.93],[0,h+rh]],o.seg||20,o.roof||SL);tube([[0,h+rh-.5,0],[0,h+rh+3.5,0]],.25,4,irect({}));withM(mat(0,h+rh+2.2,0),()=>lathe([[0,-.6],[.6,0],[0,.6]],6,irect({})));CW.tops.push(W(x,h+rh+3.5,z));
      if(rh>14&&roof=='cone')for(let i=0;i<3;i++){const a=i/3*TAU+.5,rr=r*.55,y=h+rh*.32;withM(mat(sin(a)*rr,y,cos(a)*rr,a),()=>{box(0,.9,.8,1.6,1.8,1.6,STL);box(0,.9,1.62,.8,1.2,.1,DK);lathe([[1.15,1.8],[0,3.4]],4,o.roof||SL)})}}
     if(o.flag)CW.flags.push({p:W(x,h+rh+3.5,z),s:o.flag})})};
   // a block with a steep gable roof, windows in rows, buttresses
-  const hall=(x0,x1,z0,z1,h,rp,o={})=>{const cx=(x0+x1)/2,cz=(z0+z1)/2,sx=x1-x0,sz=z1-z0,alongX=sx>=sz;box(cx,(h-20)/2,cz,sx,h+20,sz,o.m||ST);
+  const hall=(x0,x1,z0,z1,h,rp,o={})=>{const cx=(x0+x1)/2,cz=(z0+z1)/2,sx=x1-x0,sz=z1-z0,alongX=sx>=sz;CASCOL.push({t:'b',x:cx,z:cz,hx:sx/2+1.4,hz:sz/2+1.4});box(cx,(h-20)/2,cz,sx,h+20,sz,o.m||ST);
    const L=alongX?sx:sz,S=alongX?sz:sx,rh=S/2*rp;const y=h;
    if(alongX){pc([[x0,y,z1+.8],[x1,y,z1+.8],[x1,y+rh,cz],[x0,y+rh,cz]],V.nrm([0,1/rp,1]),o.roof||SL);pc([[x1,y,z0-.8],[x0,y,z0-.8],[x0,y+rh,cz],[x1,y+rh,cz]],V.nrm([0,1/rp,-1]),o.roof||SL);for(const s of[-1,1]){const xe=s<0?x0:x1;pc([[xe,y,z0],[xe,y,z1],[xe,y+rh,cz]],[s,0,0],o.m||ST);withM(mat(xe,y+rh,cz),()=>lathe([[1,0],[.8,1],[0,5]],4,STL))}}
    else{pc([[x1+.8,y,z0],[x1+.8,y,z1],[cx,y+rh,z1],[cx,y+rh,z0]],V.nrm([1,1/rp,0]),o.roof||SL);pc([[x0-.8,y,z1],[x0-.8,y,z0],[cx,y+rh,z0],[cx,y+rh,z1]],V.nrm([-1,1/rp,0]),o.roof||SL);for(const s of[-1,1]){const ze=s<0?z0:z1;pc([[x0,y,ze],[x1,y,ze],[cx,y+rh,ze]],[0,0,s],o.m||ST);withM(mat(cx,y+rh,ze),()=>lathe([[1,0],[.8,1],[0,5]],4,STL))}}
@@ -1525,7 +1527,7 @@ function buildCastle(){chunk('castle');const R=RNG(1717);RND=R;
    for(const s of[-1,1]){const n=floor(L/9);for(let i=0;i<=n;i++){const t=i/n*L-L/2;if(alongX)box(cx+t,h/2-6,(s<0?z0:z1)+s*.7,1.3,h+12,1.4,ST);else box((s<0?x0:x1)+s*.7,h/2-6,cz+t,1.4,h+12,1.3,ST)}}
    if(o.dorm){const n=o.dorm;for(let i=0;i<n;i++){const t=(i+.5)/n*L-L/2;for(const s of[-1,1]){const p=alongX?[cx+t,y+rh*.35,cz+s*S*.32]:[cx+s*S*.32,y+rh*.35,cz+t];const ya=alongX?(s>0?0:PI):(s>0?PI/2:-PI/2);withM(mat(...p,ya),()=>{box(0,1.4,0,2.4,2.8,3,ST);box(0,1.3,1.52,1.1,1.9,.1,DK);withM(mat(0,2.8,0,0,0,0),()=>{pc([[-1.5,0,1.6],[1.5,0,1.6],[0,1.9,1.6]],[0,0,1],ST);pc([[-1.5,0,1.6],[-1.5,0,-1.4],[0,1.9,-1.4],[0,1.9,1.6]],V.nrm([-1,.8,0]),SL);pc([[1.5,0,-1.4],[1.5,0,1.6],[0,1.9,1.6],[0,1.9,-1.4]],V.nrm([1,.8,0]),SL)})})}}}};
   // a curtain wall between two points, with a walk and merlons on the outer side (outward = to the left of a→b)
-  const wallSeg=(a,b,h,t)=>{const d=V.sub(b,a),L=hypot(d[0],d[2]),ya=atan2(d[0],d[2]);withM(mat((a[0]+b[0])/2,0,(a[2]+b[2])/2,ya),()=>{box(0,(h-24)/2,0,t,h+24,L,ST2);box(0,h-.4,0,t+.8,.8,L,STL);const n=floor(L/3.2);for(let i=0;i<n;i++){const z=(i+.5)/n*L-L/2;box(t/2-.4,h+1.0,z,.8,2,1.7,ST2)}
+  const wallSeg=(a,b,h,t)=>{const d=V.sub(b,a),L=hypot(d[0],d[2]),ya=atan2(d[0],d[2]);CASCOL.push({t:'b',x:(a[0]+b[0])/2,z:(a[2]+b[2])/2,hx:t/2+.3,hz:L/2+.5,yaw:ya});withM(mat((a[0]+b[0])/2,0,(a[2]+b[2])/2,ya),()=>{box(0,(h-24)/2,0,t,h+24,L,ST2);box(0,h-.4,0,t+.8,.8,L,STL);const n=floor(L/3.2);for(let i=0;i<n;i++){const z=(i+.5)/n*L-L/2;box(t/2-.4,h+1.0,z,.8,2,1.7,ST2)}
     for(let i=0;i<floor(L/14);i++){const z=(i+.5)/floor(L/14)*L-L/2;win([t/2+.02,h-6,z],[1,0,0],.6,1.8,0)}})};
   // outer curtain on the cliff edge with towers at the corners
   const CP=[[-72,0,44],[-34,0,64],[-12,0,66],[12,0,66],[34,0,64],[70,0,40],[80,0,-8],[58,0,-50],[2,0,-62],[-54,0,-50],[-82,0,-6]];
@@ -1533,13 +1535,20 @@ function buildCastle(){chunk('castle');const R=RNG(1717);RND=R;
   CP.forEach((p,i)=>{if(i==2||i==3)return;const big=i%2==0;tower(p[0],p[2],big?6.8:5.4,big?27:22,i==6?'crown':'cone',big?15:12,{roof:i%3==1?SL2:SL})});
   // the gatehouse: two drum towers and a great pointed arch
   for(const s of[-1,1])tower(s*11,67,7.2,31,'cone',16,{flag:s>0?1:0});
-  box(0,4,68,15,40,10,ST2);box(0,24.5,68,16,1,11,STL);for(let i=0;i<5;i++)box(-6+i*3,26.2,73,1.6,2.4,1,ST2);
-  box(0,-2,73.3,10,16,.6,STL);box(0,-3,73.6,8,14,.6,DK);withM(mat(0,4,73.6,0,0,PI/4),()=>box(0,0,0,5.66,5.66,.6,DK));box(0,-4,73.2,7,12,.4,WD);for(let i=0;i<5;i++)box(-2.6+i*1.3,-3,73.8,.25,13,.25,irect({}));
+  {const gw=3.2,gt=9.6,fl=-.5;for(const sx of[-1,1])box(sx*(7.5+gw)/2,4,68,7.5-gw,40,10,ST2);box(0,(gt+24)/2,68,2*gw,24-gt,10,ST2);box(0,(fl-16)/2,68,2*gw,16+fl,10,ST2);
+   // pointed arch and jambs on both faces, a vault inside the passage
+   for(const fz of[73.15,62.85]){for(const sx of[-1,1])box(sx*(gw+.35),(fl+gt-2.2)/2,fz,.8,gt-2.2-fl,.5,STL);for(let k=0;k<=8;k++){const a=k/8*PI/2;for(const sx of[-1,1]){const x=sx*(gw-gw*(1-cos(a))*.98),y=gt-2.2+sin(a)*2.4;box(x,y,fz,.75,.7,.5,{...STL,r:[0,0,sx*a]})}}}
+   for(let k=0;k<=10;k++){const a=k/10*PI;box(-cos(a)*gw*.99,gt-1.4+sin(a)*1.3,68,.9,.5,9.8,ST)}
+   // the doors stand open against the passage walls; the portcullis is up in its slot
+   for(const sx of[-1,1]){box(sx*(gw-.2),fl+3.9,70.2,.3,7.8,3.2,WD);for(const y of[1.2,4,6.8])box(sx*(gw-.38),fl+y,70.2,.06,.22,3.1,irect({}))}
+   for(let i=0;i<5;i++)box(-2.6+i*1.3,gt+3.5,72.3,.25,7,.25,irect({}));box(0,gt+.2,72.3,2*gw,.25,.3,irect({}));
+   box(0,24.5,68,16,1,11,STL);for(let i=0;i<5;i++)box(-6+i*3,26.2,73,1.6,2.4,1,ST2);
+   CASCOL.push({t:'b',x:-(7.5+gw)/2,z:68,hx:(7.5-gw)/2,hz:5},{t:'b',x:(7.5+gw)/2,z:68,hx:(7.5-gw)/2,hz:5})}
   for(let k=0;k<2;k++)for(const s of[-1,1])win([s*4,14+k*6,73.1],[0,0,1],1,2.6);
   // the palas: a long hall with dormers, turrets on its corners
   hall(-56,8,-6,16,30,1.45,{dorm:5});for(const[x,z]of[[-56,16],[8,16],[-56,-6]])tower(x,z,2.8,36,'cone',9,{seg:14});
   // the great keep: square, very tall, bartizans and a spire
-  {const kx=22,kz=2,ks=24,kh=74;box(kx,kh/2-12,kz,ks,kh+24,ks,ST);box(kx,kh-1,kz,ks+2.4,2,ks+2.4,STL);
+  {const kx=22,kz=2,ks=24,kh=74;CASCOL.push({t:'b',x:kx,z:kz,hx:ks/2+.3,hz:ks/2+.3});box(kx,kh/2-12,kz,ks,kh+24,ks,ST);box(kx,kh-1,kz,ks+2.4,2,ks+2.4,STL);
    for(let i=0;i<4;i++){const a=i*PI/2;const nx=Math.round(sin(a)),nz=Math.round(cos(a));for(let k=0;k<7;k++){const y=10+k*9;for(const u of[-6,6])if((k+i)%2==0||abs(u)<7)win([kx+nx*(ks/2+.05)+(nz?u:0)*1,y,kz+nz*(ks/2+.05)+(nx?u:0)*1],[nx,0,nz],1.4,3.4)}
     const n=8;for(let j=0;j<n;j++){const t=(j+.5)/n*ks-ks/2;box(kx+nx*(ks/2+.8)+nz*t,kh+1.4,kz+nz*(ks/2+.8)+nx*t,nz?1.6:.9,2.2,nx?1.6:.9,ST)}}
    for(const sx of[-1,1])for(const sz of[-1,1])withM(mat(kx+sx*(ks/2+1),kh-6,kz+sz*(ks/2+1)),()=>{lathe([[0,-4],[2.6,-1],[2.6,7]],12,ST);lathe([[3.1,7],[.25,15],[0,16.5]],12,SL)});
@@ -1548,16 +1557,45 @@ function buildCastle(){chunk('castle');const R=RNG(1717);RND=R;
   // the tallest round tower and a slender needle tower
   tower(-62,8,8.5,60,'cone',26,{flag:3});tower(46,24,5.6,64,'needle',30,{flag:0});tower(10,18,4.2,44,'cone',12,{seg:16});
   // the chapel with its spire, a second hall, a hall on the north side
-  hall(-24,4,-36,-24,22,1.6,{dorm:0});{const x=8,z=-30;box(x,10,z,8,44,8,ST);box(x,32.6,z,9,1.2,9,STL);for(const a of[0,PI/2,PI,PI*1.5])win([x+sin(a)*4.05,26,z+cos(a)*4.05],[sin(a),0,cos(a)],1.2,4);withM(mat(x,33,z,PI/8),()=>lathe([[5.4,0],[5,2],[.4,38],[0,40]],8,SL));tube([[x,73,z],[x,77,z],],.25,4,irect({}));CW.tops.push(W(x,77,z))}
+  hall(-24,4,-36,-24,22,1.6,{dorm:0});{const x=8,z=-30;CASCOL.push({t:'b',x,z,hx:4.3,hz:4.3});box(x,10,z,8,44,8,ST);box(x,32.6,z,9,1.2,9,STL);for(const a of[0,PI/2,PI,PI*1.5])win([x+sin(a)*4.05,26,z+cos(a)*4.05],[sin(a),0,cos(a)],1.2,4);withM(mat(x,33,z,PI/8),()=>lathe([[5.4,0],[5,2],[.4,38],[0,40]],8,SL));tube([[x,73,z],[x,77,z],],.25,4,irect({}));CW.tops.push(W(x,77,z))}
   hall(32,60,-32,-14,22,1.4,{dorm:3,roof:SL2});hall(-50,-24,-44,-28,18,1.4,{dorm:2});
   // small guard turrets corbelled out from the curtain
   for(const[x,z]of[[-52,56],[52,54],[78,18],[-80,20],[30,-58],[-30,-58]])withM(mat(x,0,z),()=>{lathe([[0,6],[2.4,10],[2.4,19]],12,ST2);lathe([[2.9,19],[0,27]],12,SL)});
+  castleCourt(M0,{ST,ST2,STL,SL,DK,WD});
  });
+ // colliders into world space
+ {const c=cos(CAS.yaw),sn=sin(CAS.yaw),S=CAS.S;for(const q of CASCOL){const w=W(q.x,0,q.z);if(q.t=='c')COL.push({t:'c',x:w[0],z:w[2],r:q.r*S});else COL.push({t:'b',x:w[0],z:w[2],hx:q.hx*S,hz:q.hz*S,yaw:(q.yaw||0)+CAS.yaw})}}
  // the castle's own material: the wall surface, plus castle shadows, open-sky light and kept clear of the haze
  matCastle=lit({name:'castle',side:T.DoubleSide,defines:{CASTLE:1},vs:VS_W,fs:FS_WALL+G_PANO+G_CFOG+`in vec3 vP,vN;in vec2 vUV;in vec4 vC;flat in vec4 vM;
 void main(){Surf s;s.p=vP;s.ng=normalize(vN)*(gl_FrontFacing?1.:-1.);s.v=normalize(cameraPosition-vP);s.trans=vec3(0);surf(s,vUV,floor(vM.x*255.+.5),vC,vM);if(dot(s.n,s.v)<0.)s.n=normalize(s.n-s.v*dot(s.n,s.v)*1.02);
  float lowd=smoothstep(${CAS.HS+10}.,${CAS.HS-18}.,vP.y);s.alb*=mix(1.,.62,lowd);O=vec4(shade(s),-.26);}`})}
 
+// ── the courtyard, for those who walk up: flagstones, a well, carts of barrels and crates, torches, doors, banners
+function castleCourt(M0,{ST,ST2,STL,SL,DK,WD}){const R=RNG(9191);const iS=1/CAS.S;const fl=-.48;
+ const FLAG={l:L.stoneA,t:[.66,.64,.6],g:.7,m:.18,ts:1.6},COB={l:L.stoneW,t:[.6,.58,.55],g:.75,m:.25,ts:1.2},HAY={l:L.plaster,t:[.8,.66,.38],g:.15,m:.05,ts:1.2},CL={l:L.cloth,rect:[.02,.02,.46,.46],t:[1,1,1],g:.1,m:0};
+ const CP=[[-72,44],[-34,64],[-12,66],[12,66],[34,64],[70,40],[80,-8],[58,-50],[2,-62],[-54,-50],[-82,-6]];
+ // flagstones over the whole bailey, a worn lane of cobbles from the gate to the keep
+ {const P=CP.map(([x,z])=>{const l=hypot(x,z);return[x*(l-2)/l,fl,z*(l-2)/l]});P.push([12,fl,70],[-12,fl,70]);const ord=[P[0],P[1],P[2],P[11],P[12],P[3],P[4],P[5],P[6],P[7],P[8],P[9],P[10]];
+  const c=[0,fl,20];for(let i=0;i<ord.length;i++){const a=ord[i],b=ord[(i+1)%ord.length];{const g=(b[0]-c[0])*(a[2]-c[2])-(b[2]-c[2])*(a[0]-c[0]);const T3=g<0?[c,b,a]:[c,a,b];BT.poly(T3,[0,1,0],T3.map(q=>[q[0]/1.6,q[2]/1.6]),FLAG)}}
+  const lane=[[0,72],[0,52],[6,36],[14,20]];for(let i=0;i<lane.length-1;i++){const a=lane[i],b=lane[i+1];beam([a[0],fl+.03,a[1]],[b[0],fl+.03,b[1]],5,.06,[0,1,0],COB)}}
+ // the well
+ withM(mat(-14,fl,40),()=>{lathe([[1.9,0],[1.9,1.0],[2.25,1.0],[2.25,1.15],[1.6,1.15],[1.6,0.2]],16,ST2);lathe([[1.6,.25],[0,.25]],16,{l:L.slate,t:[.05,.06,.06],g:0,m:0});for(const sx of[-1,1])box(sx*1.75,2.2,0,.3,3,.3,WD);box(0,3.6,0,4,.25,.25,WD);for(const sx of[-1,1])BT.poly([[-2.2,3.6,sx*1.3],[2.2,3.6,sx*1.3],[2.2,4.6,0],[-2.2,4.6,0]],V.nrm([0,1.3,sx]),[[0,0],[2,0],[2,.8],[0,.8]],SL);box(0,2.6,0,.15,2,.15,irect({}))});
+ CASCOL.push({t:'c',x:-14,z:40,r:2.4});
+ // barrels, crates and sacks in groups by the walls; a hay cart
+ const grp=(x,z,ya,n)=>{withM(mat(x,fl,z,ya,0,0,iS),()=>{for(let i=0;i<n;i++){const k=R.i(3),px=R.s(1.6),pz=R.s(1.2);if(k==0)model('barrel',mat(px,0,pz,R()*TAU,0,0,R.r(.9,1.05)),{g:.4,m:.08});else if(k==1)model('crate',mat(px,0,pz,R.s(.4),0,0,R.r(.85,1.05)),{g:.4,m:.1});else model('basket',mat(px,0,pz,R()*TAU,0,0,1),{g:.3,m:.05})}});CASCOL.push({t:'c',x,z,r:2.2*iS})};
+ for(const[x,z,ya,n]of[[-30,52,.3,5],[28,50,-.4,6],[44,34,.9,4],[-44,30,.2,5],[-8,22,0,4],[38,12,.5,3]])grp(x,z,ya,n);
+ withM(mat(24,fl,40,-.5,0,0,iS),()=>{box(0,.95,0,2.2,.12,4,WD);for(const sx of[-1,1]){box(sx*1.12,1.3,0,.1,.6,4,WD);withM(mat(sx*1.25,.62,-.6,0,0,PI/2),()=>lathe([[.62,-.06],[.62,.06]],14,WD))}box(0,.8,2.6,.12,.12,2.4,WD);box(0,1.6,0,1.9,.9,3.4,HAY);lathe([[0,0],[.9,.05],[.7,.7],[0,.9]],10,HAY)});CASCOL.push({t:'c',x:24,z:40,r:2.2});
+ // doors into the keep and the palas, with steps
+ for(const[x,z,ya,w,h]of[[22,14.05,0,2.6,4.2],[-24,16.05,0,2.4,3.8],[-50,16.05,0,2.2,3.6]]){withM(mat(x,fl,z,ya),()=>{box(0,h/2+.4,.15,w+1,h+1,.4,STL);box(0,h/2+.2,.38,w,h,.2,WD);for(let k=0;k<3;k++)box(0,.12+k*.2,.9+(2-k)*.45,w+1.6,.24,.5+k*.45,STL)})}
+ // torches by the gate and the doors (lit at night), banners on the keep
+ const torch=(x,y,z,ya)=>{withM(mat(x,y,z,ya),()=>{box(0,0,.2,.12,.5,.4,irect({}));lathe([[.0,-.2],[.12,.1],[.1,.35]],8,irect({}))});const w=wpt(M0,x+sin(ya)*.25,y+.55,z+cos(ya)*.25);FLAMES.push([w[0],w[1],w[2],.14,1]);lampJobs.push({p:[w[0],w[1]+.2,w[2]],I:1.1,R:11,fl:1,col:[1,.55,.25]})};
+ torch(-4.6,fl+4.2,62.3,PI);torch(4.6,fl+4.2,62.3,PI);torch(-4.6,fl+4.2,73.7,0);torch(4.6,fl+4.2,73.7,0);torch(19.5,fl+5.6,14.3,0);torch(24.5,fl+5.6,14.3,0);torch(-24,fl+5.2,16.3,0);
+ for(const x of[17,27])withM(mat(x,fl+30,14.2),()=>{box(0,0,0,3,.2,.2,irect({}));box(0,-5,.05,2.6,10,.08,CL)});
+ // a few small trees and lantern posts in the bailey
+ for(const[x,z]of[[-38,46],[36,26],[-2,44]]){CASTREE.push(wpt(M0,x,fl,z));CASCOL.push({t:'c',x,z,r:.45})}
+}
+function wpt(M,x,y,z){const e=M;return[e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]]}
+const CASTREE=[];
 // ── lit windows at night, flags in the wind, birds round the towers, mist on the slopes
 function mkCastleExtras(){const out=[];
  {const P=[],Q=[];for(const w of CW.win){const n=w.n,u=V.nrm([n[2],0,-n[0]]);const c=w.p;const hw=w.w*.42,hh=w.h*.45;const k=Math.random();for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...V.add(V.add(c,V.mul(u,a*hw)),[0,b*hh,0]));Q.push(k,a,b)}}
@@ -1765,8 +1803,9 @@ function valleyTrees(V2){buildRoad();const R=RNG(7177);
  for(let k=0;k<5000;k++){const f=R.r(-1.1,1.1),rc=R.r(CAS.S*100+30,CAS.RM*1.02);const[x,z]=cPt(rc,f);const h0=landH(x,z);const kn=castleNotch(atan2(z-CAS.C[1],x-CAS.C[0]));if(h0>CAS.HS-(kn>.3?14:30))continue;
   const e=3;const gs=hypot(landH(x+e,z)-landH(x-e,z),landH(x,z+e)-landH(x,z-e))/(2*e);if(gs>1.35)continue;const w=noise3(x*.016,3.1,z*.016)*.5+.35-gs*.18-(h0>200?.25:0)+kn*.45;if(w<0||R()>.75)continue;
   const con=sstep(40,170,h0);plant(x,z,R.r(10,15),R()<con*.8+.1?2:R.i(2),{tint:con>.4?[.62,.72,.62]:null})}
+ for(const p of CASTREE)VT.push([p[0],p[2],R.r(7,9),R()<.5?3:0,null,1]);
  // grow them, coarser with distance
- for(const[x,z,h,kind,tint]of VT){const{B,N,con}=proto[kind];const gy=ground(x,z)-.25;const r=hypot(x,z);const keep=clamp(110/r,.3,1);const dk=lerp(.58,1,keep*keep);const s=h,ya=x*1.7+z;const c=cos(ya),q=sin(ya);
+ for(const[x,z,h,kind,tint,full]of VT){const{B,N,con}=proto[kind];const gy=ground(x,z)-.25;const r=hypot(x,z);const keep=full?1:clamp(110/r,.3,1);const dk=lerp(.58,1,keep*keep);const s=h,ya=x*1.7+z;const c=cos(ya),q=sin(ya);
   const N2=N.map(n=>({...n,p:[x+(n.p[0]*c+n.p[2]*q)*s,n.p[1]*s+gy,z+(-n.p[0]*q+n.p[2]*c)*s],r:n.r*s}));
   const o={...B,c:[x,B.c[1]*s+gy,z],r:B.r.map(t=>t*s),sz:.12*s/sqrt(keep)*(con?.9:1),per:2,keep,tr:lerp(.28,.62,keep),lr:B.lr*s,minR:.07+.16*(1-keep),grp:r<220?'Fa':'Fb',cs:r<220?70:160,seed:B.seed+floor(x*7+z*3),tint:V.mul(tint||(con?[.55,.66,.58]:R.pick([[.86,.86,.74],[.95,.88,.66],[.78,.84,.74],[.9,.92,.72]])),dk)};treeMesh(N2,o);treeLeaves(N2,o)}
  // tufts of grass and a few flowers on the verges near the town, where they can be seen close to
@@ -2246,6 +2285,38 @@ const G_CAMP=`void campSurf(inout Surf s,vec3 p){vec2 c=vec2(${CAMP.c[0].toFixed
  vec2 a=vec2(${CAMP_PATH[1][0].toFixed(2)},${CAMP_PATH[1][1].toFixed(2)})-c;float t=clamp(dot(q,a)/dot(a,a),0.,1.);float dp=length(q-a*t);
  float n=vn(p.xz*1.3),n2=vn(p.xz*4.7+3.);float k=smoothstep(7.2,2.6,d+(n-.5)*2.6)*.9+smoothstep(1.7,.6,dp+(n-.5)*.9)*.75*smoothstep(.0,.3,t);k=clamp(k-smoothstep(.35,.7,n2)*.25,0.,1.);
  vec3 so=texture(C,vec3(p.xz*.4,13.)).rgb*vec3(.7,.64,.56)*(.75+.4*n2);s.alb=mix(s.alb,so,k*.85);s.ao*=1.-.15*smoothstep(1.6,.9,d);s.rough=mix(s.rough,.9,k);}`;
+
+// ───────── the way up to the castle: walk to the end of the lane past the camp and choose to go; a short fade, and you stand before the gate ─────────
+const TRV={zone:'town',ask:null,busy:false,cool:null,tz:null,cz:null};
+function trvZones(){if(TRV.tz)return;buildRoad();const P=RD.P;
+ // town side: the lane north of the camp, as far as the bend beyond it
+ TRV.tz=[];let tEnd=null;for(let i=0;i<RD.nV;i++){const p=P[i];if(p[1]>-73||p[1]<-100)continue;TRV.tz.push([p[0],p[1],3.2]);tEnd=[p[0],p[1]]}TRV.trigT=tEnd;
+ // castle side: inside the summit, and the lane outside the gate down to the rim
+ TRV.cz=[[CAS.C[0],CAS.C[1],98]];let cEnd=null;for(let i=P.length-1;i>RD.nZ-80;i--){const p=P[i];const r=hypot(p[0]-CAS.C[0],p[1]-CAS.C[1]);if(r>126)break;TRV.cz.push([p[0],p[1],3.4]);cEnd=[p[0],p[1]]}TRV.trigC=cEnd;
+ // where you arrive
+ const at=(cond)=>{for(let i=P.length-1;i>0;i--)if(cond(P[i]))return i;return P.length-1};const ia=at(p=>hypot(p[0]-CAS.C[0],p[1]-CAS.C[1])>108);const g=P[P.length-1];TRV.arriveC={x:P[ia][0],z:P[ia][1],yaw:atan2(g[0]-P[ia][0],-(g[1]-P[ia][1]))};
+ let ib=0;for(let i=0;i<RD.nV;i++)if(P[i][1]<-86){ib=i;break}TRV.arriveT={x:P[ib][0],z:P[ib][1],yaw:atan2(CAMP.c[0]-P[ib][0],-(CAMP.c[1]-P[ib][1]))}}
+function inZones(Z,x,z){for(const[cx,cz,r]of Z)if(hypot(x-cx,z-cz)<=r)return true;return false}
+function clampZones(Z,x,z,extra){let best=extra||null,bd=extra?hypot(extra[0]-x,extra[1]-z):1e9;for(const[cx,cz,r]of Z){const d=hypot(x-cx,z-cz)||1;const e=d-r;if(e<bd){bd=e;best=[cx+(x-cx)*r/d,cz+(z-cz)*r/d]}}return best}
+function zoneAllow(x,z){trvZones();if(TRV.zone=='castle')return inZones(TRV.cz,x,z)?[x,z]:clampZones(TRV.cz,x,z);const q=campAllow(x,z);if(q[0]==x&&q[1]==z)return q;if(inZones(TRV.tz,x,z))return[x,z];const e=clampZones(TRV.tz,x,z);return hypot(e[0]-x,e[1]-z)<hypot(q[0]-x,q[1]-z)?e:q}
+// the question
+function trvUI(){if($('trv'))return;const d=document.createElement('div');d.id='trv';d.innerHTML='<p id="trvq"></p><div><button id="trvgo"></button><button id="trvno">やめておく</button></div>';
+ d.style.cssText='position:fixed;left:50%;top:58%;translate:-50% -50%;z-index:6;padding:22px 26px 20px;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:4px;color:var(--ink);font-family:var(--ja);text-align:center;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;min-width:min(300px,86vw)';
+ document.body.appendChild(d);$('trvq').style.cssText='margin:0 0 16px;font-size:15px;letter-spacing:.08em;line-height:1.8';
+ for(const id of['trvgo','trvno']){const b=$(id);b.style.cssText='font:inherit;font-size:15px;letter-spacing:.1em;color:var(--ink);background:rgba(22,17,12,.35);border:1px solid var(--line);border-radius:2px;padding:10px 20px;margin:0 6px;cursor:pointer'}
+ $('trvgo').onclick=()=>trvAnswer(true);$('trvno').onclick=()=>trvAnswer(false);
+ const f=document.createElement('div');f.id='trvf';f.style.cssText='position:fixed;inset:0;z-index:7;background:#0b0907;opacity:0;visibility:hidden;transition:opacity .9s,visibility .9s;display:flex;align-items:center;justify-content:center;color:var(--dim);font-family:var(--ja);font-size:15px;letter-spacing:.2em';document.body.appendChild(f);
+ addEventListener('keydown',e=>{if(!TRV.ask)return;if(e.code=='Enter'||e.code=='Space'){e.preventDefault();trvAnswer(true)}else if(e.code=='Escape'||e.code=='Backspace')trvAnswer(false)})}
+function trvAsk(kind){trvUI();TRV.ask=kind;PL.on=false;for(const k in keys)keys[k]=0;joy.x=joy.y=0;if(document.exitPointerLock&&document.pointerLockElement)document.exitPointerLock();
+ $('trvq').textContent=kind=='castle'?'この先はお城へ続く道です。':'この先は町へ下りる道です。';$('trvgo').textContent=kind=='castle'?'お城へ行く':'町へ戻る';const d=$('trv');d.style.opacity=1;d.style.visibility='visible'}
+function trvAnswer(go){const kind=TRV.ask;if(!kind)return;TRV.ask=null;const d=$('trv');d.style.opacity=0;d.style.visibility='hidden';
+ if(!go){PL.on=true;TRV.cool=kind;return}
+ TRV.busy=true;const f=$('trvf');f.textContent=kind=='castle'?'お城へ向かっています…':'町へ下りています…';f.style.visibility='visible';f.style.opacity=1;
+ setTimeout(()=>{const a=kind=='castle'?TRV.arriveC:TRV.arriveT;TRV.zone=kind=='castle'?'castle':'town';PL.x=a.x;PL.z=a.z;PL.yaw=PL.ty=a.yaw;PL.pitch=PL.tp=0;PL.vx=PL.vz=0;PL.gy=undefined;forceL=true;TRV.cool=kind=='castle'?'town':'castle';
+  setTimeout(()=>{f.style.opacity=0;f.style.visibility='hidden';PL.on=true;TRV.busy=false},900)},1000)}
+// watch for the end of the lane
+function trvTick(){if(!PL.on||TRV.ask||TRV.busy)return;trvZones();const t=TRV.zone=='town'?TRV.trigT:TRV.trigC;if(!t)return;const d=hypot(PL.x-t[0],PL.z-t[1]);const kind=TRV.zone=='town'?'castle':'town';
+ if(TRV.cool==kind){if(d>6)TRV.cool=null;return}if(d<3.6)trvAsk(kind)}
 
 // ───────── atmosphere (CPU + GPU), clouds, stars, light of the day ─────────
 const ATM=`
@@ -2787,7 +2858,7 @@ const BLOCKS=[]; // extra invisible limits
 // the town is open: walls and houses are the only limits; the edge of town is a soft ring
 function collide(x,z,r=.30){
 
-for(let it=0;it<3;it++)for(const L_ of[COL,BLOCKS])for(const c of L_){if(c.t=='c'){const dx=x-c.x,dz=z-c.z,d=hypot(dx,dz),R=c.r+r;if(d<R&&d>1e-5){x=c.x+dx/d*R;z=c.z+dz/d*R}}else{const C=cos(c.yaw),S=sin(c.yaw),dx=x-c.x,dz=z-c.z;const lx=dx*C-dz*S,lz=dx*S+dz*C;const ax=c.hx+r,az=c.hz+r;if(abs(lx)<ax&&abs(lz)<az){const qx=clamp(lx,-c.hx,c.hx),qz=clamp(lz,-c.hz,c.hz);let nx=lx,nz=lz;const ex=lx-qx,ez=lz-qz,d=hypot(ex,ez);if(d>1e-5){if(d<r){nx=qx+ex/d*r;nz=qz+ez/d*r}}else if(ax-abs(lx)<az-abs(lz))nx=(lx<0?-1:1)*ax;else nz=(lz<0?-1:1)*az;x=c.x+nx*C+nz*S;z=c.z-nx*S+nz*C}}}if(!PL.free){const q=campAllow(x,z);x=q[0];z=q[1]}return[x,z]}
+for(let it=0;it<3;it++)for(const L_ of[COL,BLOCKS])for(const c of L_){if(c.t=='c'){const dx=x-c.x,dz=z-c.z,d=hypot(dx,dz),R=c.r+r;if(d<R&&d>1e-5){x=c.x+dx/d*R;z=c.z+dz/d*R}}else{const C=cos(c.yaw),S=sin(c.yaw),dx=x-c.x,dz=z-c.z;const lx=dx*C-dz*S,lz=dx*S+dz*C;const ax=c.hx+r,az=c.hz+r;if(abs(lx)<ax&&abs(lz)<az){const qx=clamp(lx,-c.hx,c.hx),qz=clamp(lz,-c.hz,c.hz);let nx=lx,nz=lz;const ex=lx-qx,ez=lz-qz,d=hypot(ex,ez);if(d>1e-5){if(d<r){nx=qx+ex/d*r;nz=qz+ez/d*r}}else if(ax-abs(lx)<az-abs(lz))nx=(lx<0?-1:1)*ax;else nz=(lz<0?-1:1)*az;x=c.x+nx*C+nz*S;z=c.z-nx*S+nz*C}}}if(!PL.free){const q=zoneAllow(x,z);x=q[0];z=q[1]}return[x,z]}
 function movePlayer(dt){{const gt=groundY(PL.x,PL.z);PL.gy=PL.gy===undefined?gt:PL.gy+(gt-PL.gy)*min(1,dt*9)}let fx=0,fz=0;if(PL.on){if(keys.KeyW||keys.ArrowUp)fz+=1;if(keys.KeyS||keys.ArrowDown)fz-=1;if(keys.KeyA||keys.ArrowLeft)fx-=1;if(keys.KeyD||keys.ArrowRight)fx+=1;fx+=joy.x;fz+=-joy.y}const l=hypot(fx,fz);if(l>1){fx/=l;fz/=l}
  const sp=1.45*(keys.ShiftLeft||keys.ShiftRight?2.2:1);const s=sin(PL.yaw),c=cos(PL.yaw);const tx=(fx*c+fz*s)*sp,tz=(fx*s-fz*c)*sp;const k=1-exp(-dt*(l>.01?5:7));PL.vx+=(tx-PL.vx)*k;PL.vz+=(tz-PL.vz)*k;
  const n=max(1,Math.ceil(dt/.02));let ox=PL.x,oz=PL.z;for(let i=0;i<n;i++)[PL.x,PL.z]=collide(PL.x+PL.vx*dt/n,PL.z+PL.vz*dt/n);const v=hypot(PL.x-ox,PL.z-oz)/max(dt,1e-4);PL.bob+=v*dt;PL.sp=lerp(PL.sp||0,v,1-exp(-dt*6));
@@ -2872,7 +2943,7 @@ async function boot(){const cv=$('cv');let o={canvas:cv,antialias:false,alpha:fa
  drawLampShadows();drawShadow();drawShadow2();for(let i=0;i<(window.__fast?6:12);i++){probeFace();if(i%3==2)await tickUI()}say(.95);movePlayer(.001);PP.fin.uniforms.fade.value=0;frameDraw();say(1,'');initInput(cv);initUI();$('load').classList.add('done');document.body.classList.add('ready');last=performance.now();requestAnimationFrame(loop)}
 let scale=1;function resize(){const w=innerWidth,h=innerHeight;const dpr=min(devicePixelRatio||1,2);let W=w*dpr,H=h*dpr;const k=min(1,sqrt(Q.px/(W*H)))*scale;W=max(16,Math.round(W*k));H=max(16,Math.round(H*k));if(RT.w==W&&RT.h==H)return;REN.setSize(W,H,false);size(W,H);fov()}
 let last=0,fr=0,acc=0,avg=16,fadeT=0,uiT=0,slow=0,lastSh=-1,panoT=0;
-function step(dt){U.time.value+=dt;U.frame.value=fr;CL.t=(CL.t+RATE[CL.speed]*dt*1+24)%24;SKY.ct=(SKY.ct||0)+dt*.0058;const g=U.time.value;const a=.6+.35*sin(g*.021);U.wind.value.set(cos(a),sin(a),.42+.26*sin(g*.047)+.16*sin(g*.113+1),0);movePlayer(dt)}
+function step(dt){U.time.value+=dt;U.frame.value=fr;CL.t=(CL.t+RATE[CL.speed]*dt*1+24)%24;SKY.ct=(SKY.ct||0)+dt*.0058;const g=U.time.value;const a=.6+.35*sin(g*.021);U.wind.value.set(cos(a),sin(a),.42+.26*sin(g*.047)+.16*sin(g*.113+1),0);movePlayer(dt);trvTick()}
 function render(dt=0){catTick();drTick(dt);castleTick();valleyShadowTick();lodTick(cam.position.x,cam.position.z);intTick(cam.position.x,cam.position.z);doorTick(cam.position.x,cam.position.z,dt);lampTick(cam.position.x,cam.position.z,dt);if(fr%10==0||forceL){lights(CL.t);setHands(CL.t);PP.fin.uniforms.warm.value=exp(-pow((CL.t-17.5)/1.3,2));PP.vol.uniforms.vk.value=.8+.55*exp(-pow((CL.t-17.5)/1.1,2))+.9*exp(-pow((CL.t-6.7)/1.2,2))}
  const every=QN=='high'?2:QN=='mid'?4:10;if(fr%every==0||forceL)drawShadow();if(fr%(QN=='low'?90:40)==7||forceL)drawShadow2();if(forceL){skyInit(true);for(let i=0;i<6;i++)probeFace();forceL=false}else{if(skyStep(QN=='high'?1:1)){}U.panoMix.value=SKY.row/(Q.strips||48);if(fr%(QN=='low'?14:7)==3)probeFace()}REN.info.reset();frameDraw();fr++}
 let forceL=false;
