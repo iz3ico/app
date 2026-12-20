@@ -43,6 +43,7 @@
 | `lastlibrary/` | THE LAST LIBRARY — 雨の夜の小さな私設書庫を、固定の構図から見渡す 3D 環境作品（ドラッグで見回し、ピンチ・ホイール・WASD で歩ける）。ランプの灯る机、約 1600 冊の本、窓の雨と光の筋、ほこり、動く時計。ピアノと雨の音はコードで合成。Three.js、モデル・質感・音はすべてコードで生成（単一 HTML） |
 | `assets/` | トップのサムネイル |
 | `qr/` | トップと各ゲームの QR コード（`tools/make_qr.py` で生成） |
+| `heartbeatdays/` | HEART BEAT DAYS — 現代の高校を舞台にした乙女ゲーム（ADV）。5人の攻略対象・各3章・全15エンディング＋後日談。立ち絵は `assets/chars/<キャラID>/<表情>.png` で差し替え可（`assets/README.md` 参照） |
 
 ## ゲームを追加するとき
 1. `新しいフォルダ/index.html` を置く
