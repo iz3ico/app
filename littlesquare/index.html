@@ -1747,7 +1747,7 @@ function valleyTrees(V2){buildRoad();const R=RNG(7177);
  const occ=new Map();const okSpace=(x,z,r)=>{const cx=floor(x/6),cz=floor(z/6);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=occ.get((cx+a)+','+(cz+b));if(L)for(const t of L)if(hypot(t[0]-x,t[1]-z)<(t[2]+r))return false}return true};
  const mark=(x,z,r)=>{const k=floor(x/6)+','+floor(z/6);let L=occ.get(k);if(!L)occ.set(k,L=[]);L.push([x,z,r])};
  const ground=(x,z)=>campFlat(x,z,roadGround(x,z,landH(x,z)));
- const plant=(x,z,h,kind,o={})=>{if(hypot(x-CAMP.c[0],z-CAMP.c[1])<CAMP.r+3.5)return false;const q=rdNear(x,z,12),b=brkNear(x,z,10);if(q&&q.d<RD.hw+(o.near?2.4:3.2))return false;if(b&&b.d<b.hw+1.4)return false;if(hypot(x,z)<TR+3)return false;
+ const plant=(x,z,h,kind,o={})=>{if(hypot(x-CAMP.c[0],z-CAMP.c[1])<20)return false;const q=rdNear(x,z,12),b=brkNear(x,z,10);if(q&&q.d<RD.hw+(o.near?2.4:3.2))return false;if(b&&b.d<b.hw+1.4)return false;if(hypot(x,z)<TR+3)return false;
   const sp=h*.22;if(!okSpace(x,z,sp))return false;mark(x,z,sp);VT.push([x,z,h,kind,o.tint]);return true};
  // along the lane out of town, loosely in pairs
  for(let i=0;i<RD.nV;i+=8){const p=RD.P[i],r=hypot(p[0],p[1]);if(r<74||r>260)continue;const t=RD.P[min(i+1,RD.P.length-1)];const dx=t[0]-p[0],dz=t[1]-p[1],l=hypot(dx,dz)||1;for(const sd of[-1,1]){if(R()<.35)continue;const o=4.6+R()*2.4;plant(p[0]-dz/l*o*sd+R.s(1),p[1]+dx/l*o*sd+R.s(1),R.r(8,12.5),R()<.5?0:3,{near:1})}}
@@ -1926,12 +1926,44 @@ class Kit{constructor(m=new THREE.Matrix4()){this.m=m}
   add(mat,g,col,x,y,z,rx,ry,rz,s,o){const M=x===undefined?this.m:_m.copy(this.m).multiply(MT(x,y,z,rx,ry,rz,s)),e=M.elements,X=e[12],Z=e[14],id=mat+'|'+(hypot(X,Z)<1.35?9:floor((atan2(Z,X)+PI)/TAU*6)%6);(BAGS[id]=BAGS[id]||new Bag()).add(g,M,col,o);return this}
   pos(x=0,y=0,z=0){return V(x,y,z).applyMatrix4(this.m)}}
 const tone=(r,c,v=.12)=>{const k=1+r.s(v);return[c[0]*k*(1+r.s(v*.2)),c[1]*k,c[2]*k*(1+r.s(v*.2))]};
+const HERO=V(-7.3,0,-3.1);
 const TENT={x:5.0,z:-5.2,yaw:-.42};
+const pathZ=[[1.6,3.2],[4.4,6.4],[7.2,9.2],[9.0,13.5],[13.5,19],[16,28],[24,40]];
+function pathD(x,z){let d=99;for(let i=1;i<pathZ.length;i++){const[a,b]=pathZ[i-1],[c,e]=pathZ[i],dx=c-a,dz=e-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz));d=min(d,hypot(x-a-dx*t,z-b-dz*t))}return d}
 function rockGeo(seed,seg=44,o={}){const r=RNG(seed),ox=r()*90,oy=r()*90,oz=r()*90,cuts=[];for(let i=0;i<(o.cuts??11);i++){const d=V(r.s(1),r.s(.8)+.15,r.s(1)).normalize();cuts.push([d,r.r(.52,.86)])}
   const f=(x,y,z)=>{let k=1+fbm3(x*1.1+ox,y*1.1+oy,z*1.1+oz,3)*.5;for(const[d,c]of cuts){const t=(x*d.x+y*d.y+z*d.z)*k;if(t>c)k-=(t-c)*.95}k+=ridge(x*2.3+ox,y*2.3+oy,z*2.3,3)*(o.rg??.1)+fbm3(x*6+ox,y*6,z*6+oz,3)*(o.fine??.07);return k};
   return grid(seg,floor(seg*.6),(a,b)=>{const t=a*TAU,p=(b-.5)*PI,x=cos(p)*cos(t),y=sin(p),z=cos(p)*sin(t),k=f(x,y,z);return[x*k,y*k,z*k]},{closeU:true,flip:true,poles:[0,1]})}
 const COL=[];
 const FOOT=[];
+function leafCard(L,r,p,dir,size,cen,crR,o={}){ // bent two-segment spray
+  const d=dir.clone().normalize(),sd=V(r.s(1),r.s(.6),r.s(1)).cross(d).normalize(),nn=d.clone().cross(sd).normalize(),c=r()<.5?0:.5,base=L.p.length/3,fl=r()<.5;
+  const out=p.clone().addScaledVector(d,size*.5).sub(cen);const dist=clamp(out.length()/crR);out.y*=1.25;out.normalize();const ao=mix(.28,1.12,pow(dist,1.4))*r.r(.8,1.15);const hue=r.s(.12);
+  const pine=o.pine;
+  for(let j=0;j<3;j++)for(const s of[-1,1]){const t=j/2,q=p.clone().addScaledVector(d,size*t).addScaledVector(sd,s*size*.5).addScaledVector(nn,size*.1*sin(t*PI));q.y-=t*t*size*(o.droop??.2);L.p.push(q.x,q.y,q.z);
+    const n=out.clone().addScaledVector(nn,.35*(nn.dot(out)<0?-1:1)).addScaledVector(sd,s*.25).normalize();L.n.push(n.x,n.y,n.z);const uu=(fl?-s:s)*.5+.5;L.u.push(pine?uu:c+uu*.5,t);L.c.push(ao*(1+hue),ao,ao*(1-hue*.5));L.x.push((.35+t)*.8)}
+  L.i.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4,base+3,base+5,base+4)}
+function genTree(seed,o={}){
+  const r=RNG(seed),B=new Bag(),L=new Bag(),q=o.q??2,HT=o.h||11,r0=o.r||.34,I=new THREE.Matrix4(),tips=[];
+  const crown0=o.crown||.42;
+  const grow=(P,D,len,rad,lv)=>{ // returns points
+    const n=lv===0?(q?14:7):lv===1?(q?8:4):(q>1?5:q?3:2),pts=[P.clone()],d=D.clone().normalize();let p=P.clone();for(let i=0;i<n;i++){d.x+=r.s(lv?.2:.07);d.z+=r.s(lv?.2:.07);d.y+=lv===1?.07:lv>1?.01:.02;d.normalize();p=p.clone().addScaledVector(d,len/n);pts.push(p)}return pts};
+  const at=(pts,t)=>{const f=t*(pts.length-1),i=min(pts.length-2,floor(f));return[pts[i].clone().lerp(pts[i+1],f-i),pts[i+1].clone().sub(pts[i]).normalize()]};
+  const trunk=o.path?curve(o.path,q>1?34:18):grow(V(0,-.35,0),V(r.s(.12),1,r.s(.12)),HT*.82,r0,0);
+  const lobes=[...Array(5)].map(()=>[r()*TAU,r.r(.6,1.2)]),seg=o.seg||(q>1?30:q?12:6);
+  const tr=t=>r0*(pow(1-t,.75)*.86+.14)*(t>.97?.6:1);
+  B.add(tube(trunk,tr,seg,{tile:1.25,disp:q?(t,l)=>{const R=r0;let k=0;const b=exp(-max(0,l-.3)/(R*1.5));for(const[a,s]of lobes){const c=cos(t-a);if(c>0)k+=pow(c,4)*s}k*=b*R*.95;k+=b*R*.22;k+=ridge(cos(t)*2.1+seed,l*.5/R*.35,sin(t)*2.1,3)*R*.13+fbm3(cos(t)*1.1,l*.9+seed,sin(t)*1.1,2)*R*.34;return k}:null}),I,(x,y,z)=>{const k=mix(.5,1,sstep(-.1,1.1,y))*(1-.35*sstep(HT*.35,HT*.7,y));return[k,k,k]});
+  // surface roots
+  if(q)for(const[a,s]of lobes){const n=q>1?12:6,p=[];let A=a,x=cos(a)*r0*.7,z=-sin(a)*r0*.7,LN=r0*r.r(2.6,4.8);A=-a;for(let i=0;i<=n;i++){const t=i/n;p.push(V(x,r0*.75*pow(1-t,2.1)-t*t*.34+sin(t*9+a)*.03,z));A+=r.s(.35);x+=cos(A)*LN/n;z+=sin(A)*LN/n}B.add(tube(p,t=>r0*.36*s*(1-t*.82),q>1?9:6,{tile:1.25,disp:(t,l)=>fbm3(cos(t)*2,l*3+a,sin(t)*2,2)*r0*.12}),I,[.72,.72,.72])}
+  const limbs=[];
+  if(o.limbs)for(const l of o.limbs){const[p]=at(trunk,l.t);limbs.push([p,V(...l.d),l.len,l.r,l.up])}
+  else{const n=o.nl||7;let a=r()*TAU;for(let i=0;i<n;i++){const t=mix(crown0,.97,i/(n-1)),[p]=at(trunk,t);a+=2.4+r.s(.4);const el=mix(.35,1.1,(i/(n-1))**1.3);limbs.push([p,V(cos(a)*cos(el),sin(el),sin(a)*cos(el)),HT*mix(.42,.22,i/n)*r.r(.85,1.2),tr(t)*.62])}}
+  const all=[];
+  for(const[p,d,len,rad,up]of limbs){const pts=grow(p,d,len,rad,1);B.add(tube(pts,t=>rad*(1-t*.8),q>1?10:q?6:4,{tile:1.25,disp:q>1?(t,l)=>fbm3(cos(t)+seed,l*2,sin(t),2)*rad*.3:null}),I,[.62,.62,.62]);
+    const m=o.sub||(q>1?7:q?5:3);for(let j=0;j<m;j++){const t=mix(.22,1,j/(m-1)),[sp,sd]=at(pts,min(t,.999));const s=V(r.s(1),r.s(.5)+.15,r.s(1)).normalize();const dd=sd.clone().multiplyScalar(.55).add(s.multiplyScalar(.8)).normalize();const L2=len*r.r(.26,.46)*(1-t*.25)*(q?1:.65),R2=max(.012,rad*(1-t*.7)*.5);const tp=grow(sp,dd,L2,R2,2);if(q)B.add(tube(tp,t=>R2*(1-t*.8),q>1?6:4,{tile:1.25}),I,[.5,.5,.5]);all.push(tp)}all.push(pts.slice(floor(pts.length*.45)))}
+  let cen=V(0,0,0),k=0;for(const a of all)for(const p of a){cen.add(p);k++}cen.multiplyScalar(1/k);let cr=0;for(const a of all)for(const p of a)cr=max(cr,p.distanceTo(cen));cr*=1.02;
+  const N=o.cards||(q>1?1300:q?430:90),sz=o.card||(q>1?.95:q?1.5:2.9);
+  for(let i=0;i<N;i++){const a=all[i%all.length],t=(pow(r(),.7)*.98+.01)*(q?1:.62);const[p,d]=at(a,t);const dr=V(r.s(1),r.s(.55)+.12,r.s(1)).normalize().add(d.multiplyScalar(.6)).normalize();p.add(V(r.s(1),r.s(.7),r.s(1)).multiplyScalar(sz*(q>1?.22:q?.26:.14)));if(!q)p.lerp(cen,.2);leafCard(L,r,p,dr,sz*r.r(.7,1.2),cen,cr,{droop:.22})}
+  return{bark:B.geo(),leaf:L.geo(),r0}}
 const WOOD=[.78,.72,.66];
 const WOODD=[.52,.46,.42];
 const WOODG=[.72,.72,.7];
@@ -2156,7 +2188,7 @@ const D={tDepth:{value:null},uRes:{value:new THREE.Vector2()},uNF:{value:new THR
 const Q={lv:2,scale:1,ms:4,ao:true,mist:9,flame:40,fireEvery:2};
 let W=2;
 
- buildCamp();buildTent();return{BAGS,LAMPS,STEAM,COL,TENT};}
+ buildCamp();buildTent();return{BAGS,LAMPS,STEAM,COL,TENT,genTree,HERO,pathD,RNG,MT};}
 // turn CAMPFIRE's bags of triangles into our stone-and-wood batch, its materials mapped onto our texture layers
 function buildCampsite(){chunk('camp');const c=cos(CAMP.yaw),s=sin(CAMP.yaw),py=campPadY();const W=(x,z)=>[CAMP.c[0]+x*c+z*s,CAMP.c[1]-x*s+z*c];
  const H=(x,z)=>{const w=W(x,z);return campFlat(w[0],w[1],roadGround(w[0],w[1],landH(w[0],w[1])))-py};const HN=(x,z,e=.15)=>new T.Vector3(H(x-e,z)-H(x+e,z),2*e,H(x,z-e)-H(x,z+e)).normalize();
@@ -2181,6 +2213,28 @@ function buildCampsite(){chunk('camp');const c=cos(CAMP.yaw),s=sin(CAMP.yaw),py=
  // something to bump into
  for(const q of R.COL){const w=W(q.x,q.z);if(q.k=='b')COL.push({t:'b',x:w[0],z:w[1],hx:q.hx,hz:q.hz,yaw:(q.yaw||0)+CAMP.yaw});else if((q.r||0)>.12)COL.push({t:'c',x:w[0],z:w[1],r:q.r})}
  {const tp=W(R.TENT.x,R.TENT.z);COL.push({t:'b',x:tp[0],z:tp[1],hx:2.15,hz:2.35,yaw:R.TENT.yaw+CAMP.yaw})}
+ // the trees of CAMPFIRE: the great tree behind the cooking place, a frame of trees and a ring round the clearing.
+ // Trunks and limbs keep CAMPFIRE's shapes; each spray of leaves becomes two of our leaf cards, so they light and sway like the town's trees
+ {const rng=R.RNG(1234);const trees=[];const pd=R.pathD;
+  const tLeaves=(geo,M,tint,keep)=>{const p=geo.attributes.position.array,c=geo.attributes.color?geo.attributes.color.array:null;const n=p.length/18;const v=new T.Vector3();const P=k=>{v.set(p[k*3],p[k*3+1],p[k*3+2]).applyMatrix4(M);return[v.x,v.y,v.z]};
+   for(let i=0;i<n;i++){if(rng()>keep)continue;const b=i*6;const a0=P(b),a1=P(b+1),m0=P(b+2),m1=P(b+3),e0=P(b+4),e1=P(b+5);const base=V.mix(a0,a1,.5),mid=V.mix(m0,m1,.5),tip=V.mix(e0,e1,.5);const side=V.sub(a1,a0);
+    const ao=c?c[b*3+1]:1;for(const[q0,q1]of[[base,mid],[mid,tip]]){const d=V.sub(q1,q0);const L_=V.len(d);if(L_<1e-3)continue;const nr=V.nrm(V.cross(side,d));const up=nr[1]<0?V.mul(nr,-1):nr;const w=rng();
+     leaf(q0,L_*1.25,quatYZ(d,up),'twig'+(w<.3?0:w<.5?1:w<.7?2:w<.8?3:w<.9?4:5),{t:V.mul(tint,clamp(ao,.35,1.1)),fx:.85,tr:.62,n:up,nb:.45,ao:clamp(ao*1.1,.4,1),grp:'cmp',cs:40,ph:rng()})}}};
+  const tBark=(geo,M,tint)=>{const p=geo.attributes.position.array,nn=geo.attributes.normal.array,uv=geo.attributes.uv.array,c=geo.attributes.color?geo.attributes.color.array:null,ix=geo.index.array;const e=M.elements;BT.M4=e;const o={l:L.bark,t:tint,g:.3,m:.25};const id=new Int32Array(p.length/3);
+   for(let i=0;i<id.length;i++){const k=c?c[i*3]:1;o.t=[tint[0]*k,tint[1]*k,tint[2]*k];id[i]=BT.v([p[i*3],p[i*3+1],p[i*3+2]],[nn[i*3],nn[i*3+1],nn[i*3+2]],uv[i*2]/TS[L.bark],uv[i*2+1]/TS[L.bark],o)}for(let i=0;i<ix.length;i+=3)BT.tri(id[ix[i]],id[ix[i+1]],id[ix[i+2]]);BT.M4=null};
+  const CM=new T.Matrix4().fromArray(mat(CAMP.c[0],py,CAMP.c[1],CAMP.yaw));
+  const onRoad=(x,z)=>{const w=W(x,z);const q=rdNear(w[0],w[1],8);return(q&&q.d<RD.hw+3.5)||hypot(w[0],w[1])<TR+2.5};
+  // the great tree
+  {const h=R.HERO;const y=H(h.x,h.z);const t=R.genTree(4242,{q:2,h:15,r:.92,seg:36,card:1.0,cards:1500,sub:8,path:[[-.5,-.5,.15],[-.25,.6,.05],[.05,1.9,0],[.5,3.5,-.1],[.75,5.3,-.35],[.45,7.4,-.6],[.2,9.6,-.5],[.5,11.8,-.2]],
+    limbs:[{t:.37,d:[1,.27,.36],len:8.8,r:.28},{t:.43,d:[.75,.5,-.55],len:4.8,r:.25},{t:.5,d:[-.9,.4,.45],len:5.2,r:.26},{t:.56,d:[.1,.5,1],len:5.2,r:.26},{t:.62,d:[-.5,.5,-.8],len:5,r:.24},{t:.7,d:[.9,.6,.2],len:4.6,r:.2},{t:.78,d:[-.6,.8,.5],len:4,r:.17},{t:.86,d:[.3,.8,-.7],len:3.6,r:.14},{t:.95,d:[.4,1,.4],len:3,r:.1}]});
+   const M=CM.clone().multiply(new T.Matrix4().makeTranslation(h.x,y,h.z));tBark(t.bark,M,[.6,.56,.5]);tLeaves(t.leaf,M,[.9,.9,.74],1);const w=W(h.x,h.z);COL.push({t:'c',x:w[0],z:w[1],r:1.2})}
+  // frame trees and the ring round the clearing
+  const proto=[0,1,2].map(i=>R.genTree(500+i*7,{q:2,h:[12,14,10.5][i],r:[.4,.5,.33][i],cards:520,card:1.35}));const R0=[.4,.5,.33];const pts=[[R.HERO.x,R.HERO.z]];
+  const ok=(x,z,d)=>pts.every(p=>(p[0]-x)**2+(p[1]-z)**2>=d*d);
+  const put=(x,z)=>{if(onRoad(x,z))return;const s=rng.r(.8,1.2),i=rng.i(3);const g=rng.r(.85,1.12);const M=CM.clone().multiply(new T.Matrix4().fromArray(mat(x,H(x,z)-.05,z,rng()*TAU,rng.s(.05),rng.s(.05),s)));pts.push([x,z]);
+   tBark(proto[i].bark,M,[.62*g,.58*g,.52*g]);tLeaves(proto[i].leaf,M,V.mul(rng.pick([[.92,.9,.74],[.96,.88,.66],[.82,.86,.72]]),g),1);const w=W(x,z);COL.push({t:'c',x:w[0],z:w[1],r:R0[i]*s*1.15+.15})};
+  for(const[x,z]of[[10.6,-4.2],[11.4,1.2],[9.6,-9.4],[-10.4,1.8],[-11.3,-6.6],[-9.2,-10.6],[-8.6,8.2],[-3.2,11.6],[4.6,11.9],[11.9,6.1]])if(pd(x,z)>1.6)put(x,z);
+  {let n=24;for(let i=0;i<n*6&&n>0;i++){const t=rng()*TAU,q=sqrt(lerp(11*11,18*18,rng())),x=cos(t)*q,z=sin(t)*q;if(pd(x,z)<2||hypot(x-R.HERO.x,z-R.HERO.z)<4)continue;if(ok(x,z,2.6)){put(x,z);n--}}}}
  CAMP.built=1}
 // walking out to the camp: the town, plus the meadow between the lane and the camp
 const CAMP_PATH=[[5.5,-60],[8.2,-73]];
