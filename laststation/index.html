@@ -601,6 +601,7 @@ function buildMaterials() {
   M.concV = stdMat(TEX.conc, { color: new THREE.Color(.85, .85, .82) }, { moss: .7, porous: .7 }); M.concV.userData.tile = 4;
   M.floorIn = stdMat(TEX.conc, { color: new THREE.Color(.9, .88, .84) }, { moss: .25, porous: .5, puddle: true }); M.floorIn.userData.tile = 4;
   M.rust = stdMat(TEX.rust, {}, { moss: .2, porous: .35 }); M.rust.userData.tile = 2;
+  M.gutter = stdMat(TEX.rust, { side: THREE.DoubleSide }, { moss: .2, porous: .35 }); M.gutter.userData.tile = 2;
   M.roof = stdMat(TEX.rust, { color: new THREE.Color(.9, .9, .9) }, { moss: .55, porous: .3 }); M.roof.userData.tile = 3;
   M.rail = stdMat(TEX.rust, { color: new THREE.Color(.36, .31, .3) }, { moss: .05, porous: .3 }); M.rail.userData.tile = 1;
   M.iron = stdMat(TEX.rust, { color: new THREE.Color(.55, .55, .55) }, { moss: .1, porous: .3 }); M.iron.userData.tile = 1;
@@ -635,7 +636,7 @@ function tactileTex() {
 }
 // =================== GEOMETRY HELPERS ===================
 const GEO = new Map();           // material key -> [geometries]
-const REFLECT = new Set(['clap', 'board', 'dark', 'paint', 'rust', 'roof', 'iron', 'enamel', 'nameboard', 'entrance', 'pole', 'clock', 'glass', 'black', 'concV']);
+const REFLECT = new Set(['gutter', 'clap', 'board', 'dark', 'paint', 'rust', 'roof', 'iron', 'enamel', 'nameboard', 'entrance', 'pole', 'clock', 'glass', 'black', 'concV']);
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
 function mtx(x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) { _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); return new THREE.Matrix4().compose(V3(x, y, z), _q, V3(sx, sy, sz)); }
 function scaleUV(g, k, off = true) { const uv = g.attributes.uv; const ox = off ? rnd() * 7 : 0, oy = off ? rnd() * 7 : 0; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k + ox, uv.getY(i) * k + oy); return g; }
@@ -715,7 +716,7 @@ function buildStation() {
   roofSlope(ROOF.rx, ROOF.edge, ROOF.z0, ROOF.z1);
   roofSlope(ROOF.rx, ROOF.sx, ROOF.z0, ROOF.z1);
   // ridge cap
-  { const g = new THREE.CylinderGeometry(.16, .16, ROOF.z1 - ROOF.z0 + .1, 10, 1, false, 0, PI); scaleUV(g, 4); add('roof', g, mtx(ROOF.rx, ROOF.ry + .05, (ROOF.z0 + ROOF.z1) / 2, 0, PI / 2, 0)); }
+  { const g = new THREE.CylinderGeometry(.16, .16, ROOF.z1 - ROOF.z0 + .1, 12, 1, false, -PI / 2, PI); g.scale(1, 1, .55); scaleUV(g, 4); add('roof', g, mtx(ROOF.rx, ROOF.ry + .02, (ROOF.z0 + ROOF.z1) / 2, 0, -PI / 2, 0)); }
   // soffit boards under the canopy and the street eave, following the slope
   soffit(B.x1, ROOF.edge); soffit(B.x0, ROOF.sx);
   // fascia board along the canopy edge, bargeboards at gable ends
@@ -741,7 +742,7 @@ function buildStation() {
   }
   // ---------- gutter (with a broken section) and downpipe ----------
   const gy = yE - .3;
-  for (const [z0, z1] of [[ROOF.z0, 2.9], [3.55, ROOF.z1]]) { const g = new THREE.CylinderGeometry(.075, .075, z1 - z0, 10, 1, true, PI / 2, PI); scaleUV(g, 2); g.index && (g.computeVertexNormals()); add('rust', g, mtx(ROOF.edge + .06, gy, (z0 + z1) / 2, 0, PI / 2, 0)); }
+  for (const [z0, z1] of [[ROOF.z0, 2.9], [3.55, ROOF.z1]]) { const g = new THREE.CylinderGeometry(.075, .075, z1 - z0, 10, 1, true, -PI / 2, PI); scaleUV(g, 2); add('gutter', g, mtx(ROOF.edge + .06, gy, (z0 + z1) / 2, 0, PI / 2, 0)); }
   cyl('rust', .045, .045, gy - PY - .1, ROOF.edge + .06, (gy + PY + .1) / 2, ROOF.z0 + .1, 10);
   box('rust', .1, .1, .3, ROOF.edge + .06, PY + .12, ROOF.z0 + .22, 0, .6, 0);
   // ---------- entrance side: porch roof, steps, entrance board ----------
@@ -783,13 +784,17 @@ function roofSlope(xr, xe, z0, z1) {
     const y = roofY(x) + .045 + .018 * Math.sin(z / .076 * TAU);
     pos.push(x, y, z); uv.push(z / 3, s * L / 3);
   }
-  for (let j = 0; j < ny; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if (dir > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
+  // winding chosen so the corrugated face (and its normals) look up
+  for (let j = 0; j < ny; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if (dir > 0) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   add('roof', g.toNonIndexed());
-  // underside (a flat sheet so the roof has thickness from below)
-  const L2 = Math.hypot(L, ROOF.k * L), ang = Math.atan2(-ROOF.k * L, dir * L);
-  const u = new THREE.PlaneGeometry(L2, z1 - z0); scaleUV(u, 1 / 3);
-  add('roof', u, mtx((xr + xe) / 2, (roofY(xr) + roofY(xe)) / 2 + .02, (z0 + z1) / 2, 0, PI / 2, ang));
+  // underside: one flat sheet just below the corrugation, facing down, same footprint
+  const ys = x => roofY(x) + .02;
+  const up = [xr, ys(xr), z0, xe, ys(xe), z0, xe, ys(xe), z1, xr, ys(xr), z1];
+  const u = new THREE.BufferGeometry(); u.setAttribute('position', new THREE.Float32BufferAttribute(up, 3));
+  u.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, L / 3, 0, L / 3, (z1 - z0) / 3, 0, (z1 - z0) / 3], 2));
+  u.setIndex(dir > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); u.computeVertexNormals();
+  add('roof', u.toNonIndexed());
 }
 function soffit(xa, xb) {
   const L = Math.hypot(xb - xa, roofY(xb) - roofY(xa)), ang = Math.atan2(roofY(xb) - roofY(xa), xb - xa);
@@ -850,7 +855,7 @@ function eaveLamp(x, z) {
   cyl('black', .006, .006, yc - yl - .12, x, (yc + yl + .12) / 2, z, 4);
   const sh = new THREE.LatheGeometry([new THREE.Vector2(.02, .13), new THREE.Vector2(.05, .12), new THREE.Vector2(.14, .04), new THREE.Vector2(.21, -.02), new THREE.Vector2(.215, -.035)], 24);
   add('enamel', sh.clone(), mtx(x, yl, z)); const inner = sh.clone(); inner.scale(.97, .97, .97); inner.index ? null : null; inner.computeVertexNormals(); const ig = inner; ig.applyMatrix4(mtx(x, yl - .005, z));
-  const im = new THREE.Mesh(ig, M.enamelIn); im.material.side = THREE.BackSide; im.material.emissiveIntensity = .7; scene.add(im);
+  const im = new THREE.Mesh(ig, M.enamelIn); im.material.side = THREE.DoubleSide; im.material.emissiveIntensity = .7; scene.add(im);
   const b = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), M.bulb); b.position.set(x, yl - .02, z); scene.add(b); b.layers.enable(1);
   LAMPS.push({ p: V3(x, yl - .06, z), c: new THREE.Color(1, .78, .52), i: 7, r: 9, main: true });
 }
