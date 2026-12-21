@@ -400,6 +400,20 @@ const SFX = {
   cheer() { noise(.6, .18, 2200, 'bandpass', 0, .8, 3200); tone(700, .3, 'triangle', .1, 1200); },
   yip() { tone(1200, .1, 'triangle', .14, 1800); tone(1600, .1, 'triangle', .1, 900, .1); },
   zap() { tone(1800, .15, 'sawtooth', .12, 200); noise(.15, .2, 3000, 'highpass'); },
+  // ペンギンの悲鳴：のこぎり波＋母音フォルマント＋ビブラート。k: 0.3(ぎゃっ)〜1(ぎゃあああー)
+  scream(k = 1) {
+    if (!AUD.ctx) return; const C = AUD.ctx, now = C.currentTime;
+    if (now < (SFX._scT || 0)) return; const dur = .22 + .85 * k; SFX._scT = now + Math.min(dur, .5);
+    const f0 = rand(780, 940) * (1 + (1 - k) * .12), t = now;
+    const o = C.createOscillator(), o2 = C.createOscillator(); o.type = 'sawtooth'; o2.type = 'square';
+    for (const q of [o, o2]) { q.frequency.setValueAtTime(f0 * .8, t); q.frequency.exponentialRampToValueAtTime(f0 * 1.45, t + .08); q.frequency.exponentialRampToValueAtTime(f0 * (k > .6 ? .62 : 1.05), t + dur); }
+    const lfo = C.createOscillator(), lg = C.createGain(); lfo.frequency.value = 9 + k * 3; lg.gain.value = f0 * .035; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+    const mix = C.createGain(); mix.gain.value = 1; o.connect(mix); const g2 = C.createGain(); g2.gain.value = .3; o2.connect(g2); g2.connect(mix);
+    const out = C.createGain(); out.gain.setValueAtTime(.0001, t); out.gain.linearRampToValueAtTime(.55 * (.6 + .4 * k), t + .015); out.gain.setValueAtTime(.55 * (.6 + .4 * k), t + dur * .55); out.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    for (const [fc, qv, gv] of [[900, 6, 1], [1500, 8, .8], [2800, 10, .35]]) { const f = C.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(fc * .8, t); f.frequency.linearRampToValueAtTime(fc * 1.15, t + .1); f.Q.value = qv; const g = C.createGain(); g.gain.value = gv; mix.connect(f); f.connect(g); g.connect(out); }
+    out.connect(AUD.sfx); o.start(t); o2.start(t); lfo.start(t); o.stop(t + dur + .05); o2.stop(t + dur + .05); lfo.stop(t + dur + .05);
+    noise(dur * .8, .22 * k, 3200, 'bandpass', 0, 1.4);
+  },
 };
 function engineUpdate(speed01, thr, boosting, alive) {
   if (!AUD.eng) return; const E = AUD.eng, t = AUD.ctx.currentTime;
@@ -1568,10 +1582,11 @@ function hitReact(impact, nx, nz, kind) {
   if (impact > 3.5) {
     P.bumpCd = .15; const k = clamp(impact / 14, .15, 1);
     SFX.bump(); if (impact > 8) SFX.crash(k);
+    if (impact > 5) SFX.scream(clamp(impact / 16, .3, .75));
     G.shake = Math.max(G.shake, k * .7); FX.sparks(P.x + nx * -.5, P.y + .6, P.z + nz * -.5, Math.floor(4 + k * 10), 0xffd36a, 4 + k * 4);
     if (impact > 6) { FX.dust(P.x, P.y + .3, P.z, 4, 0xffffff, 2, .8); }
     pkgImpact(impact);
-    if (impact > 9) { G.comboBreak('ぶつかった！'); popupAt(P.x, P.y + 2.6, P.z, pick(['ガシャッ！', 'ドンッ！', 'いたっ！', 'ゴツン！']), 'bad'); G.stats.crashes++; }
+    if (impact > 9) { G.comboBreak('ぶつかった！'); popupAt(P.x, P.y + 2.6, P.z, pick(['ぎゃっ！', 'ぴぎゃー！', 'いたっ！', 'ゴツン！']), 'bad'); G.stats.crashes++; }
   }
 }
 function collideN(nx, nz, restit = .25, fric = .12) {
@@ -1580,10 +1595,10 @@ function collideN(nx, nz, restit = .25, fric = .12) {
   return 0;
 }
 function playerFall(impact, nx, nz) {
-  P.fall = 1.9; P.fallT = 0; P.air = true; P.vy = Math.max(P.vy, 5.5 + impact * .12); G.shake = 1.1; SFX.fall(); SFX.crash(1);
+  P.fall = 1.9; P.fallT = 0; P.air = true; P.vy = Math.max(P.vy, 5.5 + impact * .12); G.shake = 1.1; SFX.fall(); SFX.crash(1); SFX._scT = 0; SFX.scream(1);
   P.vx = P.vx * .55 + nx * 4; P.vz = P.vz * .55 + nz * 4;
   FX.stars(P.x, P.y + 1.5, P.z, 14); FX.dust(P.x, P.y + .3, P.z, 10, 0xffffff, 3, 1.1);
-  popupAt(P.x, P.y + 3, P.z, '転倒！！', 'bad big'); G.comboBreak('転倒…'); G.stats.falls++; pkgImpact(impact * 2.2, true);
+  popupAt(P.x, P.y + 3, P.z, pick(['ぎゃあああー！', 'ぺんぎゃー！！', '転倒！！']), 'bad big'); G.comboBreak('転倒…'); G.stats.falls++; pkgImpact(impact * 2.2, true);
   P.boosting = false;
 }
 function bouncePlayer(vy, vx = 0, vz = 0, snd = true) { if (P.fall > 0) return; P.air = true; P.vy = Math.max(P.vy, vy); P.vx += vx; P.vz += vz; if (snd) SFX.boing(rand(.9, 1.2)); P.airT = 0; }
@@ -2374,7 +2389,7 @@ async function boot() {
   loadProgress(1); $('loading').style.display = 'none'; lastT = performance.now(); requestAnimationFrame(frame);
 }
 if (DEV) {
-  window.__dev = { G, P, CAM, EV, scene, camera, renderer, SCO: () => SCO, startGame, endGame, startEvent, tick, render, stepWorld, playLogic, readInput, pickupOrder, tryDeliver, completeDelivery, EVENT_DEFS, XS, ZS, MARK, PEDS, playerFall, hitReact, CARS, POI, floorAt, resetPlayer, updateCamera, drawMinimap, nfmt,
+  window.__dev = { SFX, AUD, audInit, G, P, CAM, EV, scene, camera, renderer, SCO: () => SCO, startGame, endGame, startEvent, tick, render, stepWorld, playLogic, readInput, pickupOrder, tryDeliver, completeDelivery, EVENT_DEFS, XS, ZS, MARK, PEDS, playerFall, hitReact, CARS, POI, floorAt, resetPlayer, updateCamera, drawMinimap, nfmt,
     step(n = 1, dt = 1 / 60) { G.manual = true; for (let i = 0; i < n; i++) { tick(dt); } render(dt); }, auto() { G.manual = false; } };
 }
 boot().catch(e => { console.error(e); const el = $('err'); el.style.display = 'block'; el.textContent = 'BOOT ERROR: ' + (e && e.stack || e); });
