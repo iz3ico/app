@@ -1765,7 +1765,7 @@ function initUI() {
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); buildPost(); homeView(); VIEW.tFov = clamp(VIEW.tFov, 16, Math.min(92, baseFov() * 1.18)); }, 150); });
 }
 // =================== AUDIO: strings, choir and organ in a long stone echo; wind, birds, the empty building ===================
-const AUDIO = { ctx: null, music: true, amb: true, vMusic: +(localStorage.getItem('ss_vm') ?? 60) / 100, vAmb: +(localStorage.getItem('ss_va') ?? 75) / 100 };
+const AUDIO = { ctx: null, music: true, amb: true, bgmData: fetch('bgm.mp3').then(r => { if (!r.ok) throw new Error('bgm ' + r.status); return r.arrayBuffer(); }).catch(e => { console.warn(e); return null; }).then(b => b || fetch('bgm.mp3').then(r => r.arrayBuffer())), vMusic: +(localStorage.getItem('ss_vm') ?? 60) / 100, vAmb: +(localStorage.getItem('ss_va') ?? 75) / 100 };
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function makeImpulse(ctx, sec, decay, bright = 1, pre = 0.02) {
   const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -1849,7 +1849,13 @@ function initAudio() {
       bar++; nextBar += BAR;
     }
   };
-  AUDIO.musicTimer = setInterval(musicTick, 250); musicTick();
+  // background music: the recording chosen for this place (bgm.mp3), looped, with a touch of the hall
+  const bgmG = ctx.createGain(); bgmG.gain.value = 0.7; bgmG.connect(music);
+  const bgmV = ctx.createGain(); bgmV.gain.value = 0.08; bgmG.connect(bgmV); bgmV.connect(hall);
+  (AUDIO.bgmData || fetch('bgm.mp3').then(r => r.arrayBuffer()))
+    .then(b => new Promise((res, rej) => ctx.decodeAudioData(b.slice(0), res, rej)))
+    .then(buf => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(bgmG); s.start(ctx.currentTime + 0.3); AUDIO.bgm = s; })
+    .catch(e => console.warn('bgm', e));
 
   // ================= AMBIENCE =================
   // wind around the building: low roar with gusts, and a thin whistle through the broken glass
@@ -1961,7 +1967,7 @@ async function main() {
   if (TEST && QS.has('audio')) {
     initAudio(); const an = AUDIO.ctx.createAnalyser(); an.fftSize = 2048; AUDIO.master.connect(an); const buf = new Float32Array(2048); let pk = 0, ss = 0, n = 0;
     const iv = setInterval(() => { an.getFloatTimeDomainData(buf); for (const v of buf) { pk = Math.max(pk, Math.abs(v)); ss += v * v; n++; } }, 50);
-    setTimeout(() => { clearInterval(iv); console.log('audio state', AUDIO.ctx.state, 'peak', pk.toFixed(3), 'rms', Math.sqrt(ss / Math.max(1, n)).toFixed(4)); }, 25000);
+    setTimeout(() => { clearInterval(iv); console.log('bgm', AUDIO.bgm ? AUDIO.bgm.buffer.duration.toFixed(1) : 'none', 'audio state', AUDIO.ctx.state, 'peak', pk.toFixed(3), 'rms', Math.sqrt(ss / Math.max(1, n)).toFixed(4)); }, 25000);
   }
   if (TEST) { $('ov').classList.add('gone'); $('ov').style.transition = 'none'; $('hud').classList.add('on'); if (QS.has('nohud')) $('hud').style.display = 'none'; renderer.info.autoReset = false; setTimeout(() => { renderer.info.reset(); requestAnimationFrame(() => { const i2 = renderer.info.render; console.log('tris', i2.triangles, 'calls', i2.calls); window.__halt = true; document.title = 'ready'; }); }, QS.has('audio') ? 27000 : 2500); }
 }
