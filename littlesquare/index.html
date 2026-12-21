@@ -1631,7 +1631,7 @@ let castleMeshes=[],csCam,csLast=v3(9,9,9);
 function castleShadowInit(){const s=Q.sh>=4096?2048:Q.sh>=2048?1536:1024;RT.sh3=new T.WebGLRenderTarget(s,s,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,format:T.RedFormat,type:T.UnsignedByteType});RT.sh3.depthTexture=new T.DepthTexture(s,s,T.UnsignedIntType);
  RT.sh3.depthTexture.minFilter=RT.sh3.depthTexture.magFilter=T.NearestFilter;U.shT3.value=RT.sh3.depthTexture;csCam=new T.OrthographicCamera(-215,215,215,-215,1,1100)}
 function castleTick(){if(!csCam)return;U.envEx.value=ENV.exp;if(CW.mistM)CW.mistM.uniforms.mistK.value=clamp(.16+.18*((ENV.fog||1)-1),0,.6);
- const d=U.sunDir.value;if(d.distanceTo(csLast)<.003)return;csLast.copy(d);const hm=!!HALL.on;const S_=hm?38:215;if(csCam.right!=S_){csCam.left=csCam.bottom=-S_;csCam.right=csCam.top=S_;csCam.near=1;csCam.far=hm?240:1100;csCam.updateProjectionMatrix()}csCam.layers.set(hm?2:0);const c=hm?v3(...hW(0,10,-2)):v3(CAS.C[0],CAS.HS+40,CAS.C[1]);csCam.position.copy(c).addScaledVector(d,hm?120:550);csCam.up.set(0,1,0);if(abs(d.y)>.98)csCam.up.set(0,0,1);csCam.lookAt(c);csCam.updateMatrixWorld(true);
+ const d=U.sunDir.value;if(d.distanceTo(csLast)<.003)return;csLast.copy(d);const hm=!!HALL.on;const S_=hm?50:215;if(csCam.right!=S_){csCam.left=csCam.bottom=-S_;csCam.right=csCam.top=S_;csCam.near=1;csCam.far=hm?240:1100;csCam.updateProjectionMatrix()}csCam.layers.set(hm?2:0);const c=hm?v3(...hW(0,10,-19)):v3(CAS.C[0],CAS.HS+40,CAS.C[1]);csCam.position.copy(c).addScaledVector(d,hm?120:550);csCam.up.set(0,1,0);if(abs(d.y)>.98)csCam.up.set(0,0,1);csCam.lookAt(c);csCam.updateMatrixWorld(true);
  U.shM3.value.multiplyMatrices(csCam.projectionMatrix,csCam.matrixWorldInverse);const vis=scene.children.map(m=>m.visible);const L_=hm?HALL.meshes:castleMeshes;scene.children.forEach(m=>m.visible=L_.includes(m));scene.overrideMaterial=depthWall;REN.setRenderTarget(RT.sh3);REN.clear();REN.render(scene,csCam);scene.overrideMaterial=null;scene.children.forEach((m,i)=>m.visible=vis[i])}
 
 // ───────── the road to the castle: a lane across the valley, a stone bridge, then switchbacks up the spur ─────────
@@ -2294,7 +2294,7 @@ function trvZones(){if(TRV.tz)return;buildRoad();const P=RD.P;
  let ib=0;for(let i=0;i<RD.nV;i++)if(P[i][1]<-86){ib=i;break}TRV.arriveT={x:P[ib][0],z:P[ib][1],yaw:atan2(CAMP.c[0]-P[ib][0],-(CAMP.c[1]-P[ib][1]))}}
 function inZones(Z,x,z){for(const[cx,cz,r]of Z)if(hypot(x-cx,z-cz)<=r)return true;return false}
 function clampZones(Z,x,z,extra){let best=extra||null,bd=extra?hypot(extra[0]-x,extra[1]-z):1e9;for(const[cx,cz,r]of Z){const d=hypot(x-cx,z-cz)||1;const e=d-r;if(e<bd){bd=e;best=[cx+(x-cx)*r/d,cz+(z-cz)*r/d]}}return best}
-function hallAllow(x,z){hallFrame();let lx=x-HALL.o[0],lz=z-HALL.o[2];if(abs(lx)<2.0&&lz<-26.5&&lz>-34.4)return[x,z];lx=clamp(lx,-18.65,18.65);lz=clamp(lz,-26.65,26.65);return[HALL.o[0]+lx,HALL.o[2]+lz]}
+function hallAllow(x,z){hallFrame();let lx=x-HALL.o[0],lz=z-HALL.o[2];if(abs(lx)<2.0&&lz<-26.5&&lz>=-35.9)return[x,z];if(lz<-35.9){lx=clamp(lx,-10.6,10.6);lz=clamp(lz,-65.2,-35.9);return[HALL.o[0]+lx,HALL.o[2]+lz]}lx=clamp(lx,-18.65,18.65);lz=clamp(lz,-26.65,26.65);return[HALL.o[0]+lx,HALL.o[2]+lz]}
 function zoneAllow(x,z){trvZones();if(TRV.zone=='hall')return hallAllow(x,z);if(TRV.zone=='castle')return inZones(TRV.cz,x,z)?[x,z]:clampZones(TRV.cz,x,z);const q=campAllow(x,z);if(q[0]==x&&q[1]==z)return q;if(inZones(TRV.tz,x,z))return[x,z];const e=clampZones(TRV.tz,x,z);return hypot(e[0]-x,e[1]-z)<hypot(q[0]-x,q[1]-z)?e:q}
 // the question
 function trvUI(){if($('trv'))return;const d=document.createElement('div');d.id='trv';d.innerHTML='<p id="trvq"></p><div><button id="trvgo"></button><button id="trvno">やめておく</button></div>';
@@ -2458,6 +2458,7 @@ const hW=(x,y,z)=>{hallFrame();return[HALL.o[0]+x,HALL.o[1]+y,HALL.o[2]+z]};
 const pProf=u=>{const a=min(1,abs(u));return sqrt(max(0,4-(a+1)*(a+1)))/1.7320508};
 // walkable height (hall-local); the staircase: wide flared bottom steps, a central flight, a landing, two side flights, the upper landing
 function hallH(x,z){const{RS,TR}=HALL;const ax=abs(x);
+ if(z<=-35.6){let h=5.44;if(z<=-60.4&&ax<6)h+=RS;if(z<=-61.2&&ax<5)h+=RS;if(z<=-62&&ax<4)h+=RS;return h}
  if(z<=-22.6){if(ax<=11.15)return 5.44;return 0}
  if(z<=-16){if(ax<=6.6)return 2.72;if(ax<=11.15)return 2.72+min(16,floor((-16-z)/TR)+1)*RS;return 0}
  if(z<=-12){if(ax<=11.15)return 2.72;return 0}
@@ -2468,7 +2469,7 @@ function buildHall(){hallFrame();chunk('hall');const R=RNG(9191);RND=R;const H=H
  const LIME={l:L.ashlar,t:[1.3,1.14,.94],g:.22,m:0,ts:3.6},LIME2={l:L.ashlar,t:[1.18,1.04,.86],g:.32,m:0,ts:3.2},CARV={l:L.ashlar,t:[1.38,1.24,1.04],g:.15,m:0,ts:1.6},
   WEB={l:L.plaster,t:[.92,.86,.76],g:.25,m:0,ts:7},SLAB={l:L.plaster,t:[.96,.9,.8],g:.28,m:0,ts:1.4},DARK={l:L.grime,t:[.42,.4,.38],g:.15,m:0,ts:1.6},DARK2={l:L.grime,t:[.3,.28,.27],g:.15,m:0,ts:1.6},
   OAK={...WOOD,t:[.46,.31,.2],g:.2,m:0},OAK2={...WOOD,t:[.3,.2,.13],g:.25,m:0},IR=irect({t:[.5,.5,.5]}),WAX={l:L.plaster,t:[1.25,1.2,1.05],g:0,m:0},
-  CARPET={l:L.cloth,rect:[.51,.51,.48,.48],t:[.3,.045,.05],g:0,m:0},GOLD=AQ(0,.75),CLAY={l:L.clay,t:[.5,.4,.34],g:.45,m:0};
+  CARPET={l:L.cloth,rect:[.51,.51,.48,.48],t:[.21,.032,.036],g:0,m:0},GOLD=AQ(0,.75),CLAY={l:L.clay,t:[.5,.4,.34],g:.45,m:0};
  const col=c=>H.col.push(c);
  const pN=(P,n,o,uvs)=>{const U=uvs||P.map(p=>{const a=abs(n[0])>.6?[p[2],p[1]]:abs(n[1])>.6?[p[0],p[2]]:[p[0],p[1]];const ts=o.ts||TS[o.l]||2;return[a[0]/ts,a[1]/ts]});polyN(P,n,U,o)};
  const prism=(P,y0,y1,o)=>{const top=P.map(p=>[p[0],y1,p[1]]);pN(top,[0,1,0],o);for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];const d=[b[0]-a[0],0,b[1]-a[1]];const n=V.nrm([d[2],0,-d[0]]);const c=[(a[0]+b[0])/2,(a[1]+b[1])/2];const cc=P.reduce((s,p)=>[s[0]+p[0]/P.length,s[1]+p[1]/P.length],[0,0]);const nn=(n[0]*(c[0]-cc[0])+n[2]*(c[1]-cc[1]))<0?V.mul(n,-1):n;const L_=hypot(d[0],d[2]);const ts=o.ts||2;
@@ -2498,6 +2499,51 @@ function buildHall(){hallFrame();chunk('hall');const R=RNG(9191);RND=R;const H=H
   const rc=p.sp+r*.95,rr=min(r*.42,(p.sp+r*1.73-rc)*.8);const M=[];for(let i=0;i<=24;i++){const a=i/24*TAU;M.push(Fr.at(p.c+cos(a)*rr,rc+sin(a)*rr,-d))}tube(M,.07,6,CARV);
   for(let k=0;k<4;k++){const a=k/4*TAU+PI/4,M2=[];for(let i=0;i<=10;i++){const b=a+(i/10-.5)*2.4;M2.push(Fr.at(p.c+cos(a)*rr*.5+cos(b)*rr*.42,rc+sin(a)*rr*.5+sin(b)*rr*.42,-d))}tube(M2,.045,5,CARV)}}
  withM(mat(...H.o),()=>{
+ // ── the throne room, through the corridor behind the upper landing: five vaulted bays, tall windows, the throne on its dais
+ function throneRoom(){const Y0=5.44,T0=-35.6,T1=-65.6,TW=11,S=Y0+9.5,A=Y0+16.5,NBt=5,bt=6;const zt=k=>T0-bt*k;
+  const lunT=z=>{const k=min(NBt-1,max(0,floor((T0-z)/bt)));const c=zt(k)-bt/2;return S+(A-S)*pProf((z-c)/(bt/2))};const endT=x=>S+(A-S)*pProf(x/TW);
+  // floor: a chequer of pale and dark slabs inside a pale border
+  for(let x=-TW;x<TW-.01;x+=1.5)for(let z=T0;z>T1+.01;z-=1.5){const a=x,b=min(x+1.5,TW),c=z,d=max(z-1.5,T1);const inner=abs((a+b)/2)<8.2&&(c+d)/2<T0-1.5&&(c+d)/2>-59.6;const dk=inner&&((Math.round((a+11)/1.5)+Math.round((T0-c)/1.5))%2==1);const v=R.r(.9,1.05),ou=R()*4,ov=R()*4;
+   pN([[a+.012,Y0+.006,c-.012],[b-.012,Y0+.006,c-.012],[b-.012,Y0+.006,d+.012],[a+.012,Y0+.006,d+.012]],[0,1,0],dk?{...DARK2,t:V.mul(DARK2.t,v)}:{...SLAB,t:V.mul(SLAB.t,v)},[[a,c],[b,c],[b,d],[a,d]].map(q=>[q[0]/1.4+ou,q[1]/1.4+ov]))}
+  pN([[-TW,Y0-.01,T0],[TW,Y0-.01,T0],[TW,Y0-.01,T1],[-TW,Y0-.01,T1]],[0,1,0],{...DARK2,t:[.22,.21,.2]});
+  // walls and windows
+  for(const sd of[-1,1]){const ops=[];for(let k=0;k<NBt;k++){const c=zt(k)-bt/2;ops.push({c,w:2.4,t:Y0+3.0,sp:Y0+7.6,d:1.0,glass:1,stain:1+(k%2)})}
+   hwall(F([sd*TW,0,0],[0,0,1],[-sd,0,0]),T1,T0,lunT,ops,LIME,()=>Y0);beam([sd*(TW-.1),Y0+2.85,T0],[sd*(TW-.1),Y0+2.85,T1],.3,.2,[0,1,0],CARV);beam([sd*(TW-.08),Y0+.45,T0],[sd*(TW-.08),Y0+.45,T1],.18,.9,[0,1,0],LIME2);
+   for(let k=0;k<=NBt;k++)withM(mat(0,Y0,0),()=>respond(sd*TW,zt(k),sd<0?PI/2:-PI/2,S-Y0));
+  }
+  hwall(F([0,0,T0],[1,0,0],[0,0,-1]),-TW,TW,endT,[{c:0,w:3.2,t:Y0,sp:Y0+3.4,noRev:true,mould:true}],LIME,()=>Y0);
+  hwall(F([0,0,T1],[-1,0,0],[0,0,1]),-TW,TW,endT,[{c:0,w:6.2,t:Y0+8.4,sp:Y0+10.6,d:1.1,glass:1,stain:4}],LIME,()=>Y0);
+  for(let k=0;k<NBt;k++)vaultBay(-TW,TW,zt(k+1),zt(k),S,A,WEB,CARV,true);
+  // the dais: three steps, carpet up the middle
+  for(const[hw,zf,h]of[[6,-60.4,1],[5,-61.2,2],[4,-62,3]])box(0,Y0+h*RS/2,(zf+T1)/2,hw*2,h*RS,zf-T1,{l:L.plaster,t:V.mul([1.08,1.02,.92],R.r(.95,1.02)),g:.3,m:0,ts:1.3});
+  {const y=Y0+.014;pN([[-1.6,y,T0-.05],[1.6,y,T0-.05],[1.6,y,-60.4],[-1.6,y,-60.4]],[0,1,0],CARPET,[[.51,.51],[.99,.51],[.99,.99],[.51,.99]]);for(const xx of[-1.5,1.5])pN([[xx-.06,y+.003,T0-.05],[xx+.06,y+.003,T0-.05],[xx+.06,y+.003,-60.4],[xx-.06,y+.003,-60.4]],[0,1,0],{...GOLD,t:[.8,.62,.32]});
+   for(const[zf,h]of[[-60.4,1],[-61.2,2],[-62,3]]){const yy=Y0+h*RS+.012;pN([[-1.6,yy,zf],[1.6,yy,zf],[1.6,yy,zf-.8],[-1.6,yy,zf-.8]],[0,1,0],CARPET,[[.51,.51],[.99,.51],[.99,.7],[.51,.7]]);pN([[-1.6,yy-RS,zf+.012],[1.6,yy-RS,zf+.012],[1.6,yy,zf+.012],[-1.6,yy,zf+.012]],[0,0,1],CARPET,[[.51,.51],[.99,.51],[.99,.6],[.51,.6]])}}
+  // the throne: a tall carved oak chair with gilt edges and red cushions, under a canopy with a cloth of estate behind
+  {const ty=Y0+3*RS,tz=-63.8;withM(mat(0,ty,tz),()=>{box(0,.25,0,1.5,.5,1.1,OAK2);box(0,.55,.05,1.36,.12,.98,{...CARPET,rect:undefined,l:L.cloth,t:[.42,.07,.07]});
+    for(const sx of[-1,1]){box(sx*.7,.85,.05,.14,.75,1.0,OAK);box(sx*.7,1.24,.1,.2,.08,1.1,OAK);withM(mat(sx*.7,1.28,.62),()=>lathe([[0,-.1],[.1,-.05],[.11,.04],[0,.1]],8,GOLD));lathe;box(sx*.68,1.75,-.5,.16,2.5,.16,OAK);withM(mat(sx*.68,3.05,-.5),()=>lathe([[.1,0],[.06,.12],[.08,.3],[0,.45]],8,GOLD))}
+    box(0,1.75,-.52,1.2,2.4,.12,OAK);box(0,1.6,-.43,1.02,1.75,.06,{l:L.cloth,t:[.42,.07,.07],g:0,m:0});const cr=[[-.6,2.95],[-.3,3.15],[0,3.45],[.3,3.15],[.6,2.95]];for(let i=0;i<cr.length-1;i++)beam([cr[i][0],cr[i][1],-.52],[cr[i+1][0],cr[i+1][1],-.52],.12,.14,[0,0,1],OAK);
+    pN([[-.6,2.95,-.53],[.6,2.95,-.53],[.3,3.15,-.53],[0,3.45,-.53],[-.3,3.15,-.53]],[0,0,1],OAK);withM(mat(0,3.55,-.52),()=>lathe([[.08,0],[.04,.08],[.1,.2],[0,.3]],8,GOLD));
+    for(const y of[.95,2.95])beam([-.6,y,-.44],[.6,y,-.44],.04,.05,[0,0,1],GOLD);box(0,.06,.75,1.9,.12,.6,{l:L.cloth,t:[.42,.07,.07],g:0,m:0})});
+   col({t:'b',x:0,z:tz-.1,hx:.85,hz:.7});
+   // canopy (tester) on brackets from the wall, valance and cloth of estate
+   const cz=T1+.05;box(0,Y0+6.6,cz+1.25,4.4,.28,2.5,OAK2);for(const sx of[-2.1,2.1])beam([sx,Y0+5.4,cz+.1],[sx,Y0+6.5,cz+2.3],.16,.16,[0,1,0],OAK2);
+   banner([0,Y0+6.45,cz+2.52],[1,0,0],4.4,.6,[.51,.51,.48,.1],{n:[0,0,1],l:L.cloth,t:[.42,.07,.07]});for(const sx of[-1,1])banner([sx*2.21,Y0+6.45,cz+1.25],[0,0,1],2.5,.6,[.51,.51,.48,.1],{n:[sx,0,0],l:L.cloth,t:[.42,.07,.07]});
+   banner([0,Y0+6.45,cz+.12],[1,0,0],3.8,5.6,[.506,.006,.488,.488],{n:[0,0,1],l:L.hang,t:[.85,.82,.8]});
+   // a royal arms carved over the canopy
+   withM(mat(0,Y0+7.0,cz+.08),()=>{const sh=[[-.7,1.6],[.7,1.6],[.7,.6],[.55,.2],[0,-.05],[-.55,.2],[-.7,.6]];pN(sh.map(p=>[p[0],p[1],.06]),[0,0,1],LION,sh.map(p=>[LION.rect[0]+(p[0]+.75)/1.5*LION.rect[2],LION.rect[1]+(1.7-p[1])/1.75*LION.rect[3]]));for(let i=0;i<sh.length;i++){const a=sh[i],b=sh[(i+1)%sh.length];beam([a[0],a[1],.07],[b[0],b[1],.07],.1,.1,[0,0,1],CARV)}for(let i=0;i<5;i++)box(-.5+i*.25,1.82+(i%2)*.1,.07,.08,.24+(i%2)*.12,.08,GOLD);box(0,1.68,.07,1.25,.1,.1,GOLD)})}
+  // braziers either side of the dais, statues, armour and banners down the walls, candle stands by the carpet
+  const brazier=(x,z)=>{withM(mat(x,Y0,z),()=>{for(let i=0;i<3;i++){const a=i/3*TAU;itube([[cos(a)*.42,0,sin(a)*.42],[cos(a)*.3,.5,sin(a)*.3],[cos(a)*.42,.95,sin(a)*.42]],.035,5)}lathe([[.08,.8],[.5,.95],[.62,1.15],[.6,1.2],[0,1.08]],14,IR);for(let i=0;i<9;i++){const a=i/9*TAU;box(cos(a)*.3,1.17,sin(a)*.3,.3,.1,.12,{l:L.bark,t:[.15,.12,.1],g:0,m:0,r:[0,a,0]})}
+   lathe([[0,1.13],[.4,1.15],[.2,1.2],[0,1.22]],10,{l:L.soil,t:[.6,.2,.08],g:0,m:0})});for(let i=0;i<3;i++){const a=i/3*TAU;FLAMES.push([...hW(x+cos(a)*.15,Y0+1.2,z+sin(a)*.15),.26,2])}FLAMES.push([...hW(x,Y0+1.22,z),.36,2]);
+   ROOML.push({p:hW(x,Y0+2.0,z),I:1.6,R:13,room:-1,fl:1,col:[1,.55,.25]});col({t:'c',x,z,r:.7})};
+  brazier(-4.6,-58.6);brazier(4.6,-58.6);
+  for(const sx of[-1,1]){withM(mat(sx*7.6,Y0,-63.4,0),()=>{box(0,.45,0,1.2,.9,1.0,CARV);hStatue(0,.9,0,0,1.2)});col({t:'c',x:sx*7.6,z:-63.4,r:.8});
+   for(let k=0;k<NBt;k++){const zb=zt(k+1);if(k<NBt){}const zc=zt(k)-bt/2;
+    if(k<4){withM(mat(sx*(TW-.9),Y0,zt(k+1),sx<0?PI/2:-PI/2),()=>{box(0,.08,0,1.0,.16,1.0,LIME2);withM(mat(0,.16,0,0,0,0,1.12),()=>aArmour())});col({t:'c',x:sx*(TW-.9),z:zt(k+1),r:.6})}
+    chunkK('hallcloth');banner([sx*(TW-.15),Y0+13.2,zt(k)],[0,0,1],1.6,5.0,k%2?[.508,.508,.235,.485]:[.512,.012,.476,.476],{n:[-sx,0,0],tail:true,l:L.arms,t:k%2?[.82,.82,.84]:[.72,.68,.66]});chunkK('hall')}
+   for(const z of[-41,-47,-53])cstand(sx*2.6,z,Y0)}
+  // two chandeliers down the middle
+  for(const z of[-44.6,-53.6])chand(z,Y0+8.2,1.7,A);
+  col({t:'b',x:-1.95,z:-35.3,hx:.36,hz:.4});col({t:'b',x:1.95,z:-35.3,hx:.36,hz:.4})}
  const zk=k=>-ZE+bay*k,NB=8;
  // ── floor: limestone slabs, dark borders, a long inlaid carpet of diamonds down the middle of the nave
  {pN([[-AX,-.02,-ZE],[AX,-.02,-ZE],[AX,-.02,ZE],[-AX,-.02,ZE]],[0,1,0],{...DARK2,t:[.22,.21,.2]});
@@ -2563,7 +2609,7 @@ function buildHall(){hallFrame();chunk('hall');const R=RNG(9191);RND=R;const H=H
    const Fl=F([-w,y,z0],[0,0,-1],[1,0,0]),Fr2=F([w,y,z1],[0,0,1],[-1,0,0]);hwall(F([-w,y,0],[0,0,-1],[1,0,0]),-z0,-z1,()=>4.6,[{c:-(z0+z1)/2+1.2,w:1.6,t:0,sp:2.6,d:.4,mould:true}],LIME2);hwall(F([w,y,0],[0,0,1],[-1,0,0]),z1,z0,()=>4.6,[],LIME2);
    for(let i=0;i<14;i++){const a0=i/14*PI,a1=(i+1)/14*PI;const P=(a,z)=>[-cos(a)*w,y+4.6+sin(a)*2.0,z];pN([P(a0,z0),P(a1,z0),P(a1,z1),P(a0,z1)],V.nrm([cos((a0+a1)/2),-sin((a0+a1)/2),0]),WEB)}
    for(let z=z0-1.6;z>z1;z-=2.2){const M=[];for(let i=0;i<=14;i++){const a=i/14*PI;M.push([-cos(a)*(w-.05),y+4.6+sin(a)*1.95,z])}tube(M,.1,5,CARV)}
-   hwall(F([0,y,z1],[-1,0,0],[0,0,1]),-w,w,()=>6.6,[{c:0,w:1.4,t:1.2,sp:3.6,d:.6,glass:1}],LIME2);
+   hwall(F([0,y,z1],[-1,0,0],[0,0,1]),-w,w,()=>6.6,[{c:0,w:3.2,t:0,sp:3.4,d:.6,mould:true}],LIME2);
    // the side door, shut
    {const zc=(z0+z1)/2-1.2;withM(mat(-w-.3,y,zc,PI/2),()=>{box(0,1.65,0,1.55,3.3,.12,OAK);for(const yy of[.7,2.3])ibox(0,yy,-.07,1.5,.1,.02);ibox(.5,1.5,-.1,.06,.3,.06)})}
    
@@ -2631,7 +2677,7 @@ function buildHall(){hallFrame();chunk('hall');const R=RNG(9191);RND=R;const H=H
   for(const s of[-1,1]){col({t:'b',x:s*3.8,z:-9.1,hx:.2,hz:3.1});col({t:'b',x:s*7.5,z:-11.95,hx:3.6,hz:.2});col({t:'b',x:s*11.2,z:-19.5,hx:.22,hz:7.6});col({t:'b',x:s*6.45,z:-19.35,hx:.2,hz:3.35})}
   col({t:'b',x:0,z:-22.55,hx:6.5,hz:.2});for(const s of[-1,1])col({t:'c',x:s*3.8,z:-6,r:.65})}
  // ── chandeliers: forged iron rings of candles hung on chains from the vault
- const chand=(z,yb,r1)=>{const y0=An-.4;itube([[0,y0,z],[0,yb+1.9,z]],.05,6);for(let y=yb+1.9;y<y0;y+=.42)withM(mat(0,y,z,y*2.1),()=>{itube([[-.07,0,0],[.07,0,0]],.025,4)});
+ const chand=(z,yb,r1,top=An)=>{const y0=top-.4;itube([[0,y0,z],[0,yb+1.9,z]],.05,6);for(let y=yb+1.9;y<y0;y+=.42)withM(mat(0,y,z,y*2.1),()=>{itube([[-.07,0,0],[.07,0,0]],.025,4)});
   withM(mat(0,yb,z),()=>{lathe([[0,-.6],[.12,-.45],[.18,-.1],[.14,.3],[.22,.5],[.08,.9],[.06,1.9],[0,1.9]],12,IR);
    for(const[r,y,n]of[[r1,0,16],[r1*.6,.75,8]]){const M=[];for(let i=0;i<=40;i++){const a=i/40*TAU;M.push([cos(a)*r,y,sin(a)*r])}itube(M,.045,6);const M2=M.map(p=>[p[0]*.97,p[1]-.12,p[2]*.97]);itube(M2,.025,5);
     for(let i=0;i<n;i++){const a=i/n*TAU+(y?PI/8:0),c=[cos(a)*r,y,sin(a)*r];itube([[cos(a)*.15,y-.35,sin(a)*.15],[cos(a)*r*.5,y-.42,sin(a)*r*.5],[c[0]*.92,y-.1,c[2]*.92],c],.02,5);
@@ -2658,15 +2704,16 @@ function buildHall(){hallFrame();chunk('hall');const R=RNG(9191);RND=R;const H=H
  for(const s of[-1,1])chest(s*(AX-.6),zk(5)+bay/2,s<0?PI/2:-PI/2);
  const urn=(x,z,sc=1)=>{withM(mat(x,0,z,0,0,0,sc),()=>{lathe([[.22,0],[.3,.06],[.42,.3],[.5,.6],[.46,.85],[.28,1.02],[.24,1.12],[.3,1.18],[0,1.16]],16,CLAY);lathe([[.43,.55],[.45,.6],[.43,.65]],16,{...CLAY,t:[.5,.32,.22]})});col({t:'c',x,z,r:.5*sc})};
  for(const s of[-1,1]){urn(s*(AX-.7),zk(3)+bay/2-1.8,1.1);urn(s*(AX-.7),zk(3)+bay/2+1.8,.9);urn(s*13.9,22.4,1.2);urn(s*13.9,-24.8,1.1)}
- const cstand=(x,z)=>{withM(mat(x,0,z),()=>{for(let i=0;i<3;i++){const a=i/3*TAU;itube([[0,.35,0],[cos(a)*.35,.05,sin(a)*.35],[cos(a)*.42,0,sin(a)*.42]],.025,5)}itube([[0,.3,0],[0,1.7,0]],.03,6);lathe([[.16,1.7],[.2,1.76],[0,1.76]],10,IR);for(const sx of[-1,1])itube([[0,1.45,0],[sx*.25,1.55,0],[sx*.25,1.78,0]],.018,5);
-   for(const sx of[-.25,0,.25]){withM(mat(sx,sx?1.78:1.76,0),()=>lathe([[.04,0],[.04,.32],[0,.32]],8,WAX));FLAMES.push([...hW(x+sx,(sx?1.78:1.76)+.36,z),.035,1])}});col({t:'c',x,z,r:.35})};
+ const cstand=(x,z,cy=0)=>{withM(mat(x,cy,z),()=>{for(let i=0;i<3;i++){const a=i/3*TAU;itube([[0,.35,0],[cos(a)*.35,.05,sin(a)*.35],[cos(a)*.42,0,sin(a)*.42]],.025,5)}itube([[0,.3,0],[0,1.7,0]],.03,6);lathe([[.16,1.7],[.2,1.76],[0,1.76]],10,IR);for(const sx of[-1,1])itube([[0,1.45,0],[sx*.25,1.55,0],[sx*.25,1.78,0]],.018,5);
+   for(const sx of[-.25,0,.25]){withM(mat(sx,sx?1.78:1.76,0),()=>lathe([[.04,0],[.04,.32],[0,.32]],8,WAX));FLAMES.push([...hW(x+sx,cy+(sx?1.78:1.76)+.36,z),.035,1])}});col({t:'c',x,z,r:.35})};
  for(const s of[-1,1]){cstand(s*10.2,24.6);cstand(s*10.2,-3.2)}
  // shields and iron sconces on the aisle side of the piers
  for(let k=1;k<NB;k++)for(const s of[-1,1]){const x=s*(12.5+1.05),z=zk(k);H.sconce.push([x+s*.15,4.1,z,s]);withM(mat(x+s*.18,5.6,z,s<0?-PI/2:PI/2),()=>{const P=[[-.45,.55],[.45,.55],[.45,0],[.3,-.4],[0,-.6],[-.3,-.4],[-.45,0]];const q=(k+(s>0?1:0))%2?LION:FLEUR;pN(P.map(p=>[p[0],p[1],.04]),[0,0,1],q,P.map(p=>[q.rect[0]+(p[0]+.5)*q.rect[2],q.rect[1]+(.6-p[1])/1.2*q.rect[3]]));for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];beam([a[0],a[1],.05],[b[0],b[1],.05],.06,.06,[0,0,1],IR)}box(0,0,0,.94,1.2,.05,OAK2)})}
  for(const[x,y,z,f]of H.sconce){withM(mat(x,y,z,f<0?-PI/2:PI/2),()=>{ibox(0,0,0,.14,.3,.05);itube([[0,-.05,0],[0,-.08,.22],[0,.08,.32]],.025,5);withM(mat(0,.08,.32),()=>lathe([[.03,0],[.09,.06],[.11,.14],[0,.14]],8,IR))});FLAMES.push([...hW(x+f*.32,y+.3,z),.06,1])}
+ throneRoom();
  });
  // room box for the hall: always-on room lights, interior exposure and sound
- {const ri=ROOMS.length;H.room=ri+1;ROOMS.push({name:'hall',cx:H.o[0],cz:H.o[2]-2,c:1,s:0,hx:20,hz:34,y:H.o[1]+30});if(ri<8){U.roomA.value[ri].set(H.o[0],H.o[2]-2,1,0);U.roomB.value[ri].set(20,34,H.o[1]+30,0)}for(const l of ROOML)if(l.room==-1)l.room=ri+1}
+ {const ri=ROOMS.length;H.room=ri+1;ROOMS.push({name:'hall',cx:H.o[0],cz:H.o[2]-19.5,c:1,s:0,hx:20,hz:47,y:H.o[1]+30});if(ri<8){U.roomA.value[ri].set(H.o[0],H.o[2]-19.5,1,0);U.roomB.value[ri].set(20,47,H.o[1]+30,0)}for(const l of ROOML)if(l.room==-1)l.room=ri+1}
  for(const c of H.col){const w=hW(c.x,0,c.z);COL.push({...c,x:w[0],z:w[2],hall:1})}}
 // a robed stone figure on a plinth (local, base at y)
 function hStatue(x,y,z,ya,s){const ST={l:L.plaster,t:[.92,.9,.86],g:.55,m:.05,ts:1.2};withM(mat(x,y,z,ya,0,0,s),()=>{lathe([[.38,0],[.4,.12],[.34,.5],[.3,.9],[.27,1.2],[.25,1.35],[.3,1.42],[.2,1.5],[0,1.52]],14,ST);
@@ -2696,7 +2743,7 @@ function mkHallDust(){const N=Q.leaf>.9?2600:1500,P=[],A=[],I=[];const R=RNG(31)
  const me=new T.Mesh(g,m);me.frustumCulled=false;me.matrixAutoUpdate=false;me.userData.noShadow=1;me.userData.hall=1;return me}
 // ── going in and out of the hall: layers, shadows, light probe, haze
 function hallMode(on){if(HALL.on===on)return;HALL.on=on;const L_=on?2:0;cam.layers.set(L_);RT.shCam.layers.set(L_);RT.pc.children.forEach(c=>c.layers.set(L_));if(on){const p=hW(0,7,4);RT.pc.position.set(...p)}else RT.pc.position.set(0,2.6,0);RT.pc.updateMatrixWorld(true);
- PP.fin.uniforms.hallK.value=on?1:0;const v=PP.vol.uniforms;v.volY.value=on?HALL.o[1]:0;v.chH.value=on?24:12;v.volHk.value=on?.025:.10;if(on){HALL.chB=v.chBox.value.clone();v.chBox.value.set(HALL.o[0]-19,HALL.o[2]-27,HALL.o[0]+19,HALL.o[2]+27)}else if(HALL.chB)v.chBox.value.copy(HALL.chB);
+ PP.fin.uniforms.hallK.value=on?1:0;const v=PP.vol.uniforms;v.volY.value=on?HALL.o[1]:0;v.chH.value=on?24:12;v.volHk.value=on?.025:.10;if(on){HALL.chB=v.chBox.value.clone();v.chBox.value.set(HALL.o[0]-19,HALL.o[2]-66,HALL.o[0]+19,HALL.o[2]+27)}else if(HALL.chB)v.chBox.value.copy(HALL.chB);
  csLast.set(9,9,9)}
 // the hall's stone: castle shading (near shadow map, then the hall's own map) with the indoor light of HALL; cloth sways
 const _hm=[];function mkHallMat(sway){if(_hm[sway?1:0])return _hm[sway?1:0];hallFrame();const vs=sway?VS_W.replace('vP=position;','vec3 pp=position;float w=aM.y;pp.x+=sin(time*.6+position.y*.7+position.z*.9)*w*.07;pp.z+=sin(time*.45+position.y*.5+position.x)*w*.05;vP=pp;').replace('vec4(position,1.)','vec4(pp,1.)').replace('void main(){','uniform float time;void main(){'):VS_W;
