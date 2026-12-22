@@ -93,7 +93,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   <div id="set" role="dialog" aria-label="設定">
     <h3>Settings</h3>
     <div class="row"><label for="vAmb">夜の音</label><input id="vAmb" type="range" min="0" max="100" value="80"><output id="oAmb">80</output></div>
-    <div class="row"><label for="vMus">窓の音楽</label><input id="vMus" type="range" min="0" max="100" value="45"><output id="oMus">45</output></div>
+    <div class="row"><label for="vMus">音楽</label><input id="vMus" type="range" min="0" max="100" value="60"><output id="oMus">60</output></div>
     <div class="row"><span>霧</span><div class="seg"><button type="button" data-fog="0.5">うすく</button><button type="button" data-fog="1">ふつう</button><button type="button" data-fog="1.7">こく</button></div></div>
     <div class="row"><span>歩く速さ</span><div class="seg"><button type="button" data-spd="0.7">ゆっくり</button><button type="button" data-spd="1">ふつう</button><button type="button" data-spd="1.5">はやく</button></div></div>
     <div class="row"><span>画質</span><div class="seg"><button type="button" data-q="std">標準</button><button type="button" data-q="hq">高画質</button></div></div>
@@ -163,9 +163,9 @@ renderer.shadowMap.autoUpdate = true;   // each light's shadow decides for itsel
 const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-const FOGC = new THREE.Color(0.030, 0.042, 0.075);    // linear night fog colour (deep navy)
+const FOGC = new THREE.Color(0.040, 0.050, 0.080);    // linear night fog colour (deep navy)
 scene.fog = new THREE.FogExp2(FOGC.clone(), 0);       // only used (density>0) in the puddle reflection pass and env capture
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 400);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.05, 400);
 camera.rotation.order = 'YXZ';
 
 // ---------------- layout (metres) ----------------
@@ -730,8 +730,8 @@ function buildMaterials() {
   M.roomLit = new THREE.MeshBasicMaterial({ map: TEX.rooms, color: C3(2.2, 1.7, 1.2) });
   M.fanLit = new THREE.MeshBasicMaterial({ color: C3(.9, .5, .2) });
   M.roomDark = new THREE.MeshBasicMaterial({ map: TEX.dark, color: C3(.25, .25, .28) });
-  M.bulb = new THREE.MeshBasicMaterial({ color: C3(40, 20, 6) });
-  M.lampGlass = new THREE.MeshBasicMaterial({ color: C3(7, 3.6, 1.2), transparent: true, opacity: .94 });
+  M.bulb = new THREE.MeshBasicMaterial({ color: C3(40, 24, 10) });
+  M.lampGlass = new THREE.MeshBasicMaterial({ color: C3(6, 3.7, 1.7), transparent: true, opacity: .94 });
   M.plate = patchMat(new THREE.MeshStandardMaterial({ map: TEX.numAtlas, roughness: .25 }), { wetV: 0, noSky: false });
   M.street = patchMat(new THREE.MeshStandardMaterial({ map: TEX.street, roughness: .25 }), { wetV: 0 });
   M.mailbox = patchMat(new THREE.MeshStandardMaterial({ map: TEX.mailbox, roughness: .5, metalness: .3 }), { wetV: .4 });
@@ -1215,7 +1215,7 @@ function wallLantern(F, u, v, h) {
   for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; tube(F, IRON, V3(u + Math.cos(a) * .148, top - .09, lx + Math.sin(a) * .148), V3(u + Math.cos(a) * .108, top - .45, lx + Math.sin(a) * .108), .008, 4); }
   put(new THREE.SphereGeometry(.035, 10, 8), M.bulb, F, LM(u, top - .27, lx));
   const p = toW(F, u, top - .27, lx);
-  LAMPS.push({ p, c: C3(1, .52, .19), i: 7.5, lantern: true });
+  LAMPS.push({ p, c: C3(1, .6, .3), i: 7.5, lantern: true });
   DRIPS.push({ p: toW(F, u, top - .52, lx), per: rr(2.5, 5), kind: 0 });
   h.lampP = p;
 }
@@ -1259,7 +1259,7 @@ function buildArch() {
   const g = new THREE.CylinderGeometry(.15, .11, .36, 4, 1, true); g.rotateY(PI / 4); addGeo(g, M.lampGlass, LM(0, lp.y, lp.z));
   addGeo(new THREE.ConeGeometry(.2, .16, 4), M.ironL, LM(0, lp.y + .25, lp.z, 0, PI / 4, 0)); addGeo(new THREE.CylinderGeometry(.11, .05, .07, 4), M.ironL, LM(0, lp.y - .21, lp.z, 0, PI / 4, 0));
   addGeo(new THREE.SphereGeometry(.035, 10, 8), M.bulb, LM(0, lp.y, lp.z));
-  LAMPS.push({ p: lp, c: C3(1, .52, .19), i: 5.5, lantern: true });
+  LAMPS.push({ p: lp, c: C3(1, .6, .3), i: 5.5, lantern: true });
   DRIPS.push({ p: V3(.4, sp + r - .02, lp.z + 1.2), per: 1.7, kind: 0 }); DRIPS.push({ p: V3(-.7, sp + r - .1, lp.z - 1.4), per: 3.1, kind: 0 });
 }
 function buildPlaza() {
@@ -1377,9 +1377,12 @@ function buildSky() {
       vec3 c=mix(hor,zen,pow(y,.55));
       c+=vec3(.06,.035,.018)*exp(-y*7.)*.9;                   // the city's glow low on the horizon
       vec2 q=d.xz/(d.y+.25)*1.4+vec2(time*.004,time*.0015);
-      float cl=wfbm(q*1.2)+.35*wfbm(q*4.1)-.2;
-      float cov=smoothstep(.35,.75,cl);
-      vec3 cloud=vec3(.032,.036,.05)+vec3(.05,.035,.02)*exp(-y*4.);   // clouds lit from below by the town
+      float cl=wfbm(q*1.2)+.35*wfbm(q*4.1)+.12*wfbm(q*11.)-.2;
+      float cov=smoothstep(.35,.8,cl);
+      float thick=smoothstep(.5,1.,cl);                                   // dense cores
+      vec3 md0=normalize(vec3(.35,.8,-.48)); float mu0=max(dot(d,md0),0.);
+      vec3 cloud=vec3(.030,.034,.048)*(1.-.45*thick)+vec3(.05,.036,.022)*exp(-y*4.)*(1.-.3*thick);   // lit from below by the town
+      cloud+=vec3(.06,.07,.09)*(cov-thick)*pow(mu0,8.)*1.6;            // thin edges near the moon catch its light
       // stars in the gaps
       vec3 sd=floor(d*420.); float st=wh(sd.xy+sd.z*7.1); float star=step(.9965,st)*smoothstep(.1,.5,y)*(.4+.6*wh(sd.yz));
       c+=vec3(.9,.95,1.)*star*(1.-cov)*.2;
@@ -1432,8 +1435,9 @@ function updateLamps(force) {
     else { LU0.lp.value[i].set(0, -100, 0); LU0.lc.value[i].set(0, 0, 0); } }
   // the fog / rain shaders get the nearest lanterns
   let k = 0;
-  for (const [, L] of _lampSort) { if (k >= 6) break; if (!L.lantern) continue; LU.lampP.value[k].copy(L.p); LU.lampC.value[k].set(L.c.r * L.i, L.c.g * L.i, L.c.b * L.i); k++; }
-  for (; k < 6; k++) { LU.lampP.value[k].set(0, -100, 0); LU.lampC.value[k].set(0, 0, 0); }
+  // the fog is lit by the strongest sources near the viewer, lit windows included (their light spills out into the mist)
+  for (const [, L] of _lampSort) { if (k >= 8) break; const f = L.lantern ? (L.flick ?? 1) : 1.6; LU.lampP.value[k].copy(L.p); LU.lampC.value[k].set(L.c.r * L.i * f, L.c.g * L.i * f, L.c.b * L.i * f); LU.lampK.value[k] = L.lantern ? 1 : 0; k++; }
+  for (; k < 8; k++) { LU.lampK.value[k] = 0; LU.lampP.value[k].set(0, -100, 0); LU.lampC.value[k].set(0, 0, 0); }
 }
 function captureEnv() {
   const rt = new THREE.WebGLCubeRenderTarget(LITE ? 128 : 256, { type: THREE.HalfFloatType });
@@ -1463,7 +1467,7 @@ function renderReflection() {
   r.clip.multiplyScalar(2 / r.clip.dot(r.q)); pe[2] = r.clip.x; pe[6] = r.clip.y; pe[10] = r.clip.z + 1 - .003; pe[14] = r.clip.w;
   v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
   v.layers.set(1);
-  scene.fog.density = .022 * POST.fog.value;
+  scene.fog.density = .04 * POST.fog.value;
   RU.tRefl.value = null; RU.reflOn.value = 0;
   renderer.setRenderTarget(REFL.rt); renderer.clear(); renderer.render(scene, v);
   scene.fog.density = 0;
@@ -1474,12 +1478,12 @@ function renderReflection() {
 // =================== DRIPS, TRICKLES, SPLASHES (drawn after the fog, depth-tested by hand) ===================
 const LATE = new THREE.Scene();
 const LU = { time: U.time, tDepth: { value: null }, res: { value: new THREE.Vector2(1, 1) }, camPos: { value: V3() }, fogAmt: null,
-  lampP: { value: Array.from({ length: 6 }, () => V3(0, -100, 0)) }, lampC: { value: Array.from({ length: 6 }, () => V3()) } };
+  lampP: { value: Array.from({ length: 8 }, () => V3(0, -100, 0)) }, lampC: { value: Array.from({ length: 8 }, () => V3()) }, lampK: { value: new Array(8).fill(0) } };
 const GLSL_LATE = () => /* glsl */`
 uniform float time, fogAmt; uniform vec3 camPos; uniform sampler2D tDepth; uniform vec2 res;
-uniform vec3 lampP[6]; uniform vec3 lampC[6];
+uniform vec3 lampP[8]; uniform vec3 lampC[8];
 float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
-vec3 lampLight(vec3 p){ vec3 s=vec3(0.); for(int i=0;i<6;i++){ vec3 d=lampP[i]-p; s+=lampC[i]/(dot(d,d)+.2); } return s; }
+vec3 lampLight(vec3 p){ vec3 s=vec3(0.); for(int i=0;i<8;i++){ vec3 d=lampP[i]-p; s+=lampC[i]/(dot(d,d)+.2); } return s; }
 `;
 const LATE_FRAG = `
 varying vec2 vQ; varying vec3 vCol; varying float vA;
@@ -1578,15 +1582,16 @@ precision highp sampler3D;
 varying vec2 vUv;
 uniform sampler2D tDepth; uniform sampler3D tNoise;
 uniform mat4 projInv, camWorld; uniform vec3 camPos, fogCol; uniform float time, fogAmt, steps;
-uniform vec3 lampP[6]; uniform vec3 lampC[6];
+uniform vec3 lampP[8]; uniform vec3 lampC[8]; uniform float lampK[8];
 float dens(vec3 x){
   vec3 w=vec3(time*.05,time*.002,time*.03);
   float n1=texture(tNoise,(x+w)*.03).r;
   float n2=texture(tNoise,(x+w*1.7)*.09).r;
   float n=n1*.68+n2*.42;
-  float hk=exp(-max(x.y,0.)/9.)*.75+.15;
-  float low=exp(-max(x.y,0.)/1.1)*(.35+.5*n2);
-  return fogAmt*.0052*(hk+low)*(.3+1.4*n*n);
+  float hk=exp(-max(x.y,0.)/7.)*.8+.18;
+  float low=exp(-max(x.y,0.)/1.3)*(.5+.8*n2);          // mist lying on the wet street
+  float bank=smoothstep(.35,.8,texture(tNoise,(x+w*.6)*vec3(.012,.03,.012)).r);   // slow drifting banks along the street
+  return fogAmt*.015*(hk+low)*(.35+1.3*n*n)*(.55+.9*bank);
 }
 void main(){
   float d=texture2D(tDepth,vUv).x;
@@ -1599,8 +1604,12 @@ void main(){
     float u=(float(i)+j)/steps; float tt=L*u*u; float dt=tt-tPrev; tPrev=tt;
     vec3 x=camPos+rd*tt;
     float sig=dens(x);
-    vec3 S=amb;
-    for(int k=0;k<6;k++){ vec3 dl=lampP[k]-x; float r2=dot(dl,dl); float mu=dot(rd,dl)*inversesqrt(r2+1e-4); float hg=.25*(1.-.4)/pow(1.4-1.26*mu,1.5)+.05; S+=lampC[k]*hg/(r2+.08)*.42; }
+    vec3 S=amb*(1.+.25*smoothstep(10.,60.,tt));
+    for(int k=0;k<8;k++){ vec3 dl=lampP[k]-x; float r2=dot(dl,dl); float il=inversesqrt(r2+1e-4); float mu=dot(rd,dl)*il;
+      float hg=.25*(1.-.36)/pow(1.36-1.2*mu,1.5)+.06;
+      // a lantern's iron cap keeps light out of the mist above it: a soft cone of light below
+      float up=-dl.y*il; float cap=mix(1.,.18,lampK[k]*smoothstep(.15,.55,up));
+      S+=lampC[k]*hg*cap/(r2+.1)*.5; }
     acc+=T*S*sig*dt; T*=exp(-sig*dt);
   }
   gl_FragColor=vec4(acc,T);
@@ -1619,19 +1628,19 @@ void main(){ vec3 c=texture2D(tColor,vUv).rgb; float d=texture2D(tDepth,vUv).x; 
   vec4 v=ws>.02?acc/ws:bv; gl_FragColor=vec4(c*v.a+v.rgb,1.); }`;
 const FSQ_VERT = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vig: { value: 0.55 }, grain: { value: 0.018 }, res: { value: new THREE.Vector2(1, 1) } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vig: { value: 0.38 }, grain: { value: 0.014 }, res: { value: new THREE.Vector2(1, 1) } },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float time, vig, grain; uniform vec2 res; varying vec2 vUv;
   float h(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
   void main(){
     vec2 dc=vUv-.5; float r2=dot(dc,dc);
-    vec3 c=vec3(texture2D(tDiffuse,vUv-dc*r2*.006).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv+dc*r2*.006).b);
+    vec3 c=vec3(texture2D(tDiffuse,vUv-dc*r2*.0025).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv+dc*r2*.0025).b);
     float l=dot(c,vec3(.2126,.7152,.0722));
     c=mix(vec3(l),c,.93);
-    c=mix(c,c*c*(3.-2.*c),.18);
-    // cool navy in the shadows, warm amber in the lights
-    c*=mix(vec3(.86,.95,1.14),vec3(1.07,1.0,.88),smoothstep(.04,.5,l));
-    c+=vec3(.004,.007,.014)*(1.-smoothstep(.0,.15,l));
+    c=mix(c,c*c*(3.-2.*c),.12);
+    // gentle split tone: slightly cool shadows, near-neutral highlights (whites stay white)
+    c*=mix(vec3(.93,.97,1.06),vec3(1.02,1.0,.97),smoothstep(.04,.5,l));
+    c+=vec3(.006,.008,.012)*(1.-smoothstep(.0,.18,l));
     vec2 d=dc*vec2(res.x/res.y,1.); float v=1.-dot(d,d)*vig; c*=clamp(v*v*(3.-2.*v)*.3+v*.7,0.,1.);
     float gr=h(vUv*res+fract(time*23.)*vec2(97.,131.))+h(vUv*res*1.7+fract(time*17.)*vec2(31.,57.))-1.;
     c+=gr*grain*(.25+.75*(1.-l));
@@ -1660,7 +1669,7 @@ function buildPost() {
   if (!POST.vol) {
     POST.noise = noise3D(32);
     POST.vol = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: FSQ_VERT, fragmentShader: FOG_FRAG(), depthTest: false, depthWrite: false,
-      uniforms: { tDepth: { value: null }, tNoise: { value: POST.noise }, projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: V3() }, fogCol: { value: V3(FOGC.r, FOGC.g, FOGC.b) }, time: U.time, fogAmt: POST.fog, steps: { value: 30 }, lampP: LU.lampP, lampC: LU.lampC } }));
+      uniforms: { tDepth: { value: null }, tNoise: { value: POST.noise }, projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: V3() }, fogCol: { value: V3(FOGC.r, FOGC.g, FOGC.b) }, time: U.time, fogAmt: POST.fog, steps: { value: 30 }, lampP: LU.lampP, lampC: LU.lampC, lampK: LU.lampK } }));
     POST.depth = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: FSQ_VERT, fragmentShader: DEPTH_FRAG, depthTest: false, depthWrite: false, uniforms: { tDepth: { value: null }, near: { value: .05 }, far: { value: 400 } } }));
     POST.blur = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: FSQ_VERT, fragmentShader: BLUR_FRAG, depthTest: false, depthWrite: false, uniforms: { tIn: { value: null }, tZ: { value: null }, dir: { value: new THREE.Vector2() } } }));
     POST.comp = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: FSQ_VERT, fragmentShader: COMP_FRAG, depthTest: false, depthWrite: false, uniforms: { tColor: { value: null }, tVol: { value: null }, tZ: { value: null }, tDepth: { value: null }, lowRes: { value: new THREE.Vector2() }, near: { value: .05 }, far: { value: 400 } } }));
@@ -1713,7 +1722,9 @@ function renderFrame(dt) {
 }
 
 // =================== AUDIO: drips, gutter trickles, wind, distant city, footsteps, splashes, a piano behind a window ===================
-const AUDIO = { ctx: null, vAmb: +(localStorage.getItem('atr_va') ?? 80) / 100, vMus: +(localStorage.getItem('atr_vm') ?? 45) / 100, on: localStorage.getItem('atr_snd') !== '0' };
+const AUDIO = { ctx: null, vAmb: +(localStorage.getItem('atr_va') ?? 80) / 100, vMus: +(localStorage.getItem('atr_vm2') ?? 60) / 100, on: localStorage.getItem('atr_snd') !== '0',
+  // background music: the recording chosen for this street (bgm.mp3), fetched while the scene builds
+  bgmData: fetch('bgm.mp3').then(r => { if (!r.ok) throw new Error('bgm ' + r.status); return r.arrayBuffer(); }).catch(e => { console.warn(e); return null; }) };
 function noiseBuf(ctx, sec, kind) {
   const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
   for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0, p0 = 0, p1 = 0, p2 = 0;
@@ -1753,6 +1764,11 @@ function initAudio() {
   AUDIO.pianoPos = lit ? lit.p.clone() : V3(2.8, 7.5, -26);
   { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; const gn = ctx.createGain(); gn.gain.value = 0; const pan = ctx.createStereoPanner();
     lp.connect(gn); gn.connect(pan); pan.connect(mus); const sv = ctx.createGain(); sv.gain.value = .5; pan.connect(sv); sv.connect(verb); AUDIO.piano = { in: lp, gn, pan, lp }; }
+  // the chosen recording, looped; a little of it goes through the street reverb so it sits in the place
+  { const g = ctx.createGain(); g.gain.value = .55; g.connect(mus); const sv = ctx.createGain(); sv.gain.value = .06; g.connect(sv); sv.connect(verb);
+    Promise.resolve(AUDIO.bgmData).then(b => b || fetch('bgm.mp3').then(r => r.arrayBuffer())).then(b => ctx.decodeAudioData(b.slice(0)))
+      .then(buf => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start(ctx.currentTime + .4); AUDIO.bgm = s; AUDIO.bgmLen = buf.duration; })
+      .catch(e => { console.warn('bgm', e); AUDIO.usePiano = true; }); }
   AUDIO.nextDrip = ctx.currentTime + .5; AUDIO.nextCar = ctx.currentTime + 8 + Math.random() * 10; AUDIO.nextBar = ctx.currentTime + 2; AUDIO.bar = 0;
 }
 function applyVolumes() { if (!AUDIO.ctx) return; const t = AUDIO.ctx.currentTime; AUDIO.amb.gain.setTargetAtTime(AUDIO.vAmb, t, .1); AUDIO.mus.gain.setTargetAtTime(AUDIO.vMus, t, .1); AUDIO.master.gain.setTargetAtTime(AUDIO.on ? 1 : 0, t, .15); }
@@ -1821,8 +1837,9 @@ function audioTick(dt, moving) {
   let best = null, bd = 1e9; for (const d of DRIPS) if (d.kind > 0) { const dd = d.p.distanceToSquared(camera.position); if (dd < bd) { bd = dd; best = d; } }
   if (best) { const sp = spatial(best.p); AUDIO.trickle.gn.gain.setTargetAtTime(.13 * sp.g * (best.kind === 2 ? 1.6 : 1), t, .2); AUDIO.trickle.pan.pan.setTargetAtTime(sp.pan, t, .2); AUDIO.trickle.bp.frequency.setTargetAtTime(2300 + 700 * Math.sin(t * 3.1) * Math.sin(t * 1.7), t, .05); }
   if (t > AUDIO.nextCar) { distantCar(t + .1); AUDIO.nextCar = t + 22 + Math.random() * 40; }
-  // the piano: one bar every ~2.6 s, louder near its window
-  { const sp = spatial(AUDIO.pianoPos); AUDIO.piano.gn.gain.setTargetAtTime(Math.min(1, 7 / (1 + sp.dist * sp.dist * .035)), t, .3); AUDIO.piano.pan.pan.setTargetAtTime(sp.pan * .8, t, .3); }
+  // the piano behind a window plays only if the recording could not be loaded
+  if (AUDIO.usePiano) { const sp = spatial(AUDIO.pianoPos); AUDIO.piano.gn.gain.setTargetAtTime(Math.min(1, 7 / (1 + sp.dist * sp.dist * .035)), t, .3); AUDIO.piano.pan.pan.setTargetAtTime(sp.pan * .8, t, .3); }
+  if (!AUDIO.usePiano) AUDIO.nextBar = t + 1;
   while (AUDIO.nextBar < t + .4) {
     const b = PIANO_BARS[AUDIO.bar % PIANO_BARS.length], T = AUDIO.nextBar, beat = .87;
     pianoNote(T, b[0], .5, 2.4); b[1].forEach((n, i) => { pianoNote(T + beat, n, .28, 1.5); pianoNote(T + beat * 2, n, .24, 1.5); });
@@ -1833,7 +1850,7 @@ function audioTick(dt, moving) {
 }
 
 // =================== WALKING: first person, slow, free ===================
-const VIEW = { yaw: 0, pitch: -.02, tYaw: 0, tPitch: -.02, fov: 62, tFov: 62, pos: V3(0, EYE, 7.5), vel: V3(), bob: 0, lastStep: 0, side: 1, spd: +(localStorage.getItem('atr_spd') || 1) };
+const VIEW = { yaw: 0, pitch: -.02, tYaw: 0, tPitch: -.02, fov: 52, tFov: 52, pos: V3(0, EYE, 7.5), vel: V3(), bob: 0, lastStep: 0, side: 1, spd: +(localStorage.getItem('atr_spd') || 1) };
 const KEYS = new Set(); const JOY = { x: 0, y: 0, id: null };
 function walkable(x, z) {
   if (z > ST.walkZ0 || z < ST.walkZ1) return false;
@@ -1843,7 +1860,7 @@ function walkable(x, z) {
   for (const c of COLL) { const dx = x - c.p.x, dz = z - c.p.z; if (dx * dx + dz * dz < (c.r + .22) * (c.r + .22)) return false; }
   return true;
 }
-function baseFov() { const a = innerWidth / innerHeight; return a < 1 ? clamp(62 + (1 - a) * 22, 62, 78) : 62; }
+function baseFov() { const a = innerWidth / innerHeight; return a < 1 ? clamp(52 + (1 - a) * 26, 52, 72) : 52; }   // about a 26 mm lens on full frame (landscape)
 function updateView(dt, t) {
   // input
   let f = 0, s = 0, turn = 0;
@@ -1872,8 +1889,8 @@ function updateView(dt, t) {
   VIEW.yaw += (VIEW.tYaw - VIEW.yaw) * k; VIEW.pitch += (VIEW.tPitch - VIEW.pitch) * k;
   VIEW.fov += (VIEW.tFov - VIEW.fov) * (1 - Math.exp(-dt * 6));
   const breathe = TEST ? 0 : 1;
-  camera.position.set(p.x, EYE + Math.abs(Math.sin(VIEW.bob)) * .028 * amp - .014 * amp + breathe * .006 * Math.sin(t * .9), p.z);
-  camera.rotation.set(VIEW.pitch + Math.sin(VIEW.bob * 2) * .0025 * amp, VIEW.yaw + Math.sin(VIEW.bob) * .002 * amp, Math.sin(VIEW.bob) * .0015 * amp, 'YXZ');
+  camera.position.set(p.x, EYE + Math.abs(Math.sin(VIEW.bob)) * .016 * amp - .008 * amp + breathe * .006 * Math.sin(t * .9), p.z);
+  camera.rotation.set(VIEW.pitch + Math.sin(VIEW.bob * 2) * .0012 * amp, VIEW.yaw + Math.sin(VIEW.bob) * .001 * amp, 0, 'YXZ');   // no roll: verticals stay vertical
   if (Math.abs(camera.fov - VIEW.fov) > 1e-3) { camera.fov = VIEW.fov; camera.updateProjectionMatrix(); }
   return sp > .25;
 }
@@ -1920,7 +1937,7 @@ function initUI() {
   const va = $('vAmb'), vm = $('vMus');
   va.value = Math.round(AUDIO.vAmb * 100); vm.value = Math.round(AUDIO.vMus * 100); $('oAmb').textContent = va.value; $('oMus').textContent = vm.value;
   va.addEventListener('input', () => { $('oAmb').textContent = va.value; AUDIO.vAmb = va.value / 100; localStorage.setItem('atr_va', va.value); applyVolumes(); });
-  vm.addEventListener('input', () => { $('oMus').textContent = vm.value; AUDIO.vMus = vm.value / 100; localStorage.setItem('atr_vm', vm.value); applyVolumes(); });
+  vm.addEventListener('input', () => { $('oMus').textContent = vm.value; AUDIO.vMus = vm.value / 100; localStorage.setItem('atr_vm2', vm.value); applyVolumes(); });
   document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
     if (QUALITY === b.dataset.q) return; QUALITY = b.dataset.q; localStorage.setItem('atr_q', QUALITY); POST.scale = 1; buildPost();
     toast(QUALITY === 'hq' ? '高画質' : '標準画質（なめらか）');
@@ -1992,7 +2009,7 @@ async function main() {
     initAudio(); const an = AUDIO.ctx.createAnalyser(); an.fftSize = 2048; AUDIO.master.connect(an); const buf = new Float32Array(2048); let pk = 0, ss = 0, n = 0;
     KEYS.add('KeyW');
     const iv = setInterval(() => { an.getFloatTimeDomainData(buf); for (const v of buf) { pk = Math.max(pk, Math.abs(v)); ss += v * v; n++; } }, 50);
-    setTimeout(() => { clearInterval(iv); console.log('audio state', AUDIO.ctx.state, 'peak', pk.toFixed(3), 'rms', Math.sqrt(ss / Math.max(1, n)).toFixed(4), 'pos', VIEW.pos.z.toFixed(2)); }, 20000);
+    setTimeout(() => { clearInterval(iv); console.log('audio state', AUDIO.ctx.state, 'bgm', AUDIO.bgmLen, 'peak', pk.toFixed(3), 'rms', Math.sqrt(ss / Math.max(1, n)).toFixed(4), 'pos', VIEW.pos.z.toFixed(2)); }, 20000);
   }
   if (TEST) { $('ov').classList.add('gone'); $('ov').style.transition = 'none'; $('hud').classList.add('on'); if (QS.has('nohud')) $('hud').style.display = 'none'; renderer.info.autoReset = false;
     setTimeout(() => { renderer.info.reset(); requestAnimationFrame(() => { const i2 = renderer.info.render; console.log('tris', i2.triangles, 'calls', i2.calls); window.__halt = true; document.title = 'ready'; }); }, QS.has('audio') ? 22000 : 2500); }
