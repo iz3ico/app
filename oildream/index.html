@@ -72,7 +72,7 @@ const float RO=1.0, RI=0.885, HG=1.73;
 const float CAPR=1.07, CAPY=1.89, CAPH=0.17, CAPRR=0.075;
 const float FLOORY=-2.06;
 const float PI=3.14159265;
-const vec3 LKEY=vec3(-0.5503,0.7204,0.5203);
+const vec3 LKEY=vec3(-0.5261,0.6887,0.4975);
 const vec3 LSTR=vec3(0.9120,0.0500,0.4068);
 
 vec3 toL(vec3 w){ vec3 p=w-vec3(0.,uLift,0.); return vec3(uRot.x*p.x+uRot.y*p.y, -uRot.y*p.x+uRot.x*p.y, p.z); }
@@ -122,12 +122,14 @@ vec3 floorLight(vec3 p, vec3 c){
   float al=dot(p.xz,s), ac=dot(p.xz,t);
   float slope=1.55;
   float soft=0.16+max(al,0.)*0.14;
-  float m=(1.-smoothstep(1.0-soft,1.0+soft,abs(ac)))*smoothstep(-0.2,0.5,al)*(1.-smoothstep(1.6,3.6,al));
+  float m=(1.-smoothstep(1.0-soft,1.0+soft,abs(ac)))*smoothstep(-0.2,0.5,al)*(1.-smoothstep(1.4,3.4,al));
   if(m<0.001) return c;
   float hy=al*slope-2.06-uLift;
   float cap=smoothstep(1.55,1.85,abs(hy));
   float glass=0.90-0.10*smoothstep(0.6,1.0,abs(ac))+0.20*exp(-pow((abs(ac)-0.42)*6.,2.))+0.12*exp(-ac*ac*30.);
-  c*=mix(1., mix(glass,0.72,cap), m);
+  c*=mix(1., mix(glass,0.74,cap), m);
+  /* 液滴を通った光は、台の近くに色のにじみとして落ちる */
+  float pool=exp(-pow((al-1.35)/0.75,2.)-pow(ac/0.70,2.));
   vec3 tint=vec3(0.); float w=0.;
   for(int i=0;i<NB;i++){
     if(i>=uN) break;
@@ -135,12 +137,12 @@ vec3 floorLight(vec3 p, vec3 c){
     vec3 q=toWD(A.xyz); q.y+=uLift;
     float ha=(q.y-FLOORY)/slope;
     vec2 f=q.xz+s*ha;
-    vec2 dv=vec2(dot(p.xz-f,s)*0.62, dot(p.xz-f,t));
-    float rr=r*1.35;
-    float g=exp(-dot(dv,dv)/(rr*rr))*smoothstep(0.012,0.09,r)/(1.+ha*0.22);
+    vec2 dv=vec2(dot(p.xz-f,s)*0.55, dot(p.xz-f,t));
+    float rr=r*1.9+0.05;
+    float g=exp(-dot(dv,dv)/(rr*rr))*smoothstep(0.012,0.09,r);
     tint+=uPal[k]*g; w+=g;
   }
-  if(w>0.001){ tint/=w; c=mix(c, c*tint*1.25+tint*0.10, clamp(w,0.,1.)*0.32*m*(1.-cap)); }
+  if(w>0.001){ tint/=w; c=mix(c, c*(tint*0.9+0.45)+tint*0.08, (1.-exp(-w*0.7))*0.55*pool*m); }
   return c;
 }
 /* ───── 金属キャップ ───── */
@@ -356,6 +358,7 @@ Hit structHit(vec3 o,vec3 d,float tmax){
           h.t=t;
           h.n=normalize(e.xyy*sdRamp(q+e.xyy)+e.yyx*sdRamp(q+e.yyx)+e.yxy*sdRamp(q+e.yxy)+e.xxx*sdRamp(q+e.xxx));
           h.edge=smoothstep(0.552,0.592,length(q.xz));
+          h.plate=1.9*(1.-smoothstep(0.09,0.34,length(q.xz)));
           float u=0.006; for(int m=0;m<12;m++){ if(sdRamp(q+d*u)>0.001) break; u+=0.009; }
           h.skip=u+0.002;
           break;
@@ -401,7 +404,7 @@ void interior(inout vec3 p,inout vec3 d,inout vec3 col,inout vec3 thr){
       vec3 rw=toWD(rl);
       vec3 e=env(rw,0.015);
       col+=thr*(F*e*0.95+max(e-1.1,0.)*0.055);
-      float sp=pow(max(dot(rl,Ll),0.),420.)*5.0+pow(max(dot(rl,Ll),0.),40.)*0.16+pow(max(dot(rl,Ls),0.),220.)*1.6;
+      float sp=pow(max(dot(rl,Ll),0.),260.)*4.0+pow(max(dot(rl,Ll),0.),40.)*0.16+pow(max(dot(rl,Ls),0.),220.)*1.6;
       col+=thr*sp*mix(vec3(1.),uPal[k],0.10);
       vec3 ri=refract(d,n,1.42/1.56);
       vec3 q2=q+ri*0.006; float len=0.006; int kk;
@@ -418,7 +421,7 @@ void interior(inout vec3 p,inout vec3 d,inout vec3 col,inout vec3 thr){
       float ca=pow(max(dot(nx,cd),0.),2.5);
       float cf=pow(max(dot(n,cd),0.),3.0);
       vec3 hot=mix(pc, sqrt(pc), 0.55)+pc*0.25;
-      vec3 glow=pc*0.045+hot*(0.55*ca+0.42*cf*(0.4+0.6*nv))*thick;
+      vec3 glow=pc*0.115+hot*(0.55*ca+0.42*cf*(0.4+0.6*nv))*thick;
       glow+=pc*0.06*clamp(-toWD(n).y,0.,1.);
       glow*=mix(1.,0.45,pow(1.-nv,3.0));
       col+=thr*(1.-F)*glow;
@@ -436,7 +439,7 @@ void interior(inout vec3 p,inout vec3 d,inout vec3 col,inout vec3 thr){
       float F=(0.028+0.55*pow(1.-nv,4.))*(1.-0.45*h.plate);
       vec3 rl=reflect(d,n);
       col+=thr*F*min(env(toWD(rl),0.07),vec3(1.15))*0.90;
-      col+=thr*pow(max(dot(rl,Ll),0.),300.)*0.7;
+      col+=thr*pow(max(dot(rl,Ll),0.),300.)*(dot(h.n2,h.n2)>0.5?0.9:0.22);
       thr*=(1.-F)*vec3(0.966,0.992,0.990);
       float e=h.edge;
       float lit=max(dot(n,Ll),0.);
@@ -938,7 +941,7 @@ let RT=null, quality=1, fresh=true;
 function resize(){
   const dpr=Math.min(window.devicePixelRatio||1,2), W=innerWidth, H=innerHeight;
   cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-  const cap=Math.min(1,Math.sqrt(2.1e6/(cv.width*cv.height)));
+  const cap=Math.min(1,Math.sqrt(3.3e6/(cv.width*cv.height)));
   const w=Math.max(2,Math.round(cv.width*cap*quality)), h=Math.max(2,Math.round(cv.height*cap*quality));
   if(RT){ for(const r of [RT.cur,...RT.hist]){ gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); } }
   RT={cur:target(w,h), hist:[target(w,h),target(w,h)], i:0}; fresh=true;
