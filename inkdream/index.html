@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>INK DREAM</title>
-<meta name="claude:search" content="透明な水槽に好きな色のインクを落とし、水の中でひろがる様子を眺める3Dの鑑賞ゲーム。水槽をタップするとインクが落ち、11色を重ねられる。一時停止と全消去ができる。Ink drop in water, relaxing fluid art toy.">
+<meta name="claude:search" content="透明な水槽に好きな色のインクを落とし、水の中でひろがる様子を眺める3Dの鑑賞ゲーム。水槽をタップするとインクが落ち、指でなぞると水をかき混ぜられる。11色を重ねられる。一時停止と全消去ができる。Ink drop in water, relaxing fluid art toy.">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#e8ebef;touch-action:none;overscroll-behavior:none}
@@ -31,9 +31,9 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="水槽。タップするとインクが落ちます"></canvas>
+<canvas id="c" aria-label="水槽。タップするとインクが落ち、なぞると混ざります"></canvas>
 <div id="title">INK DREAM</div>
-<div id="hint">水槽をタップ</div>
+<div id="hint">タップで落とす・なぞって混ぜる</div>
 <div id="ui">
   <div id="pal" role="group" aria-label="インクの色"></div>
   <div id="btns">
@@ -139,8 +139,27 @@ uniform int uCount;
 uniform float uDt,uTime,uAge,uSeed;
 uniform vec3 uSrc,uHalf; uniform float uWater,uFloor;
 uniform ivec2 uOrigin;
+uniform vec4 uSt[16]; uniform int uStN;            // finger strokes: x,y, velocity
+uniform float uSwirl,uSwirlY,uSwirlH,uEnergy;      // whole-tank whirl
 out vec4 o;
 ${PARTS}
+vec3 stir(vec3 p){
+  vec2 v=vec2(0); float vz=0.;
+  for(int i=0;i<uStN;i++){
+    vec2 d=p.xy-uSt[i].xy; float r2=dot(d,d)*48.; if(r2>9.) continue;
+    vec2 V=uSt[i].zw; float g=exp(-r2), c=(V.x*d.y-V.y*d.x)*96.;
+    v+=g*vec2(V.x-d.y*c, V.y+d.x*c);   // divergence free: an eddy rolls up on each side
+    vz+=g*length(V)*sin(d.x*38.+d.y*29.+p.z*23.)*.4;
+  }
+  float X=clamp(p.x/uHalf.x,-1.,1.), Y=clamp((p.y-uSwirlY)/uSwirlH,-1.,1.);
+  v+=uSwirl*.03*vec2(-2.*Y/uSwirlH*(1.-X*X), 2.*X/uHalf.x*(1.-Y*Y));
+  vz+=uSwirl*.035*sin(X*4.+p.z*9.)*(1.-Y*Y);
+  // never push through glass, floor or surface
+  v.x*=smoothstep(0.,.07,uHalf.x-p.x*sign(v.x));
+  v.y*=smoothstep(0.,.06,v.y>0.?uWater-p.y:p.y-uFloor);
+  vz*=smoothstep(0.,.06,uHalf.z-p.z*sign(vz));
+  return vec3(v,vz);
+}
 vec3 rings(vec3 p){
   vec3 v=vec3(0);
   for(int i=0;i<uCount;i++){
@@ -192,7 +211,7 @@ void main(){
   vec4 nz=textureLod(uNoise,muv*vec2(1.,.45)+vec2(uSeed*.137,uSeed*.071+float(part)*.31),1.);
   float heavy=pow(smoothstep(.45,.92,nz.r),2.);
   float fresh=exp(-uAge/5.);
-  float amp=.0021+.034*exp(-uAge/3.0);
+  float amp=.0021+.034*exp(-uAge/3.0)+.03*uEnergy;
   vec3 mid=p+.5*uDt*rings(p);
   vec3 vel=rings(mid)+ambient(p)*amp*(part==3?.6:1.);
   vel.y-=(.0025+heavy*(.012+.05*fresh))*smoothstep(.15,1.2,uAge);
@@ -203,6 +222,7 @@ void main(){
     vel.xz+=vec2(cos(an),sin(an))*push;
     vel*=vec3(1.,mix(.04,1.,heavy*smoothstep(.6,2.,uAge)),1.);
   }
+  vec3 sv=stir(p); vel+=stir(p+.5*uDt*sv);
   if(part==4){
     int k=l.x/16;
     float h1=fract(sin(float(k)*12.9898+uSeed)*43758.5453), h2=fract(h1*91.7), h3=fract(h2*53.3);
@@ -216,7 +236,7 @@ void main(){
     vec3 n1=texelFetch(uPos,o0+ivec2((x+127)%128,y),0).xyz, n2=texelFetch(uPos,o0+ivec2((x+1)%128,y),0).xyz;
     vec3 n3=texelFetch(uPos,o0+ivec2(x,max(y-1,pi.x)),0).xyz, n4=texelFetch(uPos,o0+ivec2(x,min(y+1,pi.x+pi.y-1)),0).xyz;
     vec3 lap=(n1+n2+n3+n4)*.25-s.xyz;
-    p+=lap*min(1.,uDt*30.*.17)*mix(.45,1.,exp(-uAge/7.));
+    p+=lap*min(.75,uDt*30.*.17*(mix(.45,1.,exp(-uAge/7.))+2.6*uEnergy));
   }
   // tank walls and floor
   float fl=uFloor+.004+nz.b*.012;
@@ -237,7 +257,7 @@ precision highp float;
 uniform sampler2D uPos;
 uniform ivec2 uOrigin;
 uniform vec4 uProj;       // cx,cy (ndc), sx,sy
-uniform float uCamZ,uAge,uFade,uWater;
+uniform float uCamZ,uAge,uFade,uWater,uMix;
 out vec3 vN,vP; out vec2 vUv; out float vTau; flat out int vPart;
 ${PARTS}
 uniform int uSub;          // >0: membrane drawn on a refined grid
@@ -286,9 +306,9 @@ void main(){
   // conserved dye: optical depth falls as the sheet is stretched
   float mass = part==0?1.5e-5 : part==1?2.4e-5 : part==2?0.34e-5 : part==3?0.7e-5 : 0.7e-5;
   float len=max(length(du),length(dv));
-  float tau=mass/(max(area,.2*len*len)+1.8e-5);
+  float tau=mass/(max(area,(.2+1.6*uMix)*len*len)+1.8e-5);
   tau=min(tau, part==2?.5:1.1);
-  tau*=1.-smoothstep(.018,.052,len);
+  tau*=1.-smoothstep(.018-.012*uMix,.052-.032*uMix,len);
   if(part==3){
     float tr=texelFetch(uPos,uOrigin+ivec2(x,y),0).w;
     tau*=smoothstep(0.,.08,tr)*(1.-smoothstep(1.3,2.3,tr))*.8;
@@ -463,6 +483,7 @@ uniform vec4 uRip[10];          // x,z,start,strength
 uniform vec4 uDrop[10];         // screen x,y (px), radius, alive
 uniform vec3 uDropCol[10];
 uniform vec4 uGlow[8]; uniform vec3 uGlowCol[8];
+uniform vec4 uTint; uniform float uStirE;
 out vec4 o;
 vec4 inkAt(vec2 uv,out float T,out float white){
   vec4 a=texture(uA0,uv), b=texture(uA1,uv);
@@ -496,7 +517,7 @@ float rippleH(vec2 p){
     float r=length(p-uRip[i].xy); float front=a*.32;
     h+=uRip[i].w*sin((r-front)*95.)*exp(-pow((r-front*.8)/(.05+a*.03),2.))*exp(-a*.75)/(1.+r*9.);
   }
-  h+=.035*(sin(p.x*31.+uTime*.9+sin(p.y*17.))+sin(p.y*43.-uTime*.7+p.x*9.));
+  h+=(.035+.22*uStirE)*(sin(p.x*31.+uTime*.9+sin(p.y*17.))+sin(p.y*43.-uTime*.7+p.x*9.));
   return h;
 }
 void main(){
@@ -524,6 +545,13 @@ void main(){
     float e=.004; h0=rippleH(pw.xz);
     g=vec2(rippleH(pw.xz+vec2(e,0))-h0, rippleH(pw.xz+vec2(0,e))-h0)/e*.004;
     ofs=vec2(g.x*.35,g.y*.9)*uCam.z*.045/uRes;
+  }
+  // ink that has been stirred into the water colours the whole tank
+  if(inFront && pf.y<uWater && uTint.a>.001){
+    vec2 q=uv*vec2(uRes.x/uRes.y,1.)*.9;
+    float n=texture(uNoise,q*.55+vec2(uTime*.006,0.)).r;
+    n=texture(uNoise,q*.9+vec2(n*.35,-uTime*.004)).g;
+    col*=pow(clamp(uTint.rgb,.03,1.),vec3(uTint.a*(.15+1.7*n)));
   }
   col=applyInk(col,uv,1.);
   if(onSurf && pf.y<uWater){
@@ -662,7 +690,30 @@ let ripples=[];
 let simTime=0,paused=false,dirty=true,serial=0;
 const rand=(a,b)=>a+Math.random()*(b-a);
 
-function resetAll(){slots.forEach(s=>{s.on=false;s.dying=false;s.rings=[];});pending=[];ripples=[];dirty=true;}
+let strokes=[],swirl=0,energy=0;
+const mixed={w:0,d:[0,0,0]};   // dye dissolved by stirring
+function calm(){strokes=[];swirl=0;energy=0;mixed.w=0;mixed.d=[0,0,0];}
+function resetAll(){slots.forEach(s=>{s.on=false;s.dying=false;s.rings=[];});pending=[];ripples=[];calm();dirty=true;}
+const swirlBox=()=>({y:(tank.water+tank.floor)/2,h:(tank.water-tank.floor)/2});
+function stirVel(x,y){
+  let u=0,v=0;
+  for(const k of strokes){const dx=x-k.x,dy=y-k.y,r2=(dx*dx+dy*dy)*48;if(r2>9)continue;const g=Math.exp(-r2),c=(k.vx*dy-k.vy*dx)*96;u+=g*(k.vx-dy*c);v+=g*(k.vy+dx*c);}
+  const b=swirlBox(),X=Math.max(-1,Math.min(1,x/tank.hw)),Y=Math.max(-1,Math.min(1,(y-b.y)/b.h));
+  u+=swirl*.03*-2*Y/b.h*(1-X*X);v+=swirl*.03*2*X/tank.hw*(1-Y*Y);
+  return [u,v];
+}
+// one piece of a finger stroke, in tank coordinates
+function addStroke(x,y,dx,dy){
+  const len=Math.hypot(dx,dy);if(len<1e-5)return;
+  const g=Math.min(1,.055/len)*.34/.7;
+  strokes.push({x,y,vx:dx*g,vy:dy*g,age:0});if(strokes.length>16)strokes.shift();
+  const b=swirlBox();
+  swirl=Math.max(-1,Math.min(1,swirl+(x*dy-(y-b.y)*dx)/(tank.hw*b.h)*.9));
+  energy=Math.min(1,energy+len*1.3);
+  if(y>tank.water-.09&&(!ripples.length||simTime-ripples[ripples.length-1][2]>.12)){
+    ripples.push([x,0,simTime,.7]);if(ripples.length>10)ripples.shift();}
+  dirty=true;
+}
 
 const buf=new Float32Array(N*N*4);
 function initSlot(s){
@@ -700,7 +751,7 @@ function norm(v){const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2
 function spawn(x,z,depth,ci){
   let s=slots.find(s=>!s.on);
   if(!s){s=slots.reduce((a,b)=>a.born<b.born?a:b);}
-  s.on=true;s.dying=false;s.fade=1;s.age=0;s.born=++serial;s.col=ci;s.seed=rand(0,100);s.depth=depth;
+  s.on=true;s.dying=false;s.fade=1;s.mix=0;s.age=0;s.born=++serial;s.col=ci;s.seed=rand(0,100);s.depth=depth;
   s.src=[x,tank.water-.004,z];
   // penetration: deeper taps give a faster, longer lived vortex
   const T=rand(1.25,1.75), R1=rand(.06,.092)*(.8+depth*.55);
@@ -750,6 +801,16 @@ function ringU(r){return r.U0*Math.exp(-r.age/r.T-Math.max(0,r.age-2.2)/.9);}
 
 function stepSim(dt){
   simTime+=dt;
+  for(const k of strokes){k.age+=dt;const f=Math.exp(-dt/.7);k.vx*=f;k.vy*=f;}
+  strokes=strokes.filter(k=>k.age<2.6);
+  swirl*=Math.exp(-dt/3.8);energy*=Math.exp(-dt/1.8);
+  if(energy<.004)energy=0;
+  // stirring dissolves a part of every drop into the water
+  for(const s of slots)if(s.on&&!s.dying&&s.age>1.2&&energy>.05){
+    const dm=Math.min(.75-s.mix,energy*dt*.13);if(dm<=0)continue;
+    s.mix+=dm;mixed.w+=dm;
+    COLORS[s.col][2].forEach((c,i)=>mixed.d[i]+=dm*-Math.log(Math.max(c,.07)));
+  }
   // falling droplets
   pending=pending.filter(p=>{p.t+=dt;if(p.t>=p.dur){spawn(p.x,p.z,p.depth,p.col);return false;}return true;});
   const act=slots.filter(s=>s.on);
@@ -761,6 +822,7 @@ function stepSim(dt){
       r.age+=dt;
       const U=ringU(r);
       // the path of a real vortex wanders
+      const [su,sv]=stirVel(r.c[0],r.c[1]);r.c[0]+=su*dt;r.c[1]+=sv*dt;
       const wob=r.age*2.3+r.ph;
       r.axis=norm([r.axis[0]+Math.sin(wob*1.7)*.9*dt, r.axis[1]+Math.sin(wob*1.1+2)*.25*dt, r.axis[2]+Math.cos(wob*1.3)*.9*dt]);
       r.c[0]+=r.axis[0]*U*dt;r.c[1]+=(r.axis[1]*U-.004)*dt;r.c[2]+=r.axis[2]*U*dt;
@@ -784,6 +846,10 @@ function stepSim(dt){
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(simP.u.uDt,dt);gl.uniform1f(simP.u.uTime,simTime);
   gl.uniform3f(simP.u.uHalf,tank.hw,0,tank.hd);gl.uniform1f(simP.u.uWater,tank.water);gl.uniform1f(simP.u.uFloor,tank.floor);
+  const ST=new Float32Array(64);strokes.forEach((k,i)=>ST.set([k.x,k.y,k.vx,k.vy],i*4));
+  const box=swirlBox();
+  gl.uniform4fv(simP.u.uSt,ST);gl.uniform1i(simP.u.uStN,strokes.length);
+  gl.uniform1f(simP.u.uSwirl,swirl);gl.uniform1f(simP.u.uSwirlY,box.y);gl.uniform1f(simP.u.uSwirlH,box.h);gl.uniform1f(simP.u.uEnergy,energy);
   const RC=new Float32Array(80),RA=new Float32Array(80),RP=new Float32Array(80);
   // strongest young rings also stir the neighbouring ink
   const stir=[];
@@ -828,7 +894,7 @@ function render(){
   gl.uniform1f(inkP.u.uCamZ,camZ);
   // the newest drops get the refined surface
   const live=slots.filter(s=>s.on).sort((a,b)=>b.born-a.born);
-  const softness=s=>{const t=Math.max(0,Math.min(1,(s.age-4.5)/11));return t*t*(3-2*t)*.82;};
+  const softness=s=>{const t=Math.max(0,Math.min(1,(s.age-4.5)/11));return Math.max(t*t*(3-2*t)*.82,Math.min(.85,s.mix*1.15));};
   for(const layer of [0,1]){
     gl.bindFramebuffer(gl.FRAMEBUFFER,layer?softFbo:msFbo);
     gl.viewport(0,0,layer?sw:iw,layer?sh_:ih);
@@ -837,7 +903,7 @@ function render(){
       const s=live[rank], k=softness(s), share=layer?k:1-k;
       if(share<=0)continue;
       gl.uniform2i(inkP.u.uOrigin,(s.i%COLS)*N,((s.i/COLS)|0)*N);
-      gl.uniform1f(inkP.u.uAge,s.age);gl.uniform1f(inkP.u.uFade,Math.max(0,s.fade)*share);gl.uniform1f(inkP.u.uSeed,s.seed);
+      gl.uniform1f(inkP.u.uAge,s.age);gl.uniform1f(inkP.u.uFade,Math.max(0,s.fade)*share*(1-.25*s.mix));gl.uniform1f(inkP.u.uMix,s.mix);gl.uniform1f(inkP.u.uSeed,s.seed);
       const c=COLORS[s.col][2];gl.uniform3f(inkP.u.uColor,c[0],c[1],c[2]);gl.uniform1f(inkP.u.uWhite,s.col===9?1:0);
       const near=!layer&&rank<fineCount, mesh=near?fine:coarse;
       gl.uniform1i(inkP.u.uSub,near?2:1);gl.bindVertexArray(mesh.vao);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0);
@@ -855,7 +921,7 @@ function render(){
   gl.useProgram(compP.p);setCommon(compP);gl.bindVertexArray(emptyVao);
   [bgTex,resTex[0],resTex[1],softTex[0],softTex[1]].forEach((t,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);});
   gl.uniform1i(compP.u.uBg,0);gl.uniform1i(compP.u.uA0,1);gl.uniform1i(compP.u.uA1,2);gl.uniform1i(compP.u.uS0,3);gl.uniform1i(compP.u.uS1,4);
-  gl.uniform2f(compP.u.uSoftPx,1.15/sw,1.15/sh_);
+  const blur=1.15*(1+.6*Math.min(1,mixed.w/1.5));gl.uniform2f(compP.u.uSoftPx,blur/sw,blur/sh_);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(compP.u.uTime,simTime);
   const rip=new Float32Array(40);ripples.forEach((r,i)=>rip.set(r,i*4));gl.uniform4fv(compP.u.uRip,rip);
@@ -871,11 +937,15 @@ function render(){
     gw.set([s.src[0]+.06,s.src[2]+.02,.07+.05*Math.min(1,s.age/3),Math.max(0,s.fade)*Math.min(1,s.age/1.5)],i*4);
     gc.set(COLORS[s.col][2],i*3);
   });
+  if(mixed.w>0){const d=mixed.d.map(v=>v/mixed.w),lo=Math.min(...d),hi=Math.max(...d),k=1.25/Math.max(.45,hi-lo*.8);const c=d.map(v=>Math.exp(-(v-lo*.8)*k));gl.uniform4f(compP.u.uTint,c[0],c[1],c[2],.29*(1-Math.exp(-mixed.w/2.6)));}
+  else gl.uniform4f(compP.u.uTint,1,1,1,0);
+  gl.uniform1f(compP.u.uStirE,energy);
   gl.uniform4fv(compP.u.uGlow,gw);gl.uniform3fv(compP.u.uGlowCol,gc);
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
 
 /* ---------- input ---------- */
+let taps=0;
 function drop(cssX,cssY){
   const dpr=view.dpr, px=cssX*dpr, py=(view.cssH-cssY)*dpr;
   const z=rand(-tank.hd*.3,tank.hd*.4), w=camZ-z;
@@ -889,14 +959,43 @@ function drop(cssX,cssY){
   pending.push({x,z,depth:depth,col:colorIndex,t:0,dur:.26,h});
   if(pending.length>8){const p=pending.shift();spawn(p.x,p.z,p.depth,p.col);}
   dirty=true;
-  document.getElementById('hint').style.opacity=0;
+  if(++taps>=4)document.getElementById('hint').style.opacity=0;
   return true;
 }
+function toTank(cssX,cssY){
+  const dpr=view.dpr;return [(cssX*dpr-view.cx)*camZ/view.f, ((view.cssH-cssY)*dpr-view.cy)*camZ/view.f];
+}
+function stirPath(a,b){        // css px from a to b
+  const [x0,y0]=toTank(...a),[x1,y1]=toTank(...b);
+  const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/.045));
+  for(let i=0;i<n;i++){
+    const t=(i+.5)/n, x=x0+(x1-x0)*t, y=y0+(y1-y0)*t;
+    if(Math.abs(x)>tank.hw+.05||y<tank.floor-.05||y>tank.water+.08)continue;
+    addStroke(x,y,(x1-x0)/n,(y1-y0)/n);
+    document.getElementById('hint').style.opacity=0;
+  }
+}
+const fingers=new Map();
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();
-  if(paused)setPaused(false);
-  drop(e.clientX,e.clientY);
+  if(e.button>0)return;
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  fingers.set(e.pointerId,{start:[e.clientX,e.clientY],last:[e.clientX,e.clientY],drag:false});
 },{passive:false});
+cv.addEventListener('pointermove',e=>{
+  const f=fingers.get(e.pointerId);if(!f)return;
+  e.preventDefault();
+  const p=[e.clientX,e.clientY];
+  if(!f.drag&&Math.hypot(p[0]-f.start[0],p[1]-f.start[1])<12)return;
+  if(!f.drag){f.drag=true;if(paused)setPaused(false);}
+  if(Math.hypot(p[0]-f.last[0],p[1]-f.last[1])<7)return;
+  stirPath(f.last,p);f.last=p;
+},{passive:false});
+cv.addEventListener('pointerup',e=>{
+  const f=fingers.get(e.pointerId);if(!f)return;fingers.delete(e.pointerId);
+  if(!f.drag){if(paused)setPaused(false);drop(...f.start);}
+});
+cv.addEventListener('pointercancel',e=>fingers.delete(e.pointerId));
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 
@@ -920,6 +1019,7 @@ setPaused(false);
 pauseBtn.addEventListener('click',()=>setPaused(!paused));
 document.getElementById('clear').addEventListener('click',()=>{
   slots.forEach(s=>{if(s.on)s.dying=true;});pending=[];
+  calm();dirty=true;
   if(paused)setPaused(false);
 });
 addEventListener('keydown',e=>{
@@ -952,8 +1052,8 @@ window.__ink={
   manual(v){manual=v;},
   step(n=1,dt=1/30){for(let i=0;i<n;i++)stepSim(dt);},
   draw(){render();},
-  drop,pick,
-  state(){return {slots:slots.filter(s=>s.on).length,shape,err:gl.getError()};}
+  drop,pick,stir:stirPath,
+  state(){return {slots:slots.filter(s=>s.on).length,shape,strokes:strokes.length,swirl:+swirl.toFixed(2),energy:+energy.toFixed(2),mixed:+mixed.w.toFixed(2),err:gl.getError()};}
 };
 })();
 </script>
