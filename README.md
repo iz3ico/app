@@ -1,10 +1,10 @@
-# あそびば — ごじゅうよんの扉
+# あそびば — ごじゅうごの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — ごじゅうよんの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — ごじゅうごの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -56,6 +56,7 @@
 | `littlebaker/` | THE LITTLE BAKER（ちいさなパン職人）— 夕方の光が差す小さなキッチンで、一人称の手を動かしてパンを焼く 3D ゲーム。クロワッサン・まるパン・食パンから選び、材料をはかって混ぜ、こね、のばして成形し、発酵させてオーブンで焼く。温度と時間で焼き色や中身が変わり、焼けたパンは 360° 回して眺め、包丁で切って断面（気泡やクロワッサンの層）を観察、コレクションに残る。Three.js、形・質感・音はすべてコードで生成。ソースは `littlebaker/src/`、`littlebaker/build.sh` で単一 HTML に結合 |
 | `oilskin/` | OIL SKIN（水面の虹色）— 白いスタジオの水面に浮かぶ油膜を真上から眺める鑑賞ゲーム。厚みから可視光の干渉色を計算し、大小の渦と流れで模様が混ざり続ける。画面にふれると再生・一時停止、リセット、速さ。素の WebGL2、素材はすべてコードで生成（単一 HTML） |
 | `littlebaker2/` | THE LITTLE BAKER II — こねる・伸ばす・成形・発酵・焼成まで一人称の手で進める 3D パン作りゲーム。丸パン・食パン・クロワッサンを焼き、360° 回して眺め、包丁で切って断面を観察する。Three.js、`littlebaker2/src/` を `build.py` で単一 HTML に結合。手のモデルは WebXR generic-hand（MIT, Copyright (c) 2019 Amazon）、木の質感は ambientCG（CC0） |
+| `penguinbounce/` | PENGUIN BOUNCE — まんまるのペンギンを操作して雪と氷のコースを進む 3D アスレチック。全身がぷよぷよ揺れる変形、トランポリン・すべり台・回る棒・動く足場・雪玉・氷の橋・雪の山の仕掛け、全3ステージ。PC とスマホ対応、やり直し自由。Three.js、形・質感・音はすべてコードで生成。`penguinbounce/src/` を `build.py` で単一 HTML に結合 |
 | `assets/` | トップのサムネイル |
 | `qr/` | トップと各ゲームの QR コード（`tools/make_qr.py` で生成） |
 | `heartbeatdays/` | HEART BEAT DAYS — 現代の高校を舞台にした乙女ゲーム（ADV）。5人の攻略対象・各3章・全15エンディング＋後日談。立ち絵は `assets/chars/<キャラID>/<表情>.png` で差し替え可（`assets/README.md` 参照） |

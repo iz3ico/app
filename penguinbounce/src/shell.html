@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>PENGUIN BOUNCE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c3a5e;--sky:#4aa8e8;--sun:#ffb02e;--sun2:#ff8a1f}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#bfe0f7;font-family:'Fredoka','M PLUS Rounded 1c',system-ui,sans-serif;color:var(--ink);
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+.pill{background:rgba(255,255,255,.82);border:2.5px solid #fff;border-radius:999px;box-shadow:0 4px 14px rgba(30,80,130,.18);backdrop-filter:blur(6px)}
+#stagePill{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));padding:6px 16px 7px;line-height:1.15}
+#stagePill b{display:block;font-size:11px;letter-spacing:.14em;color:var(--sky)}
+#stagePill span{font-size:16px;font-weight:700}
+#cpPill{position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));padding:7px 14px;display:flex;gap:7px;align-items:center}
+#cpPill i{width:13px;height:13px;border-radius:50%;background:#c8d8e8;transition:.3s}
+#cpPill i.on{background:var(--sun);transform:scale(1.2);box-shadow:0 0 0 3px rgba(255,176,46,.3)}
+#cpPill i.goal{border-radius:3px}
+#pauseBtn{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:46px;height:46px;pointer-events:auto;font-size:18px;font-weight:700}
+#toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-8px) scale(.9);opacity:0;transition:.25s;padding:9px 22px;font-size:18px;font-weight:700;white-space:nowrap;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#hint:empty{display:none}
+#hint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 18px;font-size:14px;transition:opacity .5s;max-width:92vw;text-align:center}
+#fade{position:fixed;inset:0;background:radial-gradient(circle,#eaf6ff,#a8d3f2);opacity:0;pointer-events:none;transition:opacity .2s}
+#fade.on{opacity:1}
+
+/* touch */
+#touch{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;left:calc(28px + env(safe-area-inset-left));bottom:calc(34px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.28);border:3px solid rgba(255,255,255,.75)}
+#knob{position:absolute;left:34px;top:34px;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 10px rgba(30,80,130,.25)}
+.tbtn{position:absolute;pointer-events:auto;border-radius:50%;font-weight:700;border:3.5px solid #fff;box-shadow:0 5px 16px rgba(30,80,130,.28)}
+#jumpBtn{right:calc(22px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:98px;height:98px;font-size:18px;background:rgba(255,176,46,.88);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+#dashBtn{right:calc(130px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:66px;height:66px;font-size:13px;background:rgba(255,255,255,.75)}
+#dashBtn.on{background:rgba(74,168,232,.95);color:#fff}
+.tbtn:active,.tbtn.press{transform:scale(.93)}
+
+/* screens */
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:16px;overflow:auto;touch-action:pan-y}
+#title{background:linear-gradient(180deg,rgba(160,208,245,.35),rgba(255,255,255,0) 40%,rgba(30,80,130,.22));justify-content:space-between;padding:max(3vh,14px) 14px max(3vh,14px)}
+.logo{text-align:center;pointer-events:none;line-height:.92;font-weight:700;letter-spacing:.02em}
+.logo h1{font-size:clamp(40px,9.5vw,104px);color:#fff;-webkit-text-stroke:clamp(8px,1.4vw,14px) var(--ink);paint-order:stroke fill;filter:drop-shadow(0 8px 0 rgba(28,58,94,.22))}
+.logo h1 span{display:inline-block;color:var(--sun);animation:bob 1.6s ease-in-out infinite}
+.logo p{margin-top:10px;font-size:clamp(13px,2.2vw,20px);letter-spacing:.28em;color:#fff;text-shadow:0 1px 3px rgba(28,58,94,1),0 0 10px rgba(28,58,94,.8)}
+@keyframes bob{0%,100%{transform:translateY(0) scale(1,1)}45%{transform:translateY(-8%) scale(.96,1.05)}70%{transform:translateY(2%) scale(1.06,.93)}}
+.cards{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%;max-width:880px}
+.card{flex:1 1 220px;max-width:270px;text-align:left;background:rgba(255,255,255,.9);border:3px solid #fff;border-radius:22px;padding:13px 17px 14px;box-shadow:0 8px 24px rgba(30,80,130,.25);transition:transform .15s}
+.card:hover{transform:translateY(-5px)}
+.card b{display:block;font-size:12px;letter-spacing:.14em;color:var(--sun2)}
+.card strong{display:block;font-size:19px;margin:2px 0 3px}
+.card small{display:block;font-size:12px;line-height:1.5;opacity:.8;font-family:'M PLUS Rounded 1c',sans-serif}
+.card em{display:block;font-style:normal;font-size:12px;color:var(--sky);margin-top:4px;min-height:1em}
+.keys{font-size:12px;color:#fff;text-shadow:0 1px 4px rgba(20,50,90,.9);margin-top:10px;text-align:center}
+.panel{background:rgba(255,255,255,.93);border:4px solid #fff;border-radius:28px;padding:22px 26px;box-shadow:0 14px 50px rgba(20,60,110,.35);text-align:center;min-width:min(330px,92vw);max-width:92vw;margin:auto}
+.panel h2{font-size:30px;margin-bottom:6px}
+.panel p{font-size:15px;margin-bottom:10px}
+.big{display:block;width:100%;margin-top:9px;padding:11px 18px;border-radius:999px;font-size:17px;font-weight:700;background:#e6f2fc;border:2.5px solid #fff;box-shadow:0 3px 0 #bcd6ee}
+.big.main{background:var(--sun);color:#fff;box-shadow:0 4px 0 #d8860c;text-shadow:0 1px 2px rgba(0,0,0,.2)}
+.big:active{transform:translateY(2px)}
+#pause,#clear{background:rgba(30,70,120,.28)}
+#clear{background:transparent;justify-content:flex-end}
+#clear .panel{margin:0 auto max(2vh,8px);padding:14px 24px}
+@media (orientation:landscape) and (max-height:620px){#clear{justify-content:center}#clear .panel{margin:auto max(14px,env(safe-area-inset-right)) auto auto;min-width:0;width:290px}#clear .panel p{font-size:13px}}
+@media (max-width:620px){#cpPill{top:calc(max(12px,env(safe-area-inset-top)) + 60px)}#toast{top:26%}}
+#loading{background:#bfe0f7;font-size:20px;font-weight:700}
+@media (max-height:520px){.logo h1{font-size:13vh}.logo p{display:none}.card small{display:none}.card{padding:8px 14px}.keys{display:none}.panel{padding:12px 20px}.big{margin-top:6px;padding:7px 14px}.panel h2{font-size:22px}}
+@media (max-width:620px){.card{flex:1 1 100%;max-width:400px;padding:9px 16px}.card small{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="stagePill" class="pill"><b id="stageNo">STAGE 01</b><span id="stageName">SNOWY PLAYGROUND</span></div>
+  <div id="cpPill" class="pill"></div>
+  <button id="pauseBtn" class="pill" aria-label="ポーズ">II</button>
+  <div id="toast" class="pill"></div>
+  <div id="hint" class="pill"></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="dashBtn" class="tbtn">ダッシュ</button>
+  <button id="jumpBtn" class="tbtn">ジャンプ</button>
+</div>
+
+<div id="fade"></div>
+
+<div id="title" class="screen hidden">
+  <div class="logo"><h1>PENGUIN<br><span>BOUNCE</span></h1><p>JUST KEEP BOUNCING!</p></div>
+  <div style="width:100%;display:flex;flex-direction:column;align-items:center">
+    <div class="cards" id="cards"></div>
+    <div class="keys" id="keys">移動 WASD / 矢印　ジャンプ Space（長押しで高く）　走る Shift　再開 R　ポーズ Esc　視点 ドラッグ</div>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="panel">
+    <h2>ひとやすみ</h2>
+    <button class="big main" id="bResume">つづける</button>
+    <button class="big" id="bCp">チェックポイントから</button>
+    <button class="big" id="bRestart">さいしょから</button>
+    <button class="big" id="bSelect">ステージをえらぶ</button>
+    <button class="big" id="bSound">音：ON</button>
+    <button class="big" id="bQuality">画質：じどう</button>
+  </div>
+</div>
+
+<div id="clear" class="screen hidden">
+  <div class="panel">
+    <h2 id="clearTitle">STAGE CLEAR!</h2>
+    <p id="clearInfo"></p>
+    <button class="big main" id="bNext">次のステージへ</button>
+    <button class="big" id="bAgain">もう一度あそぶ</button>
+    <button class="big" id="bSelect2">ステージをえらぶ</button>
+  </div>
+</div>
+
+<div id="loading" class="screen">ゆきやまを じゅんび中…</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+/*__JS__*/
+</script>
+</body>
+</html>
