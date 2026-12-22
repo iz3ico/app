@@ -69,6 +69,12 @@ const COLORS=[
  ['ブラック','#17171c',[0.045,0.045,0.06]],
 ];
 let colorIndex=0;
+// pigment reflectance in four bands; averaging their absorbance mixes like paint
+const PIG=[[.60,.18,.36,.99],[.84,.07,.17,.50],[.86,.29,.05,.12],[.95,.86,.46,.03],[.62,.92,.56,.03],
+  [.03,.68,.92,.99],[.03,.18,.68,.99],[.10,.03,.12,.90],[.22,.80,.36,.05],[1,1,1,1],[.06,.045,.045,.045]];
+const ABS=PIG.map(p=>p.map(v=>-Math.log(Math.max(.03,Math.min(.99,v)))));
+const WHITE=9;
+const rgbOf=a=>[Math.exp(-a[3]),(Math.exp(-a[1])+Math.exp(-a[2]))/2,Math.exp(-a[0])];
 
 /* ---------- GL helpers ---------- */
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
@@ -326,7 +332,7 @@ void main(){
 const inkFS=`#version 300 es
 precision highp float;
 uniform sampler2D uNoise;
-uniform vec3 uColor; uniform float uWhite,uSeed,uCamZ;
+uniform vec4 uAbs,uAbsMix; uniform float uWhite,uWhiteMix,uBlend,uSeed,uCamZ;
 in vec3 vN,vP; in vec2 vUv; in float vTau; flat in int vPart;
 layout(location=0) out vec4 o0;
 layout(location=1) out vec4 o1;
@@ -353,17 +359,14 @@ void main(){
   float nl=dot(n,L)*.5+.5;
   float spec=pow(max(dot(n,normalize(L+V)),0.),28.);
   float fres=pow(1.-nv,3.);
-  vec3 col;
-  if(uWhite>.5){
-    col=mix(vec3(.52,.59,.74),vec3(1.04),smoothstep(.1,.8,nl))+spec*.15;
-    tau*=1.5;
-  }else{
-    col=mix(pow(uColor,vec3(1.9))*.66+uColor*.06,uColor*1.08+vec3(.05),smoothstep(.12,.95,nl));
-    col+=vec3(spec*.16)+uColor*fres*.12;
-  }
-  float w=tau*exp(vP.z*13.);
-  o0=vec4(col*w,w);
-  o1=vec4(tau,tau*uWhite,0.,0.);
+  // stirred ink turns into the common colour, streak by streak like marbling
+  float t=smoothstep(-.25,.25,uBlend*1.6-.3-texture(uNoise,uv*vec2(2.,.45)+off*2.3).g);
+  vec4 ab=mix(uAbs,uAbsMix,t); float wf=mix(uWhite,uWhiteMix,t);
+  float L1=clamp(smoothstep(.12,.95,nl)+spec*.3+fres*.12,0.,1.);
+  tau*=1.+.5*wf;
+  float w=tau*exp(vP.z*8.)*(1.-wf);
+  o0=ab*w;
+  o1=vec4(tau,tau*wf,w,tau*L1);
 }`;
 
 /* ---------- studio + tank ---------- */
@@ -495,7 +498,14 @@ vec4 inkAt(vec2 uv,out float T,out float white){
   }
   a+=sa; b+=sb;
   T=b.r; white=b.r>1e-5?clamp(b.g/b.r,0.,1.):0.;
-  return vec4(a.a>1e-7?a.rgb/a.a:vec3(1),T);
+  float L=b.r>1e-5?clamp(b.a/b.r,0.,1.):.5;
+  vec3 base=vec3(1);
+  if(b.b>1e-7){
+    vec4 R=exp(-max(a/b.b,0.));
+    base=vec3(R.a,(R.g+R.b)*.5,R.r);
+  }
+  vec3 lit=mix(pow(base,vec3(1.9))*.66+base*.06, base*1.08+vec3(.05), L);
+  return vec4(mix(lit,mix(vec3(.52,.59,.74),vec3(1.04),L),white*.85),T);
 }
 vec3 applyInk(vec3 bg,vec2 uv,float k){
   float T,white; vec4 c=inkAt(uv,T,white);
@@ -691,9 +701,12 @@ let simTime=0,paused=false,dirty=true,serial=0;
 const rand=(a,b)=>a+Math.random()*(b-a);
 
 let strokes=[],swirl=0,energy=0;
-const mixed={w:0,d:[0,0,0]};   // dye dissolved by stirring
-function calm(){strokes=[];swirl=0;energy=0;mixed.w=0;mixed.d=[0,0,0];}
-function resetAll(){slots.forEach(s=>{s.on=false;s.dying=false;s.rings=[];});pending=[];ripples=[];calm();dirty=true;}
+const mixed={w:0,white:0,sum:[0,0,0,0],fade:1,clearing:false};   // the common colour of stirred ink
+const emptyPool=()=>{Object.assign(mixed,{w:0,white:0,sum:[0,0,0,0],fade:1,clearing:false});};
+const poolAbs=()=>mixed.w>0?mixed.sum.map(v=>v/mixed.w):null;
+const poolWhite=()=>mixed.w+mixed.white>0?mixed.white/(mixed.w+mixed.white):0;
+function calm(){strokes=[];swirl=0;energy=0;mixed.clearing=true;}
+function resetAll(){slots.forEach(s=>{s.on=false;s.dying=false;s.rings=[];});pending=[];ripples=[];calm();emptyPool();dirty=true;}
 const swirlBox=()=>({y:(tank.water+tank.floor)/2,h:(tank.water-tank.floor)/2});
 function stirVel(x,y){
   let u=0,v=0;
@@ -751,7 +764,7 @@ function norm(v){const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2
 function spawn(x,z,depth,ci){
   let s=slots.find(s=>!s.on);
   if(!s){s=slots.reduce((a,b)=>a.born<b.born?a:b);}
-  s.on=true;s.dying=false;s.fade=1;s.mix=0;s.age=0;s.born=++serial;s.col=ci;s.seed=rand(0,100);s.depth=depth;
+  s.on=true;s.dying=false;s.fade=1;s.mix=0;s.blend=0;s.age=0;s.born=++serial;s.col=ci;s.seed=rand(0,100);s.depth=depth;
   s.src=[x,tank.water-.004,z];
   // penetration: deeper taps give a faster, longer lived vortex
   const T=rand(1.25,1.75), R1=rand(.06,.092)*(.8+depth*.55);
@@ -805,11 +818,13 @@ function stepSim(dt){
   strokes=strokes.filter(k=>k.age<2.6);
   swirl*=Math.exp(-dt/3.8);energy*=Math.exp(-dt/1.8);
   if(energy<.004)energy=0;
-  // stirring dissolves a part of every drop into the water
-  for(const s of slots)if(s.on&&!s.dying&&s.age>1.2&&energy>.05){
-    const dm=Math.min(.75-s.mix,energy*dt*.13);if(dm<=0)continue;
-    s.mix+=dm;mixed.w+=dm;
-    COLORS[s.col][2].forEach((c,i)=>mixed.d[i]+=dm*-Math.log(Math.max(c,.07)));
+  if(mixed.clearing){mixed.fade-=dt/1.1;if(mixed.fade<=0)emptyPool();}
+  // stirring blends the colours, and dissolves a part of every drop into the water
+  for(const s of slots)if(s.on&&!s.dying&&s.age>.8&&energy>.05){
+    s.mix=Math.min(.75,s.mix+energy*dt*.13);
+    const db=Math.min(1-s.blend,energy*dt*.34);if(db<=0)continue;
+    s.blend+=db;
+    if(s.col===WHITE)mixed.white+=db;else{mixed.w+=db;ABS[s.col].forEach((v,i)=>mixed.sum[i]+=db*v);}
   }
   // falling droplets
   pending=pending.filter(p=>{p.t+=dt;if(p.t>=p.dur){spawn(p.x,p.z,p.depth,p.col);return false;}return true;});
@@ -904,7 +919,9 @@ function render(){
       if(share<=0)continue;
       gl.uniform2i(inkP.u.uOrigin,(s.i%COLS)*N,((s.i/COLS)|0)*N);
       gl.uniform1f(inkP.u.uAge,s.age);gl.uniform1f(inkP.u.uFade,Math.max(0,s.fade)*share*(1-.25*s.mix));gl.uniform1f(inkP.u.uMix,s.mix);gl.uniform1f(inkP.u.uSeed,s.seed);
-      const c=COLORS[s.col][2];gl.uniform3f(inkP.u.uColor,c[0],c[1],c[2]);gl.uniform1f(inkP.u.uWhite,s.col===9?1:0);
+      const own=ABS[s.col], pa=poolAbs()||own, white=s.col===WHITE?1:0;
+      gl.uniform4fv(inkP.u.uAbs,own);gl.uniform4fv(inkP.u.uAbsMix,pa);gl.uniform1f(inkP.u.uWhite,white);
+      gl.uniform1f(inkP.u.uWhiteMix,mixed.w+mixed.white>0?poolWhite():white);gl.uniform1f(inkP.u.uBlend,s.blend);
       const near=!layer&&rank<fineCount, mesh=near?fine:coarse;
       gl.uniform1i(inkP.u.uSub,near?2:1);gl.bindVertexArray(mesh.vao);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0);
       gl.uniform1i(inkP.u.uSub,0);gl.bindVertexArray(rest.vao);gl.drawElements(gl.TRIANGLES,rest.count,gl.UNSIGNED_INT,0);
@@ -921,7 +938,7 @@ function render(){
   gl.useProgram(compP.p);setCommon(compP);gl.bindVertexArray(emptyVao);
   [bgTex,resTex[0],resTex[1],softTex[0],softTex[1]].forEach((t,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);});
   gl.uniform1i(compP.u.uBg,0);gl.uniform1i(compP.u.uA0,1);gl.uniform1i(compP.u.uA1,2);gl.uniform1i(compP.u.uS0,3);gl.uniform1i(compP.u.uS1,4);
-  const blur=1.15*(1+.6*Math.min(1,mixed.w/1.5));gl.uniform2f(compP.u.uSoftPx,blur/sw,blur/sh_);
+  const blur=1.15*(1+.6*Math.min(1,(mixed.w+mixed.white)/1.5));gl.uniform2f(compP.u.uSoftPx,blur/sw,blur/sh_);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(compP.u.uTime,simTime);
   const rip=new Float32Array(40);ripples.forEach((r,i)=>rip.set(r,i*4));gl.uniform4fv(compP.u.uRip,rip);
@@ -935,9 +952,14 @@ function render(){
   const gw=new Float32Array(32),gc=new Float32Array(24);
   slots.filter(s=>s.on&&s.rings.length!==undefined).sort((a,b)=>b.born-a.born).slice(0,8).forEach((s,i)=>{
     gw.set([s.src[0]+.06,s.src[2]+.02,.07+.05*Math.min(1,s.age/3),Math.max(0,s.fade)*Math.min(1,s.age/1.5)],i*4);
-    gc.set(COLORS[s.col][2],i*3);
+    const pa=poolAbs(), k=pa?s.blend:0;
+    gc.set(k>0?rgbOf(ABS[s.col].map((v,j)=>v+(pa[j]-v)*k)):COLORS[s.col][2],i*3);
   });
-  if(mixed.w>0){const d=mixed.d.map(v=>v/mixed.w),lo=Math.min(...d),hi=Math.max(...d),k=1.25/Math.max(.45,hi-lo*.8);const c=d.map(v=>Math.exp(-(v-lo*.8)*k));gl.uniform4f(compP.u.uTint,c[0],c[1],c[2],.29*(1-Math.exp(-mixed.w/2.6)));}
+  const amount=mixed.w+mixed.white;
+  if(amount>0){
+    const wf=poolWhite(), c=rgbOf(poolAbs()||ABS[WHITE]).map(v=>{const x=v+(1-v)*wf*.85;return x+(1-x)*.12;});
+    gl.uniform4f(compP.u.uTint,c[0],c[1],c[2],.40*(1-Math.exp(-amount/2.2))*mixed.fade);
+  }
   else gl.uniform4f(compP.u.uTint,1,1,1,0);
   gl.uniform1f(compP.u.uStirE,energy);
   gl.uniform4fv(compP.u.uGlow,gw);gl.uniform3fv(compP.u.uGlowCol,gc);
@@ -1053,7 +1075,7 @@ window.__ink={
   step(n=1,dt=1/30){for(let i=0;i<n;i++)stepSim(dt);},
   draw(){render();},
   drop,pick,stir:stirPath,
-  state(){return {slots:slots.filter(s=>s.on).length,shape,strokes:strokes.length,swirl:+swirl.toFixed(2),energy:+energy.toFixed(2),mixed:+mixed.w.toFixed(2),err:gl.getError()};}
+  state(){return {slots:slots.filter(s=>s.on).length,shape,strokes:strokes.length,swirl:+swirl.toFixed(2),energy:+energy.toFixed(2),mixed:+(mixed.w+mixed.white).toFixed(2),tint:poolAbs()&&rgbOf(poolAbs()).map(v=>+v.toFixed(2)),err:gl.getError()};}
 };
 })();
 </script>
