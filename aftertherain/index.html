@@ -112,6 +112,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 const $ = id => document.getElementById(id);
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2, PI = Math.PI;
@@ -158,7 +159,7 @@ renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = +(QS.get('exp') || 0.82);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.autoUpdate = true;   // each light's shadow decides for itself (static scene: shadows render only when a light moves)
 const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
@@ -263,48 +264,62 @@ const BODY = {
     c=mix(c,c*vec3(.75,.7,.62),smoothstep(.55,.85,fbmv(p*2.5+4.,vec2(2.5),4))*.55);
     h=.6+.2*n2+.1*n3-.25*pore; r=.84+.08*n3;
   }`,
-  // lime plaster render with repairs, cracks and patches where it has fallen off (2 m tile)
+  // lime plaster render with repairs, hairline cracks, and a few patches where it has fallen off (2 m tile)
   plaster: `void M(vec2 p, out vec3 c, out float r, out float h){
-    float n=fbmv(p*4.,vec2(4.),5), n2=fbmv(p*30.,vec2(30.),4), n3=fbmv(p*120.,vec2(120.),3);
-    float patchm=smoothstep(.62,.66,fbmv(p*2.+7.,vec2(2.),5));
+    float n=fbmv(p*4.,vec2(4.),5), n2=fbmv(p*30.,vec2(30.),4), n3=fbmv(p*120.,vec2(120.),3), n4=fbmv(p*300.,vec2(300.),2);
+    float pf=fbmv(p*2.+7.,vec2(2.),5)+.08*n2;
+    float patchm=smoothstep(.695,.705,pf);
+    float rim=smoothstep(.67,.695,pf)*(1.-patchm);
     float repair=smoothstep(.58,.6,fbmv(p*3.+2.,vec2(3.),4))*(1.-patchm);
-    vec3 pl=mix(vec3(.58,.54,.46),vec3(.68,.63,.54),n)*(.9+.12*n2+.06*n3);
-    pl=mix(pl,pl*vec3(1.04,1.0,.95),repair*.6);
-    // exposed rubble under the fallen render
-    vec2 v=vor(p*vec2(16.,22.),vec2(16.,22.)); float st=smoothstep(.0,.12,v.y-v.x);
-    vec3 rub=mix(vec3(.30,.27,.22),vec3(.50,.45,.36),h12(floor(p*vec2(16.,22.))))*(.5+.5*st);
-    float crack=smoothstep(.012,.0,abs(fbmv(p*5.+1.3,vec2(5.),5)-.5))*smoothstep(.5,.62,fbmv(p*3.+9.,vec2(3.),3));
-    c=mix(pl,rub,patchm); c*=1.-crack*.5;
-    float edge=smoothstep(.6,.64,fbmv(p*2.+7.,vec2(2.),5))-patchm;
-    h=mix(.7+.1*n2+.06*n3,.25*st,patchm)-crack*.3+edge*.1; r=.9+.05*n3;
+    vec3 pl=mix(vec3(.58,.54,.46),vec3(.68,.63,.54),n)*(.9+.12*n2+.05*n3+.04*n4);
+    pl=mix(pl,pl*vec3(1.05,1.01,.95),repair*.5);
+    // rubble stone and lime mortar under the fallen render, close in tone
+    vec2 v=vor(p*vec2(14.,20.),vec2(14.,20.)); float st=smoothstep(.0,.2,v.y-v.x);
+    vec3 rub=mix(vec3(.42,.38,.31),vec3(.55,.50,.41),h12(floor(p*vec2(14.,20.))))*(.82+.18*st)*(.85+.25*n3);
+    float crack=smoothstep(.008,.0,abs(fbmv(p*5.+1.3,vec2(5.),5)-.5))*smoothstep(.55,.66,fbmv(p*3.+9.,vec2(3.),3));
+    c=mix(pl,rub,patchm); c*=1.-crack*.35; c*=1.-rim*.12;
+    h=mix(.72+.08*n2+.05*n3+.03*n4,.22+.18*st,patchm)-crack*.25+rim*.05; r=.9+.05*n3;
   }`,
-  // granite setts (pavés) in rows across the street, 2 m tile: 16 rows, ~12 stones per row, domed and worn
+  // granite setts (pavés) in rows across the street, 2 m tile: 16 wavy rows, 11-13 stones per row of uneven width,
+  // each stone its own size, tilt, wear, chipped corners and colour; grit and fine gravel in the joints
   setts: `void M(vec2 p, out vec3 c, out float r, out float h){
-    float rows=p.y*16.; float rid=floor(rows); float fy=fract(rows);
+    float rows=p.y*16.+.16*sin(p.x*6.2832*2.+.7)+.08*sin(p.x*6.2832*5.+2.1);
+    float rf=floor(rows); float rid=mod(rf,16.); float fy=fract(rows);
     float nb=11.+floor(h12(vec2(rid,1.3))*3.);
-    float xb=fract(p.x+h12(vec2(rid,5.1)))*nb; float bid=floor(xb); float fx=fract(xb);
-    vec2 cid=vec2(bid,rid);
-    // jitter the stone edges so the courses are not ruled lines
+    float xb=fract(p.x+h12(vec2(rid,5.1)))*nb;
+    float bid=floor(xb);
+    float jl=(h12(vec2(mod(bid,nb),rid+.5))-.5)*.6; if(xb<bid+jl){ bid-=1.; jl=(h12(vec2(mod(bid,nb),rid+.5))-.5)*.6; }
+    float jr=(h12(vec2(mod(bid+1.,nb),rid+.5))-.5)*.6;
+    float L=bid+jl, Rr=bid+1.+jr; float wdt=Rr-L; float fx=(xb-L)/wdt;
+    vec2 cid=vec2(mod(bid,nb),rid);
     vec2 q=vec2(fx,fy)*2.-1.;
-    vec2 sz=vec2(1.,1.)-vec2(.08+.16*h12(cid+1.),.10+.14*h12(cid+2.));
-    q+=vec2(h12(cid+3.)-.5,h12(cid+4.)-.5)*.2;
-    float ang=(h12(cid+8.)-.5)*.25; q=mat2(cos(ang),-sin(ang),sin(ang),cos(ang))*q;
-    q+=vec2(fbmv(p*24.+cid,vec2(24.),2)-.5,fbmv(p*24.+cid+5.,vec2(24.),2)-.5)*.35;
-    float sq=pow(pow(abs(q.x)/sz.x,4.)+pow(abs(q.y)/sz.y,4.),.25);   // superellipse: rounded rectangle
-    float wob=fbmv(p*60.,vec2(60.),3);
-    float stone=smoothstep(1.02,.86,sq+wob*.12);
-    float dome=sqrt(max(0.,1.-sq*sq*.85));
-    float n=fbmv(p*30.+cid,vec2(30.),4), n2=fbmv(p*130.,vec2(130.),3);
+    // the gap is about 1.2 cm whatever the stone size
+    float gx=.15/wdt, gy=.16;
+    vec2 sz=vec2(1.-gx*(.6+.8*h12(cid+1.)),1.-gy*(.6+.8*h12(cid+2.)));
+    q+=vec2(h12(cid+3.)-.5,h12(cid+4.)-.5)*.14;
+    float ang=(h12(cid+8.)-.5)*.3; q=mat2(cos(ang),-sin(ang),sin(ang),cos(ang))*q;
+    q+=vec2(fbmv(p*26.+cid,vec2(26.),3)-.5,fbmv(p*26.+cid+5.,vec2(26.),3)-.5)*.32;
+    float ex=2.6+2.2*h12(cid+9.);
+    float sq=pow(pow(abs(q.x)/sz.x,ex)+pow(abs(q.y)/sz.y,ex),1./ex);
+    // chipped corners and edges
+    float chip=smoothstep(.62,.8,fbmv(p*70.+cid*3.,vec2(70.),3))*.22;
+    float stone=smoothstep(1.03,.86,sq+chip);
+    float dome=sqrt(max(0.,1.-pow(sq,2.4)*.9));
+    float n=fbmv(p*30.+cid,vec2(30.),4), n2=fbmv(p*130.,vec2(130.),3), n3=fbmv(p*330.,vec2(330.),2);
     float t=h12(cid+.7);
-    vec3 a=mix(vec3(.25,.25,.26),vec3(.40,.38,.35),t);
-    a=mix(a,vec3(.30,.24,.19),smoothstep(.75,.95,h12(cid+5.))*.8);     // rusty-brown stones
-    a=mix(a,vec3(.20,.22,.25),smoothstep(.8,1.,h12(cid+6.))*.7);        // blue-grey stones
-    a*=.8+.3*n; a*=.9+.18*n2;
-    a*=mix(.7,1.08,smoothstep(.2,.9,dome));                                // polished crowns
-    vec3 grit=vec3(.10,.09,.075)*(.7+.6*n2);
+    vec3 a=mix(vec3(.24,.24,.25),vec3(.41,.39,.36),t);
+    a=mix(a,vec3(.31,.25,.20),smoothstep(.72,.95,h12(cid+5.))*.85);
+    a=mix(a,vec3(.20,.22,.25),smoothstep(.8,1.,h12(cid+6.))*.75);
+    a=mix(a,vec3(.47,.45,.42),smoothstep(.9,1.,h12(cid+11.))*.6);
+    // granite speckle: feldspar and mica grains
+    vec2 gv=vor(p*420.,vec2(420.)); float gr=smoothstep(.25,.05,gv.x);
+    a*=.85+.3*n; a*=.9+.16*n2; a=mix(a,a*mix(.55,1.45,h12(floor(p*420.))),gr*.45);
+    a*=mix(.62,1.0,smoothstep(.2,.9,dome)); a*=.82;
+    vec3 grit=mix(vec3(.12,.11,.09),vec3(.24,.22,.18),smoothstep(.35,.8,n3))*(.75+.5*n2);
     c=mix(grit,a,stone);
-    h=stone*(.38+.5*dome+.06*n2)*(.85+.3*t)+(1.-stone)*.05*n2;
-    r=mix(.95,.62+.2*n2-.18*dome,stone);
+    float sink=.78+.34*h12(cid+12.);
+    h=stone*(.34+.52*dome*sink+.05*n2+.02*n3)+(1.-stone)*(.03+.06*n3);
+    r=mix(.96,.6+.22*n2-.2*dome,stone);
   }`,
   // large granite flags for the edge strip and the central gutter (2 m tile, 4 x 5 slabs)
   flag: `void M(vec2 p, out vec3 c, out float r, out float h){
@@ -329,6 +344,17 @@ const BODY = {
     c=vec3(.34,.25,.17)*(.7+.4*g)*(.88+.16*rings)*(.85+.3*h12(vec2(id,2.)));
     float gap=smoothstep(.035,.0,fr)+smoothstep(.965,1.,fr);
     c*=1.-gap*.7; h=.6+.25*g-.5*gap; r=.62+.2*g;
+  }`,
+  // old painted wood (doors): several coats of gloss paint over grain, chipped and worn at the edges, brush marks
+  paint: `void M(vec2 p, out vec3 c, out float r, out float h){
+    float g=fbmv(vec2(p.x*60.,p.y*5.),vec2(60.,5.),4), br=fbmv(vec2(p.x*3.,p.y*140.),vec2(3.,140.),3);
+    float n=fbmv(p*6.,vec2(6.),5), n2=fbmv(p*40.,vec2(40.),3);
+    float chip=smoothstep(.69,.72,fbmv(p*10.+3.,vec2(10.),5))*smoothstep(.3,.6,fbmv(p*40.,vec2(40.),3));
+    vec3 paintc=vec3(.62)*(.9+.08*n+.04*br);
+    vec3 wood=vec3(.30,.22,.15)*(.7+.5*g);
+    c=mix(paintc,wood/.62*.62,chip*.85);
+    c*=1.-.12*smoothstep(.5,.8,fbmv(p*vec2(3.,1.)+5.,vec2(3.,1.),4));
+    h=.6+.05*g*(1.-chip)+.03*br-.25*chip+.04*n2; r=mix(.38+.1*n2,.8,chip);
   }`,
   // painted louvred shutter (persienne): 1 m tile, 16 slats, paint worn on the slat edges
   louvre: `void M(vec2 p, out vec3 c, out float r, out float h){
@@ -367,7 +393,7 @@ const BODY = {
 };
 async function buildTextures() {
   const S = Q.tex;
-  const list = [['ashlar', 1.3, S], ['smooth', .7, S / 2], ['plaster', 1.0, S], ['setts', 1.6, S], ['flag', 1.0, S / 2], ['wood', 1.0, S / 2], ['louvre', 1.6, S / 4], ['zinc', .8, S / 4], ['slate', 1.0, S / 2], ['iron', .5, S / 8]];
+  const list = [['ashlar', 1.3, S], ['smooth', .7, S / 2], ['plaster', 1.0, S], ['setts', 2.6, S], ['flag', 1.0, S / 2], ['wood', 1.0, S / 2], ['paint', .6, S / 2], ['louvre', 1.6, S / 4], ['zinc', .8, S / 4], ['slate', 1.0, S / 2], ['iron', .5, S / 8]];
   for (let i = 0; i < list.length; i++) {
     const [k, b, sz] = list[i];
     TEX[k] = bakeMaterial(BODY[k], sz, b);
@@ -551,6 +577,26 @@ function patchMat(mat, o = {}) {
         #endif
         w4=modelMatrix*w4; vWP=w4.xyz; vWN=normalize(mat3(modelMatrix)*nn); }`);
     sh.fragmentShader = defs + `uniform float uTime, uWetV, uPorous, uStreak, reflOn; uniform sampler2D tRefl; uniform mat4 reflM; uniform vec3 uLP[NL]; uniform vec3 uLC[NL]; varying vec3 vWP; varying vec3 vWN;\n${GLSL_WORLD}\n${GLSL_FIELD}\n` + sh.fragmentShader
+      .replace('#include <map_fragment>', `
+      #if defined(ATR_FLOOR) && defined(ATR_AO)
+      // parallax occlusion: march the view ray down through the stone heights so the setts stand up and hide the joints behind them
+      vec2 aUV=vMapUv;
+      { vec3 Vw=cameraPosition-vWP; float dist=length(Vw); Vw/=dist;
+        float sc=${f3(LITE ? .009 : .011)}*smoothstep(22.,5.,dist);
+        if(sc>.0005){
+          vec2 dx=dFdx(vMapUv), dy=dFdy(vMapUv);
+          vec2 dir=-Vw.xz/max(Vw.y,.18)*sc;
+          const int N=${LITE ? 8 : 16}; float st=1./float(N);
+          vec2 uv=vMapUv, puv=uv; float cur=1., pcur=1.; float hh=textureGrad(normalMap,uv,dx,dy).a, ph=hh;
+          for(int i=0;i<N;i++){ if(cur<=hh) break; puv=uv; pcur=cur; ph=hh; cur-=st; uv+=dir*st; hh=textureGrad(normalMap,uv,dx,dy).a; }
+          float a0=pcur-ph, a1=hh-cur; float k=a0/max(a0+a1,1e-4);
+          aUV=mix(puv,uv,clamp(k,0.,1.));
+        }
+      }
+      #define vMapUv aUV
+      #define vNormalMapUv aUV
+      #endif
+      #include <map_fragment>`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 aN=normalize(vWN+vec3(0.,1e-5,0.)); float aUp=max(aN.y,0.);
       float aFill=0., aWet=0., aPud=0.; vec2 aRip=vec2(0.);
@@ -662,13 +708,15 @@ function buildMaterials() {
   M.gutter = tile(stdMat(TEX.flag, { color: C3(.62, .62, .64) }, { floor: true, gutter: true, porous: 1 }), 1.2);
   M.curb = tile(stdMat(TEX.flag, { color: C3(.9, .9, .9) }, { porous: .8, wetV: .9 }), 1.2);
   // painted wood (doors) and shutters
-  M.wood = [C3(.28, .48, .38), C3(.62, .26, .22), C3(1.1, 1.0, .9), C3(.32, .42, .55), C3(.45, .45, .42)].map(c => tile(stdMat(TEX.wood, { color: c }, { porous: .3, wetV: .5 }), 1));
-  M.louvre = [C3(.42, .5, .58), C3(.46, .56, .46), C3(.86, .82, .72), C3(.5, .36, .26), C3(.3, .38, .34)].map(c => tile(stdMat(TEX.louvre, { color: c }, { porous: .3, wetV: .5 }), 1));
+  M.wood = [C3(.28, .48, .38), C3(.62, .26, .22), C3(1.1, 1.0, .9), C3(.32, .42, .55), C3(.45, .45, .42)].map(c => tile(stdMat(TEX.paint, { color: c }, { porous: .3, wetV: .5 }), 1.2));
+  M.louvre = [C3(.42, .5, .58), C3(.46, .56, .46), C3(.86, .82, .72), C3(.5, .36, .26), C3(.3, .38, .34)].map(c => tile(stdMat(TEX.paint, { color: c }, { porous: .3, wetV: .5 }), .8));
+  M.louvreT = M.louvre.map(m => tile(stdMat(TEX.louvre, { color: m.color.clone() }, { porous: .3, wetV: .5 }), 1));
   M.frame = [C3(.86, .84, .78), C3(.55, .58, .56)].map(c => tile(stdMat(TEX.wood, { color: c, roughness: .8 }, { porous: .25, wetV: .4 }), 1));
   M.zinc = tile(stdMat(TEX.zinc, { metalness: .6, roughness: 1 }, { porous: .1, wetV: .7 }), 2);
   M.zincD = tile(stdMat(TEX.zinc, { metalness: .6, roughness: 1, side: THREE.DoubleSide }, { porous: .1, wetV: .7 }), 2);
   M.slate = tile(stdMat(TEX.slate, {}, { porous: .2, wetV: .9 }), 2);
   M.iron = tile(stdMat(TEX.iron, { metalness: .55 }, { porous: .15, wetV: .6 }), 1);
+  M.ironL = tile(stdMat(TEX.iron, { metalness: .55 }, { porous: .15, wetV: .6 }), 1);
   M.brass = patchMat(new THREE.MeshStandardMaterial({ color: C3(.75, .55, .3), metalness: 1, roughness: .3 }), { wetV: 0 });
   M.chrome = patchMat(new THREE.MeshStandardMaterial({ color: C3(.7, .7, .72), metalness: 1, roughness: .25 }), { wetV: 0 });
   M.rubber = patchMat(new THREE.MeshStandardMaterial({ color: C3(.02, .02, .022), roughness: .55 }), { wetV: .8, porous: .2 });
@@ -716,7 +764,16 @@ function addGeo(g, mat, m4, keepUV = false) {
 const LM = (u, v, w, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _e.set(rx, ry, rz); _q.setFromEuler(_e); return new THREE.Matrix4().compose(V3(u, v, w), _q.clone(), V3(sx, sy, sz)); };
 const put = (geo, mat, F, Lm, keepUV) => addGeo(geo, mat, F ? F.clone().multiply(Lm) : Lm, keepUV);
 // axis-aligned box in a frame, from its min/max corners
-function fbox(F, mat, u0, u1, v0, v1, w0, w1) { put(UNIT, mat, F, LM((u0 + u1) / 2, (v0 + v1) / 2, (w0 + w1) / 2, 0, 0, 0, Math.abs(u1 - u0), Math.abs(v1 - v0), Math.abs(w1 - w0))); }
+// stone, wood and painted parts get softly rounded (worn) edges; iron and hidden parts stay plain boxes
+let ROUND = null;
+function fbox(F, mat, u0, u1, v0, v1, w0, w1, r) {
+  const sx = Math.abs(u1 - u0), sy = Math.abs(v1 - v0), sz = Math.abs(w1 - w0), c = LM((u0 + u1) / 2, (v0 + v1) / 2, (w0 + w1) / 2);
+  if (!ROUND) ROUND = new Set([...M.smooth, M.plinth, M.curb, ...M.wood, ...M.louvre, ...M.frame, ...M.terra, M.wicker]);
+  if (r === undefined) r = ROUND.has(mat) ? Math.min(.022, Math.min(sx, sy, sz) * .3) : 0;
+  if (LITE && r < .02) r = 0;   // phones: only the big stones stay rounded
+  if (r < .003 || Math.min(sx, sy, sz) < .012) { put(UNIT, mat, F, c.multiply(LM(0, 0, 0, 0, 0, 0, sx, sy, sz))); return; }
+  put(new RoundedBoxGeometry(sx, sy, sz, 1, r), mat, F, c);
+}
 // cylinder between two local points
 const CYL = {};
 function cylGeo(seg, open = false) { const k = seg + (open ? 'o' : ''); return CYL[k] || (CYL[k] = new THREE.CylinderGeometry(1, 1, 1, seg, 1, open)); }
@@ -736,7 +793,7 @@ function flushGeo() {
     for (const [, gl] of chunks) {
       const merged = mergeGeometries(gl, false); if (!merged) { console.warn('merge failed', mat); continue; }
       merged.computeBoundingSphere();
-      const mesh = new THREE.Mesh(merged, mat); mesh.castShadow = !mat.transparent && mat !== M.bulb; mesh.receiveShadow = true;
+      const mesh = new THREE.Mesh(merged, mat); mesh.castShadow = !mat.transparent && mat !== M.bulb && mat !== M.ironL; mesh.receiveShadow = true;
       if (!(mat.userData.o && mat.userData.o.floor)) mesh.layers.enable(1);
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       scene.add(mesh);
@@ -952,11 +1009,10 @@ function windowUnit(F, wd, depth, lit, shutM, trimM, h) {
     for (const sd of [-1, 1]) {
       const hu = sd < 0 ? u0 : u1;   // hinge on the outer edge of the opening
       let ang = mode === 0 ? PI - .08 : mode === 1 ? rr(1.2, 2.2) : 0;
-      if (mode === 2) { put(UNIT, shutM, F, LM(cu + sd * lw / 2, v0 + sh / 2, -.06, 0, 0, 0, lw - .01, sh, .035)); continue; }
+      if (mode === 2) { shutterLeaf(F.clone().multiply(LM(hu, v0, -.06)), -sd, lw - .01, sh, shutM); continue; }
       // rotate the leaf about the vertical hinge: closed leaf lies toward the centre; angle opens outward
       const dir = -sd; const a = ang * (sd < 0 ? -1 : 1);
-      const m = LM(hu, v0 + sh / 2, .02).multiply(LM(0, 0, 0, 0, a, 0)).multiply(LM(dir * lw / 2, 0, 0, 0, 0, 0, lw, sh, .035));
-      put(UNIT, shutM, F, m);
+      shutterLeaf(F.clone().multiply(LM(hu, v0, .02)).multiply(LM(0, 0, 0, 0, a, 0)), dir, lw, sh, shutM);
     }
   }
   if (wd.ground && R() < .6) {
@@ -972,30 +1028,30 @@ function doorUnit(F, o, doorM, trimM, h, wallM) {
   const sw = .2;
   for (let v = 0; v < o.spring; v += .38) { fbox(F, trimM, u0 - sw, u0, v, Math.min(v + .36, o.spring), 0, .04); fbox(F, trimM, u1, u1 + sw, v, Math.min(v + .36, o.spring), 0, .04); }
   const nv = o.kind === 'carr' ? 15 : 11;
-  for (let i = 0; i < nv; i++) {
-    const a0 = PI - i / nv * PI, a1 = PI - (i + 1) / nv * PI, am = (a0 + a1) / 2;
-    const key = i === Math.floor(nv / 2); const len = key ? .34 : .26;
-    const cx = o.cu + Math.cos(am) * (r + len / 2), cy = o.spring + Math.sin(am) * (r + len / 2);
-    put(UNIT, trimM, F, LM(cx, cy, key ? .05 : .025, 0, 0, am - PI / 2, (r + len / 2) * (PI / nv) * .96, len, key ? .1 : .05));
-  }
+  voussoirs(F, trimM, o.cu, o.spring, r, nv, .26, .34, .045, .1);
   // leaves (fill up to the spring line), panels, and the fanlight above
   const lw = o.w / 2;
   for (const sd of [-1, 1]) {
     const a = o.cu + sd * lw / 2;
-    fbox(F, doorM, a - lw / 2 + .01, a + lw / 2 - .01, 0, o.spring, dz - .06, dz);
-    const rows = o.kind === 'carr' ? 4 : 3;
-    for (let i = 0; i < rows; i++) {
-      const v0 = .25 + i * (o.spring - .4) / rows, v1 = v0 + (o.spring - .4) / rows - .12;
-      fbox(F, doorM, a - lw / 2 + .12, a + lw / 2 - .12, v0, v1, dz, dz + .025);
-      fbox(F, doorM, a - lw / 2 + .16, a + lw / 2 - .16, v0 + .04, v1 - .04, dz + .02, dz + .04);
-    }
+    const x0 = a - lw / 2 + .008, x1 = a + lw / 2 - .008, top = o.spring - .1;
+    fbox(F, doorM, x0, x1, 0, top, dz - .06, dz - .012, .006);                   // the leaf's back board
+    const sw = .13, rails = o.kind === 'carr' ? [0, .26, 1.0, 1.85, top] : [0, .24, .95, 1.62, top];
+    fbox(F, doorM, x0, x0 + sw, 0, top, dz - .015, dz + .012); fbox(F, doorM, x1 - sw, x1, 0, top, dz - .015, dz + .012);   // stiles
+    rails.forEach((v, i) => { const h0 = i === 0 ? 0 : i === rails.length - 1 ? top - .14 : v - .07, h1 = i === 0 ? .24 : i === rails.length - 1 ? top : v + .07; if (h1 > h0) fbox(F, doorM, x0 + sw - .01, x1 - sw + .01, h0, h1, dz - .015, dz + .012); });
+    for (let i = 0; i < rails.length - 1; i++) { const p0 = i === 0 ? .24 : rails[i] + .07, p1 = i + 1 === rails.length - 1 ? top - .14 : rails[i + 1] - .07; if (p1 - p0 < .15) continue;
+      // raised and fielded panel with a bead moulding around it
+      fbox(F, doorM, x0 + sw + .015, x1 - sw - .015, p0 + .015, p1 - .015, dz - .02, dz + .004, .012);
+      fbox(F, doorM, x0 + sw + .06, x1 - sw - .06, p0 + .06, p1 - .06, dz - .01, dz + .016, .02);
+      for (const [a0, a1, b0, b1] of [[x0 + sw, x1 - sw, p0, p0 + .016], [x0 + sw, x1 - sw, p1 - .016, p1], [x0 + sw, x0 + sw + .016, p0, p1], [x1 - sw - .016, x1 - sw, p0, p1]]) fbox(F, doorM, a0, a1, b0, b1, dz - .015, dz + .02, .007); }
+    // hinges and a lock plate
+    for (const v of [.35, top - .45]) fbox(F, M.iron, sd < 0 ? x0 - .005 : x1 - .16, sd < 0 ? x0 + .16 : x1 + .005, v, v + .035, dz + .012, dz + .02, 0);
     // knob
     put(new THREE.SphereGeometry(1, 10, 8), M.brass, F, LM(o.cu + sd * .09, 1.05, dz + .07, 0, 0, 0, .035, .035, .035));
   }
   fbox(F, doorM, o.cu - .03, o.cu + .03, 0, o.spring, dz - .02, dz + .03);
   fbox(F, doorM, u0, u1, o.spring - .1, o.spring, dz - .02, dz + .05);
   if (o.kind === 'carr') { // small pedestrian door cut into the right leaf
-    fbox(F, M.iron, o.cu + .2, o.cu + .24, .1, 2.1, dz + .03, dz + .05); fbox(F, M.iron, o.cu + .2, u1 - .12, 2.08, 2.12, dz + .03, dz + .05);
+    { const ph = Math.min(2.05, o.spring - .16); fbox(F, M.iron, o.cu + .2, o.cu + .23, .1, ph, dz + .03, dz + .05); fbox(F, M.iron, o.cu + .2, u1 - .14, ph - .03, ph, dz + .03, dz + .05); fbox(F, M.iron, u1 - .17, u1 - .14, .1, ph, dz + .03, dz + .05); }
     put(new THREE.TorusGeometry(1, .14, 6, 16), M.brass, F, LM(o.cu - .35, 1.6, dz + .07, 0, 0, 0, .07, .07, .07));
   }
   // fanlight: half-disc of glass with radiating iron bars
@@ -1009,6 +1065,34 @@ function doorUnit(F, o, doorM, trimM, h, wallM) {
   // step stone(s)
   fbox(F, trimM, u0 - .15, u1 + .15, 0, .15, -.35, .32);
   if (o.kind === 'door' && R() < .5) fbox(F, trimM, u0 - .05, u1 + .05, .15, .27, -.35, .08);
+}
+// arch stones cut as true wedges, with small joints and softened edges
+function voussoirs(F, mat, cu, cv, r, n, len, keyLen, dep, keyDep) {
+  for (let i = 0; i < n; i++) {
+    const key = i === Math.floor(n / 2), L = key ? keyLen : len * (1 + (rnd() - .5) * .12), d = key ? keyDep : dep;
+    const j = .006 / r;
+    const a0 = PI - i / n * PI - j, a1 = PI - (i + 1) / n * PI + j;
+    const sh = new THREE.Shape(); const r0 = r + .002, r1 = r + L;
+    sh.moveTo(Math.cos(a0) * r0, Math.sin(a0) * r0); sh.lineTo(Math.cos(a0) * r1, Math.sin(a0) * r1); sh.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1); sh.lineTo(Math.cos(a1) * r0, Math.sin(a1) * r0); sh.lineTo(Math.cos(a0) * r0, Math.sin(a0) * r0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: d - .01, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 });
+    put(g, mat, F, LM(cu, cv, .002));
+  }
+}
+// a louvred shutter leaf in its own frame: x runs from the hinge (0) toward dir·lw, y from the sill up
+function shutterLeaf(G, dir, lw, sh, mat) {
+  const X = (a, b) => dir > 0 ? [a, b] : [-b, -a];
+  const fb = (a, b, v0, v1, w0, w1, r) => { const [p, q] = X(a, b); fbox(G, mat, p, q, v0, v1, w0, w1, r); };
+  const st = .06, rl = .085, t = .036;
+  fb(0, st, 0, sh, -t / 2, t / 2, .008); fb(lw - st, lw, 0, sh, -t / 2, t / 2, .008);
+  for (const v of [0, sh / 2 - rl / 2, sh - rl]) fb(st - .005, lw - st + .005, v, v + rl, -t / 2, t / 2, .008);
+  // the slats: thin angled boards between the stiles (phones: one louvred board)
+  if (LITE) { const [p, q] = X(st, lw - st); put(UNIT, M.louvreT[M.louvre.indexOf(mat)] || mat, G, LM((p + q) / 2, sh / 2, 0, 0, 0, 0, q - p, sh - 2 * rl, t * .6)); }
+  else
+  for (const [b0, b1] of [[rl, sh / 2 - rl / 2], [sh / 2 + rl / 2, sh - rl]]) { const m = Math.max(2, Math.round((b1 - b0) / .052));
+    for (let i = 0; i < m; i++) { const v = b0 + (i + .5) * (b1 - b0) / m; const [p, q] = X(st, lw - st);
+      put(UNIT, mat, G, LM((p + q) / 2, v, 0, -.75, 0, 0, q - p, .006, .052)); } }
+  // hinge straps
+  for (const v of [.18, sh - .22]) { const [p, q] = X(-.01, .14); fbox(G, M.iron, p, q, v, v + .028, t / 2 - .002, t / 2 + .006, 0); }
 }
 function balconnet(F, cu, w, v0, style) {
   const u0 = cu - w / 2, u1 = cu + w / 2, wz = .09, top = v0 + .98;
@@ -1097,21 +1181,22 @@ function ivy(F, u, top) {
 
 // --- the wall lantern: iron scroll bracket and a tapered glass lantern ---
 function wallLantern(F, u, v, h) {
+  const IRON = M.ironL;
   const arm = .62;
-  tube(F, M.iron, V3(u, v, .02), V3(u, v, arm), .018);
-  tube(F, M.iron, V3(u, v - .45, .02), V3(u, v - .02, arm * .7), .012);
-  put(new THREE.TorusGeometry(1, .12, 5, 18, PI * 1.5), M.iron, F, LM(u, v - .14, arm * .45, 0, PI / 2, 0, .1, .1, .1));
-  fbox(F, M.iron, u - .07, u + .07, v - .55, v + .12, 0, .03);
+  tube(F, IRON, V3(u, v, .02), V3(u, v, arm), .018);
+  tube(F, IRON, V3(u, v - .45, .02), V3(u, v - .02, arm * .7), .012);
+  put(new THREE.TorusGeometry(1, .12, 5, 18, PI * 1.5), IRON, F, LM(u, v - .14, arm * .45, 0, PI / 2, 0, .1, .1, .1));
+  fbox(F, IRON, u - .07, u + .07, v - .55, v + .12, 0, .03);
   const lx = arm, top = v - .06;
   // hook and lantern
-  tube(F, M.iron, V3(u, v, lx), V3(u, top - .02, lx), .008);
+  tube(F, IRON, V3(u, v, lx), V3(u, top - .02, lx), .008);
   const g = new THREE.CylinderGeometry(.15, .11, .36, 4, 1, true); g.rotateY(PI / 4);
   put(g, M.lampGlass, F, LM(u, top - .27, lx));
-  put(new THREE.ConeGeometry(.2, .16, 4), M.iron, F, LM(u, top - .02, lx, 0, PI / 4, 0));
-  put(new THREE.CylinderGeometry(.12, .12, .03, 4), M.iron, F, LM(u, top - .095, lx, 0, PI / 4, 0));
-  put(new THREE.SphereGeometry(.03, 8, 6), M.iron, F, LM(u, top + .07, lx));
-  put(new THREE.CylinderGeometry(.11, .05, .07, 4), M.iron, F, LM(u, top - .48, lx, 0, PI / 4, 0));
-  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; tube(F, M.iron, V3(u + Math.cos(a) * .148, top - .09, lx + Math.sin(a) * .148), V3(u + Math.cos(a) * .108, top - .45, lx + Math.sin(a) * .108), .008, 4); }
+  put(new THREE.ConeGeometry(.2, .16, 4), IRON, F, LM(u, top - .02, lx, 0, PI / 4, 0));
+  put(new THREE.CylinderGeometry(.12, .12, .03, 4), IRON, F, LM(u, top - .095, lx, 0, PI / 4, 0));
+  put(new THREE.SphereGeometry(.03, 8, 6), IRON, F, LM(u, top + .07, lx));
+  put(new THREE.CylinderGeometry(.11, .05, .07, 4), IRON, F, LM(u, top - .48, lx, 0, PI / 4, 0));
+  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; tube(F, IRON, V3(u + Math.cos(a) * .148, top - .09, lx + Math.sin(a) * .148), V3(u + Math.cos(a) * .108, top - .45, lx + Math.sin(a) * .108), .008, 4); }
   put(new THREE.SphereGeometry(.035, 10, 8), M.bulb, F, LM(u, top - .27, lx));
   const p = toW(F, u, top - .27, lx);
   LAMPS.push({ p, c: C3(1, .52, .19), i: 7.5, lantern: true });
@@ -1141,8 +1226,7 @@ function buildArch() {
     for (const w of wins) { windowUnit(F, w, -.22, rnd() < (back ? .3 : .34), M.louvre[0], trim, {}); balconnet(F, w.cu, w.w + .16, w.v0, w.f % 2); }
     // voussoirs and keystone around the arch face, cornices
     if (!back || back) {
-      const nv = 17; for (let i = 0; i < nv; i++) { const a0 = PI - i / nv * PI, a1 = PI - (i + 1) / nv * PI, am = (a0 + a1) / 2; const key = i === 8, len = key ? .62 : .48;
-        put(UNIT, trim, F, LM(W / 2 + Math.cos(am) * (r + len / 2), sp + Math.sin(am) * (r + len / 2), key ? .07 : .04, 0, 0, am - PI / 2, (r + len / 2) * PI / nv * .97, len, key ? .14 : .08)); }
+      voussoirs(F, trim, W / 2, sp, r, 17, .48, .62, .07, .15);
       for (const sd of [-1, 1]) for (let v = 0; v < sp; v += .42) fbox(F, trim, W / 2 + sd * r - (sd < 0 ? .34 : 0), W / 2 + sd * r + (sd > 0 ? .34 : 0), v, Math.min(v + .4, sp), 0, .05);
       fbox(F, trim, 0, W, hb - .2, hb + .04, 0, .14); fbox(F, trim, 0, W, H - .5, H - .25, 0, .1); fbox(F, trim, 0, W, H - .25, H, 0, .34);
       fbox(F, M.plinth, 0, W / 2 - r - .35, 0, .7, 0, .05); fbox(F, M.plinth, W / 2 + r + .35, W, 0, .7, 0, .05);
@@ -1155,9 +1239,9 @@ function buildArch() {
   fbox(Ff, wall, 0, W, hb, 15.5, -ST.archD + .4, -.4);
   // a lantern hanging inside the passage from the vault
   const lp = V3(0, sp + r - .9, (z0 + z1) / 2);
-  tube(null, M.iron, V3(0, sp + r, lp.z), V3(0, lp.y + .15, lp.z), .012);
+  tube(null, M.ironL, V3(0, sp + r, lp.z), V3(0, lp.y + .15, lp.z), .012);
   const g = new THREE.CylinderGeometry(.15, .11, .36, 4, 1, true); g.rotateY(PI / 4); addGeo(g, M.lampGlass, LM(0, lp.y, lp.z));
-  addGeo(new THREE.ConeGeometry(.2, .16, 4), M.iron, LM(0, lp.y + .25, lp.z, 0, PI / 4, 0)); addGeo(new THREE.CylinderGeometry(.11, .05, .07, 4), M.iron, LM(0, lp.y - .21, lp.z, 0, PI / 4, 0));
+  addGeo(new THREE.ConeGeometry(.2, .16, 4), M.ironL, LM(0, lp.y + .25, lp.z, 0, PI / 4, 0)); addGeo(new THREE.CylinderGeometry(.11, .05, .07, 4), M.ironL, LM(0, lp.y - .21, lp.z, 0, PI / 4, 0));
   addGeo(new THREE.SphereGeometry(.035, 10, 8), M.bulb, LM(0, lp.y, lp.z));
   LAMPS.push({ p: lp, c: C3(1, .52, .19), i: 5.5, lantern: true });
   DRIPS.push({ p: V3(.4, sp + r - .02, lp.z + 1.2), per: 1.7, kind: 0 }); DRIPS.push({ p: V3(-.7, sp + r - .1, lp.z - 1.4), per: 3.1, kind: 0 });
@@ -1180,6 +1264,7 @@ function buildPlaza() {
   tube(F, M.brass, V3(u, 1.35, .1), V3(u, 1.3, .32), .02, 8);
   DRIPS.push({ p: toW(F, u, 1.28, .34), per: .06, kind: 2, floor: .56 });
   COLL.push({ p: toW(F, u, 0, .4), r: 1.0 });
+  for (const uu of [u - 2.1, u + 2.1]) wallLantern(F, uu, 3.4, {});
   // an old olive tree in a big pot in the square
   const pF = facadeFrame(V3(-3.6, 0, -70), V3(1, 0, 0), V3(0, 0, 1));
   pot(pF, 0, 0, 0, 3.2); COLL.push({ p: V3(-3.6, 0, -70), r: .7 });
@@ -1192,10 +1277,10 @@ function buildFloor() {
   const strip = (mat, x0, x1, z0, z1, y = 0) => { const g = new THREE.PlaneGeometry(x1 - x0, z0 - z1); g.rotateX(-PI / 2); addGeo(g, mat, new THREE.Matrix4().makeTranslation((x0 + x1) / 2, y, (z0 + z1) / 2)); };
   const hx = ST.half + .25;
   for (let z = zA; z > zB; z -= 8) { const z1 = Math.max(zB, z - 8);
-    strip(M.setts, -hx + .5, -.2, z, z1); strip(M.setts, .2, hx - .5, z, z1); strip(M.gutter, -.2, .2, z, z1, -.006);
+    strip(M.setts, -hx + .5, -.2, z, z1); strip(M.setts, .2, hx - .5, z, z1); strip(M.gutter, -.26, .26, z, z1, -.006);
     strip(M.flag, -hx, -hx + .5, z, z1, .004); strip(M.flag, hx - .5, hx, z, z1, .004); }
   // plaza
-  for (let z = zB; z > ST.end; z -= 8) { const z1 = Math.max(ST.end - .2, z - 8); strip(M.setts, -7.2, -.2, z, z1); strip(M.setts, .2, 7.2, z, z1); strip(M.gutter, -.2, .2, z, z1, -.006); }
+  for (let z = zB; z > ST.end; z -= 8) { const z1 = Math.max(ST.end - .2, z - 8); strip(M.setts, -7.2, -.2, z, z1); strip(M.setts, .2, 7.2, z, z1); strip(M.gutter, -.26, .26, z, z1, -.006); }
   // curb stones along the edge strip
   for (const sd of [-1, 1]) for (let z = zA; z > ST.arch; z -= 1.1) fbox(null, M.curb, sd * (hx - .52) - .06, sd * (hx - .52) + .06, -.01, .025, z - 1.08, z);
   // iron bollards along the edges
@@ -1239,7 +1324,12 @@ function bicycle(x, z, sd, col, basket) {
   put(new THREE.SphereGeometry(1, 10, 6), M.leather, F, LM(0, .97, -.2, 0, 0, 0, .1, .04, .15));
   put(new THREE.TorusGeometry(.09, .012, 5, 16), M.chrome, F, LM(0, .3, -.06, 0, PI / 2, 0));
   tube(F, M.chrome, V3(.05, .3, -.06), V3(.05, .18, .05), .008); tube(F, M.chrome, V3(-.05, .3, -.06), V3(-.05, .42, -.17), .008);
-  if (basket) { fbox(F, M.wicker, -.17, .17, .78, 1.0, .42, .7); fbox(F, M.soil, -.15, .15, .97, .99, .44, .68); }
+  if (basket) { // open wicker basket: woven sides from thin slats, a rim and a floor
+    fbox(F, M.wicker, -.16, .16, .78, .795, .43, .69, 0);
+    for (let i = 0; i < 6; i++) { const v = .8 + i * .034; for (const [a, b, c, d] of [[-.17, .17, .42, .434], [-.17, .17, .686, .7], [-.17, -.156, .42, .7], [.156, .17, .42, .7]]) fbox(F, M.wicker, a, b, v, v + .022, c, d, 0); }
+    for (const [x, zz] of [[-.165, .425], [.165, .425], [-.165, .695], [.165, .695]]) tube(F, M.wicker, V3(x, .78, zz), V3(x, 1.0, zz), .007, 4);
+    put(new THREE.TorusGeometry(1, .06, 4, 4), M.wicker, F, LM(0, 1.0, .56, PI / 2, 0, PI / 4, .24, .2, .2));
+    tube(F, M.iron, V3(-.12, .8, .69), V3(-.1, .98, .74), .006, 4); tube(F, M.iron, V3(.12, .8, .69), V3(.1, .98, .74), .006, 4); }
   // rear rack
   fbox(F, M.chrome, -.07, .07, .72, .73, -.62, -.25);
   COLL.push({ p: V3(x, 0, z), r: .55 });
@@ -1286,7 +1376,17 @@ function buildLights() {
   moon.position.copy(tgt).addScaledVector(dir, 90); moon.target.position.copy(tgt); scene.add(moon.target);
   moon.castShadow = true; const sc = moon.shadow.camera; sc.up.set(0, 0, -1); sc.left = -16; sc.right = 16; sc.top = 56; sc.bottom = -56; sc.near = 30; sc.far = 160;
   moon.shadow.mapSize.set(Q.shadow, Q.shadow); moon.shadow.bias = -.0004; moon.shadow.normalBias = .03; moon.shadow.radius = 4;
+  moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
   scene.add(moon); LIGHTS.moon = moon;
+  // the nearest lanterns are real point lights with shadows (bollards, bikes, railings and pots throw shadows on the street and walls).
+  // The scene is static, so a lantern's shadow is rendered only when a light moves to a new lantern.
+  LIGHTS.pts = [];
+  for (let i = 0; i < (LITE ? 1 : 2); i++) {
+    const pl = new THREE.PointLight(0xffffff, 0, 20, 2); pl.castShadow = true;
+    pl.shadow.mapSize.set(LITE ? 512 : 1024, LITE ? 512 : 1024); pl.shadow.camera.near = .06; pl.shadow.camera.far = 20; pl.shadow.bias = -.004; pl.shadow.normalBias = .02; pl.shadow.radius = 3;
+    pl.shadow.autoUpdate = false; pl.position.set(0, -50, 0); pl.userData.lamp = null; scene.add(pl); LIGHTS.pts.push(pl);
+  }
+  for (const l of [hemi, moon, ...LIGHTS.pts]) l.layers.enableAll();
 }
 const _lampSort = [];
 function updateLamps(force) {
@@ -1294,7 +1394,17 @@ function updateLamps(force) {
   _lampSort.length = 0;
   for (const L of LAMPS) { const d = L.p.distanceToSquared(cp) * (L.win ? 2.2 : 1); _lampSort.push([d, L]); }
   _lampSort.sort((a, b) => a[0] - b[0]);
-  for (let i = 0; i < NL; i++) { const L = _lampSort[i] && _lampSort[i][1];
+  // hand the nearest lanterns to the shadowed point lights (keep a light on its lantern unless another is clearly nearer)
+  if (LIGHTS.pts) {
+    const want = []; for (const [d, L] of _lampSort) { if (L.lantern) want.push(L); if (want.length >= LIGHTS.pts.length) break; }
+    const free = LIGHTS.pts.filter(pl => !pl.userData.lamp || !want.includes(pl.userData.lamp));
+    for (const L of want) { if (LIGHTS.pts.some(pl => pl.userData.lamp === L)) continue; const pl = free.shift(); if (!pl) break;
+      if (pl.userData.lamp && pl.userData.lamp.p.distanceTo(cp) < L.p.distanceTo(cp) * 1.15) continue;
+      pl.userData.lamp = L; pl.position.copy(L.p); pl.shadow.needsUpdate = true; }
+    for (const pl of LIGHTS.pts) { const L = pl.userData.lamp; if (!L) continue; pl.color.copy(L.c); pl.intensity = L.i * (L.flick ?? 1); }
+  }
+  let li = 0;
+  for (let i = 0; i < NL; i++) { while (_lampSort[li] && LIGHTS.pts && LIGHTS.pts.some(pl => pl.userData.lamp === _lampSort[li][1])) li++; const L = _lampSort[li] && _lampSort[li][1]; li++;
     if (L) { LU0.lp.value[i].copy(L.p); const fl = L.lantern ? L.flick : 1; LU0.lc.value[i].set(L.c.r * L.i * fl, L.c.g * L.i * fl, L.c.b * L.i * fl); }
     else { LU0.lp.value[i].set(0, -100, 0); LU0.lc.value[i].set(0, 0, 0); } }
   // the fog / rain shaders get the nearest lanterns
