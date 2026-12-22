@@ -735,6 +735,7 @@ function buildMaterials() {
   M.plate = patchMat(new THREE.MeshStandardMaterial({ map: TEX.numAtlas, roughness: .25 }), { wetV: 0, noSky: false });
   M.street = patchMat(new THREE.MeshStandardMaterial({ map: TEX.street, roughness: .25 }), { wetV: 0 });
   M.mailbox = patchMat(new THREE.MeshStandardMaterial({ map: TEX.mailbox, roughness: .5, metalness: .3 }), { wetV: .4 });
+  M.bark = tile(stdMat(TEX.wood, { color: C3(.55, .5, .45) }, { porous: .7, wetV: .7 }), .6);
   M.black = patchMat(new THREE.MeshStandardMaterial({ color: C3(.01, .01, .012), roughness: .6 }), {});
   M.leaf = patchMat(new THREE.MeshStandardMaterial({ map: TEX.leaf, alphaTest: .42, side: THREE.DoubleSide, roughness: .45 }), { wind: 1, wetV: 0 });
   M.ivy = patchMat(new THREE.MeshStandardMaterial({ map: TEX.leaf, alphaTest: .42, side: THREE.DoubleSide, roughness: .4 }), { wind: .3, wetV: 0 });
@@ -770,7 +771,7 @@ function fbox(F, mat, u0, u1, v0, v1, w0, w1, r) {
   const sx = Math.abs(u1 - u0), sy = Math.abs(v1 - v0), sz = Math.abs(w1 - w0), c = LM((u0 + u1) / 2, (v0 + v1) / 2, (w0 + w1) / 2);
   if (!ROUND) ROUND = new Set([...M.smooth, M.plinth, M.curb, ...M.wood, ...M.louvre, ...M.frame, ...M.terra, M.wicker]);
   if (r === undefined) r = ROUND.has(mat) ? Math.min(.022, Math.min(sx, sy, sz) * .3) : 0;
-  if (LITE && r < .02) r = 0;   // phones: only the big stones stay rounded
+  if ((LITE && r < .02) || Math.min(sx, sy, sz) < .04) r = 0;   // small parts and phones: plain boxes (the rounding would not show)
   if (r < .003 || Math.min(sx, sy, sz) < .012) { put(UNIT, mat, F, c.multiply(LM(0, 0, 0, 0, 0, 0, sx, sy, sz))); return; }
   put(new RoundedBoxGeometry(sx, sy, sz, 1, r), mat, F, c);
 }
@@ -1130,15 +1131,30 @@ function planterBox(F, cu, w, v0) {
   const u0 = cu - w / 2 - .05, u1 = cu + w / 2 + .05, m = M.terra[ri(0, 2)];
   fbox(F, m, u0, u1, v0 + .0, v0 + .2, .06, .26);
   fbox(F, M.soil, u0 + .03, u1 - .03, v0 + .18, v0 + .19, .08, .24);
-  const cell = rnd() < .6 ? ri(0, 1) : (rnd() < .5 ? 4 : 3);
-  for (let i = 0; i < Math.round(w / .22); i++) leafCard(F, u0 + .12 + i * .22, v0 + .17, .16, rr(.28, .42), cell, rr(-.4, .4));
+  const cell = rnd() < .65 ? ri(0, 1) : 3;
+  for (let i = 0; i < Math.round(w / .26); i++) { const cu2 = u0 + .14 + i * .26; clump(F, cu2, v0 + .2, .16, .13, .11, [3], LITE ? 4 : 8, .5); clump(F, cu2, v0 + .26, .17, .12, .1, [cell], LITE ? 4 : 8, .62); }
 }
 function pot(F, u, v, w, sc = 1) {
   const pts = [V3(0, 0, 0), V3(.12, 0, 0), V3(.15, .04, 0), V3(.17, .26, 0), V3(.19, .28, 0), V3(.19, .31, 0), V3(.165, .31, 0), V3(.15, .29, 0), V3(0, .29, 0)].map(p => new THREE.Vector2(p.x, p.y));
   const g = new THREE.LatheGeometry(pts, 14);
   put(g, M.terra[ri(0, 2)], F, LM(u, v, w, 0, 0, 0, sc, sc, sc));
-  const cell = pick([0, 1, 0, 3, 4, 7]);
-  for (let i = 0; i < 3; i++) leafCard(F, u, v + .27 * sc, w, rr(.35, .55) * sc, cell, i * PI / 3 + rr(-.2, .2), true);
+  const kind = pick(['ger', 'ger2', 'box', 'lav', 'ger', 'box']);
+  const top = v + .28 * sc, R0 = .19 * sc;
+  if (kind === 'lav') { for (let i = 0; i < 7; i++) leafCard(F, u + rr(-.6, .6) * R0, top - .02, w + rr(-.6, .6) * R0, rr(.32, .45) * sc, 4, rnd() * PI, true); clump(F, u, top, w, R0 * .9, R0 * .5, [3], LITE ? 8 : 14, .45); }
+  else if (kind === 'box') clump(F, u, top, w, R0 * 1.25, R0 * 1.15, [3], LITE ? 16 : 34, .55);
+  else { clump(F, u, top, w, R0 * 1.35, R0 * .9, [3], LITE ? 10 : 20, .5); clump(F, u, top + R0 * .25, w, R0 * 1.2, R0 * .8, [kind === 'ger' ? 0 : 1], LITE ? 8 : 16, .62); }
+}
+// a dome of small leaf cards around a centre: reads as a real bush from every side instead of crossed boards
+const _cardC = (() => { const g = new THREE.PlaneGeometry(1, 1); return g; })();
+function clump(F, u, v, w, R0, H, cells, n, size) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * TAU, el = Math.acos(1 - rnd() * .95), rr0 = Math.pow(rnd(), .4);
+    const dx = Math.sin(el) * Math.cos(a), dz = Math.sin(el) * Math.sin(a), dy = Math.cos(el);
+    const x = u + dx * R0 * rr0, y = v + dy * H * rr0, z = w + dz * R0 * rr0;
+    const [ox, oy] = ATL(pick(cells)); const g = _cardC.clone(); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, ox + uv.getX(k) * .25, oy + uv.getY(k) * .5);
+    const s = R0 * size * rr(.7, 1.25) * 1.6;
+    put(g, M.leaf, F, LM(x, y, z, rr(-.9, .3) - (1 - dy) * .4, a + PI / 2 + rr(-.5, .5), rr(-.4, .4), s, s, s), true);
+  }
 }
 const _leafG = (() => { const g = new THREE.PlaneGeometry(1, 1); g.translate(0, .5, 0); return g; })();
 const LEAFQ = [];
@@ -1257,6 +1273,8 @@ function buildPlaza() {
   list.push({ F: facadeFrame(V3(-ST.half - .6, 0, zA), V3(-1, 0, 0), V3(0, 0, -1)), W: 7 - ST.half - .6, k: 53 });
   list.push({ F: facadeFrame(V3(7, 0, zA), V3(-1, 0, 0), V3(0, 0, -1)), W: 7 - ST.half - .6, k: 54 });
   for (const h of list) { if (h.W < 2) { fbox(h.F, M.ashlar[0], 0, h.W, 0, 14, -1, 0); continue; } h.end = false; buildHouse(h); HOUSES.push(h); }
+  // the square is lit along both long sides, between the doors
+  for (const h of list.slice(0, 2)) for (const f of [.3, .7]) { const u = h.W * f; if (h.ground && h.ground.some(o => Math.abs(o.cu - u) < o.w / 2 + .45)) continue; wallLantern(h.F, u, 3.55, {}); }
   // wall fountain on the end wall: stone basin, a lion-less plain spout, a thin stream
   const F = list[2].F, u = 4.2;
   fbox(F, M.smooth[1], u - .9, u + .9, 0, .62, 0, .7); fbox(F, M.flag, u - .82, u + .82, .55, .56, .06, .64);
@@ -1268,8 +1286,12 @@ function buildPlaza() {
   // an old olive tree in a big pot in the square
   const pF = facadeFrame(V3(-3.6, 0, -70), V3(1, 0, 0), V3(0, 0, 1));
   pot(pF, 0, 0, 0, 3.2); COLL.push({ p: V3(-3.6, 0, -70), r: .7 });
-  for (let i = 0; i < 14; i++) leafCard(pF, rr(-.4, .4), rr(1.2, 2.0), rr(-.4, .4), rr(.6, 1.0), 7, rnd() * PI, true);
-  tube(pF, M.wood[4], V3(0, .9, 0), V3(.1, 1.7, .05), .05);
+  // gnarled trunk splitting into three limbs, and a loose silvery canopy of olive sprigs
+  const bark = M.bark;
+  const tp = [V3(0, .9, 0), V3(.06, 1.25, .03), V3(-.02, 1.55, .06), V3(.04, 1.75, 0)];
+  for (let i = 0; i < 3; i++) tube(pF, bark, tp[i], tp[i + 1], .075 - i * .012, 8);
+  for (const [dx, dz] of [[.35, .1], [-.3, .2], [.05, -.35]]) { const a = tp[3], b = V3(a.x + dx, a.y + .45, a.z + dz); tube(pF, bark, a, b, .035, 6); clump(pF, b.x, b.y + .15, b.z, .55, .45, [7], LITE ? 18 : 40, .55); }
+  clump(pF, 0, 2.3, 0, .8, .45, [7], LITE ? 20 : 46, .55);
 }
 function buildFloor() {
   // setts across the whole street, flag strips by the walls and a central gutter channel of flags
@@ -1392,7 +1414,8 @@ const _lampSort = [];
 function updateLamps(force) {
   const cp = camera.position;
   _lampSort.length = 0;
-  for (const L of LAMPS) { const d = L.p.distanceToSquared(cp) * (L.win ? 2.2 : 1); _lampSort.push([d, L]); }
+  // rank lights by how much they can add near the viewer (strength over distance), so a crowd of dim windows never pushes out a lantern
+  for (const L of LAMPS) { const d = L.p.distanceToSquared(cp); _lampSort.push([d / (L.i * (L.lantern ? 1 : .6)), L]); }
   _lampSort.sort((a, b) => a[0] - b[0]);
   // hand the nearest lanterns to the shadowed point lights (keep a light on its lantern unless another is clearly nearer)
   if (LIGHTS.pts) {
