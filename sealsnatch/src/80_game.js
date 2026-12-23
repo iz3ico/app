@@ -261,6 +261,8 @@ function updateFish(dt) {
 let baseD = 12.2;
 function fit() {
   const w = innerWidth, h = innerHeight, asp = w / h;
+  /* 大きな画面では描く点の数に上限（早押しなので 60fps を優先） */
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1.7 : 2, Math.max(1, Math.sqrt(2.4e6 / (w * h)))));
   renderer.setSize(w, h, false);
   camera.aspect = asp;
   SEP = asp < .8 ? 2.0 : 2.6;
