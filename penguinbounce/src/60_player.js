@@ -1,7 +1,7 @@
 /* ================= プレイヤーの物理 ================= */
-const CFG = { R: .5, H: 1.35, G: 26, JUMP: 10.3, WALK: 4.4, RUN: 7.0, STEP: .36 };
+const CFG = { R: .57, H: 1.35, G: 26, JUMP: 10.3, WALK: 4.4, RUN: 7.0, STEP: .36 };
 const penguin = new Penguin(); scene.add(penguin.root);
-const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35).rotateX(-Math.PI / 2),
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ map: softDot, color: 0x163a66, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
 blob.renderOrder = 2; scene.add(blob);
 
@@ -184,7 +184,7 @@ function updatePlayer(dt) {
       if (c.k === 't') {
         if (!c.rails) continue;
         const t = trackAt(c, P.pos.z);
-        if (t && P.pos.y > t.y - .7 && P.pos.y < t.y + 1.1) { const lim = c.hw - CFG.R * .55; if (Math.abs(P.pos.x - t.x) < c.hw + .5) P.pos.x = clamp(P.pos.x, t.x - lim, t.x + lim); }
+        if (t && P.pos.y > t.y - .7 && P.pos.y < t.y + 1.1) { const lim = c.hw - CFG.R * 1.05; if (Math.abs(P.pos.x - t.x) < c.hw + .5) P.pos.x = clamp(P.pos.x, t.x - lim, t.x + lim); }
         continue;
       }
       if (c.maxY > P.pos.y + (P.grounded ? CFG.STEP : .12) && c.minY < P.pos.y + CFG.H) pushOutXZ(c, P.pos, CFG.R * .82);

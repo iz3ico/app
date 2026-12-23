@@ -1,15 +1,15 @@
 /* ================= まんまるペンギン ================= */
-const PH = 1.5, PR = .74;   // 高さと胴の半径
+const PH = 1.5, PR = .91;   // 高さと胴の半径
 function profile(theta) {   // theta 0=底 π=頭
   const c = Math.cos(theta), s = Math.sin(theta);
-  return { y: PH * (1 - c) / 2, r: PR * Math.pow(Math.max(0, s), .78) * (1 + .15 * c) };
+  return { y: PH * (1 - c) / 2, r: PR * Math.pow(Math.max(0, s), .7) * (1 + .19 * c) };
 }
 function restPoint(theta, phi, out) {
   const p = profile(theta);
   const x = Math.sin(phi) * p.r;
-  let z = Math.cos(phi) * p.r * .93;
+  let z = Math.cos(phi) * p.r * .97;
   const front = Math.max(0, Math.cos(phi));
-  z += .11 * Math.exp(-(((p.y - .48) / .34) ** 2)) * front * front;   // ぽっこりお腹
+  z += .17 * Math.exp(-(((p.y - .48) / .34) ** 2)) * front * front;   // ぽっこりお腹
   return out.set(x, p.y, z);
 }
 /* 正面の (x, y) にある体表の点 */
@@ -41,8 +41,8 @@ function buildBodyGeometry(nu, nv) {
 const PENGUIN_GLSL = `
   float pgWhite(vec3 q){
     float front = smoothstep(.02, .16, q.z);
-    float belly = 1. - smoothstep(.93, 1.05, length(vec2(q.x/.57, (q.y-.46)/.57)));
-    float l = length(vec2((abs(q.x)-.19)/.25, (q.y-1.09)/.25));
+    float belly = 1. - smoothstep(.93, 1.05, length(vec2(q.x/.74, (q.y-.45)/.60)));
+    float l = length(vec2((abs(q.x)-.21)/.28, (q.y-1.09)/.26));
     float face = 1. - smoothstep(.93, 1.07, l);
     return max(belly, face) * front;
   }
@@ -91,8 +91,7 @@ class Penguin {
     }
 
     const orange = new THREE.MeshPhysicalMaterial({ color: 0xff8d12, roughness: .36, clearcoat: .5, clearcoatRoughness: .3, envMapIntensity: .5 });
-    const orange2 = new THREE.MeshStandardMaterial({ color: 0xe96a05, roughness: .45, envMapIntensity: .4 });
-    const black = new THREE.MeshPhysicalMaterial({ color: 0x0b0d16, roughness: .08, clearcoat: 1, envMapIntensity: .8 });
+    const black = new THREE.MeshBasicMaterial({ color: 0x0a0c15 });   // 反射なし：光るのは白い点だけ
     const glint = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const dark = featherPatch(new THREE.MeshStandardMaterial({ roughness: .5, envMapIntensity: .45 }));
     const ball = (r, mat, sx = 1, sy = 1, sz = 1, seg = 22) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg * .75 | 0), mat); m.scale.set(sx, sy, sz); m.castShadow = true; return m; };
@@ -106,23 +105,18 @@ class Penguin {
     this.eyes = []; this.happyEyes = []; this.dizzyEyes = [];
     for (const s of [-1, 1]) {
       const g = new THREE.Group(), open = new THREE.Group();
-      open.add(ball(.086, black, .92, 1.08, .55));
-      const g1 = ball(.027, glint, 1, 1, .5, 10); g1.position.set(.026, .032, .047); open.add(g1);
-      const g2 = ball(.012, glint, 1, 1, .5, 8); g2.position.set(-.028, -.03, .046); open.add(g2);
+      open.add(ball(.093, black, .92, 1.08, .55));
+      const g1 = ball(.03, glint, 1, 1, .5, 12); g1.position.set(.028, .035, .051); open.add(g1);
       const arc = new THREE.Mesh(new THREE.TorusGeometry(.068, .019, 8, 20, Math.PI), black); arc.position.set(0, -.02, .02);
       const diz = new THREE.Group();
       for (const k of [-1, 1]) { const bar = new THREE.Mesh(new THREE.CapsuleGeometry(.016, .11, 4, 8), black); bar.rotation.z = Math.PI / 2 + k * s * .5; bar.position.set(0, k * .03, .02); diz.add(bar); }
-      g.add(open, arc, diz); stick(g, s * .2, 1.11, .012);
+      g.add(open, arc, diz); stick(g, s * .23, 1.11, .028);
       this.eyes.push(open); this.happyEyes.push(arc); this.dizzyEyes.push(diz);
-      /* ほっぺ */
-      const blush = new THREE.Mesh(new THREE.CircleGeometry(.075, 20), new THREE.MeshBasicMaterial({ map: softDot, color: 0xff7f95, transparent: true, opacity: .75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-      blush.scale.set(1.25, .8, 1); stick(blush, s * .34, .96, .034);
     }
     const beak = new THREE.Group();
     const up = ball(.1, orange, 1.25, .62, 1.05); up.position.set(0, .012, .05);
     const tip = ball(.045, orange, 1.2, .7, 1.3, 14); tip.position.set(0, .002, .135);
-    this.jaw = new THREE.Group(); const low = ball(.078, orange2, 1.15, .42, 1.0, 16); low.position.set(0, -.04, .04); this.jaw.add(low);
-    beak.add(up, tip, this.jaw); stick(beak, 0, .975, -.005);
+    beak.add(up, tip); stick(beak, 0, .975, -.005);
 
     /* 羽の先っぽ（頭の毛） */
     this.tuft = new THREE.Group();
@@ -148,22 +142,19 @@ class Penguin {
       const g = new THREE.Group();
       const wg = new THREE.SphereGeometry(1, 24, 18);
       const p = wg.attributes.position;
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 - .42 * smooth(0, 1, -y); p.setXYZ(i, p.getX(i) * .075 * k, y * .31 - .25, p.getZ(i) * .19 * k); }
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 - .42 * smooth(0, 1, -y); p.setXYZ(i, p.getX(i) * .095 * k, y * .33 - .26, p.getZ(i) * .21 * k); }
       wg.computeVertexNormals();
       wg.setAttribute('rest', new THREE.Float32BufferAttribute(new Float32Array(p.count * 3).fill(-1), 3));
       const w = new THREE.Mesh(wg, dark); w.castShadow = true; g.add(w); this.body.add(g);
       const theta = Math.acos(1 - 2 * .86 / PH);
-      return { g, s, p: restPoint(theta, s * Math.PI / 2, new THREE.Vector3()).multiplyScalar(1).setX(s * profile(theta).r * .97) };
+      return { g, s, p: restPoint(theta, s * Math.PI / 2, new THREE.Vector3()).multiplyScalar(1).setX(s * profile(theta).r * 1.06) };
     });
 
     /* 足 */
     this.feet = [-1, 1].map(s => {
       const g = new THREE.Group();
-      for (const [tx, tz, ry, len] of [[-.085, .07, -.45, 1], [0, .1, 0, 1.15], [.085, .07, .45, 1]]) {
-        const t = ball(.07, orange, .8, .55, 1.55 * len, 14); t.position.set(tx, .042, tz); t.rotation.y = ry; g.add(t);
-      }
-      const heel = ball(.12, orange, 1.15, .55, 1.3, 16); heel.position.set(0, .052, -.05); g.add(heel);
-      g.position.set(s * .37, 0, .34); g.rotation.y = s * .34; this.poseG.add(g);
+      const pad = ball(.14, orange, 1.12, .55, 1.45, 20); pad.position.set(0, .062, 0); g.add(pad);
+      g.position.set(s * .43, 0, .52); g.rotation.y = s * .34; this.poseG.add(g);
       return { g, s };
     });
 
@@ -187,15 +178,15 @@ class Penguin {
   }
   /* 着地や衝突で、ぎゅっと潰してぷるぷるさせる */
   squash(amount, wobble = amount * 2.6) {
-    this.sq = Math.min(this.sq, 1 - clamp(amount, 0, .42)); this.sqv = 0;
-    this.wob = Math.min(1.25, this.wob + wobble);
-    this.bellyV.y -= amount * 4.5; this.topV.y -= amount * 3.5;
+    this.sq = Math.min(this.sq, 1 - clamp(amount * 1.3, 0, .48)); this.sqv = 0;
+    this.wob = Math.min(1.45, this.wob + wobble * 1.3);
+    this.bellyV.y -= amount * 6; this.topV.y -= amount * 4.5;
   }
   stretch(v) { this.sqv += v; }
 
   deform(rx, ry, rz, out) {
     const h = clamp(ry / PH, 0, 1);
-    const k = 1 / Math.sqrt(this.sq);
+    const k = Math.pow(this.sq, this.sq > 1 ? -.28 : -.5);   // 伸びても細くなりすぎない
     const kk = 1 + (k - 1) * (1.55 - h * .9);
     let x = rx * kk, y = ry * this.sq, z = rz * kk;
     const front = smooth(-.15, .45, rz);
@@ -207,8 +198,8 @@ class Penguin {
     if (this.wob > .002) {
       const w = this.wob * smooth(0, .22, h);
       const a = Math.sin(this.wobPh - h * 5.2), b = Math.sin(this.wobPh * 1.13 - h * 4 + 1.9);
-      x *= 1 + w * .095 * a; z *= 1 + w * .082 * b * (.6 + front * .8);
-      y += w * .022 * b * h;
+      x *= 1 + w * .125 * a; z *= 1 + w * .11 * b * (.6 + front * .8);
+      y += w * .034 * b * h;
     }
     return out.set(x, y, z);
   }
@@ -234,19 +225,23 @@ class Penguin {
     const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
     for (let i = 0; i < n; i++) {
       const target = s.grounded ? 1 : 1 + clamp(Math.abs(s.vel.y) * .006, 0, .07);
-      this.sqv += ((target - this.sq) * 300 - this.sqv * 8.6) * h; this.sq += this.sqv * h;
-      this.sq = clamp(this.sq, .55, 1.38);
+      this.sqv += ((target - this.sq) * 235 - this.sqv * 6.2) * h; this.sq += this.sqv * h;
+      this.sq = clamp(this.sq, .5, 1.3);
       const b = this.belly, bv = this.bellyV, t = this.top, tv = this.topV;
-      bv.x += (-b.x * 175 - bv.x * 5.8 - (lx + sway) * .46) * h; bv.y += (-b.y * 195 - bv.y * 5.6 - ay * .48) * h; bv.z += (-b.z * 175 - bv.z * 5.8 - lz * .46) * h;
-      tv.x += (-t.x * 130 - tv.x * 5.5 - (lx + sway * .6) * .3) * h; tv.y += (-t.y * 160 - tv.y * 6 - ay * .2) * h; tv.z += (-t.z * 130 - tv.z * 5.5 - lz * .3) * h;
+      bv.x += (-b.x * 125 - bv.x * 3.9 - (lx + sway) * .6) * h; bv.y += (-b.y * 140 - bv.y * 3.8 - ay * .62) * h; bv.z += (-b.z * 125 - bv.z * 3.9 - lz * .6) * h;
+      tv.x += (-t.x * 100 - tv.x * 4.2 - (lx + sway * .6) * .36) * h; tv.y += (-t.y * 120 - tv.y * 4.4 - ay * .26) * h; tv.z += (-t.z * 100 - tv.z * 4.2 - lz * .36) * h;
       b.addScaledVector(bv, h); t.addScaledVector(tv, h);
-      b.clampLength(0, .2); t.clampLength(0, .16);
+      b.clampLength(0, .27); t.clampLength(0, .2);
     }
     if (s.slide) this.wob = Math.max(this.wob, .16 + speed * .012);
     this.wobPh += dt * (s.slide ? 34 : 19);
-    this.wob *= Math.exp(-dt * 2.6);
+    this.wob *= Math.exp(-dt * 1.9);
+    if (amt > .02) this.wob = Math.max(this.wob, .13 * amt);          // 歩くあいだもぷるぷる
 
     /* 体の頂点を作り直す */
+    /* 立ち止まっていても、ゆっくり息をしてもちもち動く */
+    const breathe = s.grounded && s.mode === 'normal' && !s.slide ? Math.sin(this.t * 2.7) * .016 * (1 - amt) : 0;
+    this.sq += breathe;
     const pos = this.geo.attributes.position, rest = this.geo.attributes.rest, v = _pv;
     for (let i = 0; i < pos.count; i++) { this.deform(rest.getX(i), rest.getY(i), rest.getZ(i), v); pos.setXYZ(i, v.x, v.y, v.z); }
     pos.needsUpdate = true; this.geo.computeVertexNormals();
@@ -264,12 +259,12 @@ class Penguin {
     /* 姿勢 */
     let tRoll = 0, tPitch = 0, lift = bob;
     if (amt > .02) { tRoll = Math.sin(this.phase) * (run ? .09 : .13) * amt; tPitch = run ? .17 : .05; }
-    if (s.slide) { tPitch = .82; tRoll = -s.steer * .38; lift = .07; }
+    if (s.slide) { tPitch = .82; tRoll = -s.steer * .34; lift = .2; }
     else if (!s.grounded && s.mode === 'normal') tPitch = clamp(speed * .022, 0, .16);
     this.roll = damp(this.roll, tRoll, s.slide ? 9 : 22, dt);
     this.pitch = damp(this.pitch, tPitch, 10, dt);
     this.poseG.rotation.set(0, 0, this.roll);
-    this.poseG.position.y = lift;
+    this.poseG.position.y = lift + (s.mode === 'tumble' ? .2 : 0);
     if (s.mode === 'tumble') this.spin += dt * s.spinRate;
     else this.spin = dampAngle(this.spin, 0, 14, dt);
     this.rollG.rotation.set(this.pitch + this.spin, 0, 0);
@@ -292,24 +287,23 @@ class Penguin {
     /* 足 */
     this.feet.forEach(f => {
       const ph = this.phase + (f.s > 0 ? Math.PI : 0);
-      let x = f.s * .37, y = 0, z = .34;
+      let x = f.s * .43, y = 0, z = .52;
       if (amt > .02) { z += Math.sin(ph) * (run ? .27 : .17) * amt; y = Math.max(0, Math.cos(ph)) * (run ? .2 : .12) * amt; }
-      if (!s.grounded) { y = .02 + Math.sin(this.t * 13 + f.s) * .04; z = .3; }
+      if (!s.grounded) { y = .02 + Math.sin(this.t * 13 + f.s) * .04; z = .47; }
       if (s.slide) { z = -.5; y = .2 + Math.sin(this.t * 17 + f.s * 1.5) * .06; }
       if (s.mode === 'tumble') { y = .25 + Math.sin(this.t * 22 + f.s * 2) * .15; }
       f.g.position.set(x * (1 / Math.sqrt(this.sq)), y, z);
       f.g.rotation.x = !s.grounded ? .35 : s.slide ? 1.0 : 0;
     });
 
-    /* まばたきと口 */
+    this.sq -= breathe;
+
+    /* まばたき */
     this.blinkT -= dt;
     if (this.blinkT <= 0) { this.blink = .13; this.blinkT = 1.6 + Math.random() * 3; }
     this.blink = Math.max(0, this.blink - dt);
     const ey = this.face === 'surprise' ? 1.18 : this.blink > 0 ? .1 : 1;
     this.eyes[0].scale.y = this.eyes[1].scale.y = ey;
-    const open = this.face === 'surprise' ? .55 : this.face === 'happy' ? .48 : this.face === 'dizzy' ? .25 : run ? .14 : 0;
-    this.jaw.rotation.x = damp(this.jaw.rotation.x, open, 18, dt);
-    this.jaw.position.y = -this.jaw.rotation.x * .045;
   }
 
   fixNormals() {   // 継ぎ目と頭・底の法線をそろえる
