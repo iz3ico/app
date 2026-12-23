@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SEAL SNATCH!</title>
+<meta name="description" content="まんまるアザラシ2匹が魚1匹をうばいあう、早押し反射神経の3D対戦ゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=M+PLUS+Rounded+1c:wght@800&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#a9cbf7;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  body{font-family:Fredoka,"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#fff;font-weight:800;--u:min(1vw,1.778vh)}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+  .layer{position:fixed;z-index:2}
+  .pill{background:linear-gradient(#7099e0,#5d85d2);border:max(2px,calc(var(--u)*.3)) solid #b9d6ff;border-radius:999px;box-shadow:0 4px 14px rgba(52,96,170,.28);text-shadow:0 2px 0 rgba(36,70,140,.35)}
+  .player{box-sizing:border-box;top:calc(env(safe-area-inset-top) + var(--u)*1.7);height:calc(var(--u)*4.4);width:calc(var(--u)*29);display:flex;align-items:center;justify-content:space-between;font-size:calc(var(--u)*2.3)}
+  #p0{left:calc(env(safe-area-inset-left) + var(--u)*3.6);padding:0 calc(var(--u)*1.8) 0 calc(var(--u)*5.6)}
+  #p1{right:calc(env(safe-area-inset-right) + var(--u)*3.6);padding:0 calc(var(--u)*5.6) 0 calc(var(--u)*1.8);flex-direction:row-reverse}
+  .player svg{position:absolute;top:calc(var(--u)*-1.3);width:calc(var(--u)*6.4);height:calc(var(--u)*6.4)}
+  #p0 svg{left:calc(var(--u)*-1.8)} #p1 svg{right:calc(var(--u)*-1.8)}
+  .pips{position:absolute;top:calc(100% + var(--u)*.7);display:flex;gap:calc(var(--u)*.6)}
+  #p0 .pips{left:calc(var(--u)*5.6)} #p1 .pips{right:calc(var(--u)*5.6)}
+  .pips i{width:calc(var(--u)*1.4);height:calc(var(--u)*1.4);border-radius:50%;background:rgba(255,255,255,.7);border:2px solid #5d85d2}
+  .pips i.on{background:#ffd34d;border-color:#fff}
+  .bump{animation:bump .5s cubic-bezier(.2,2,.4,1)}
+  @keyframes bump{40%{transform:scale(1.14)}}
+  #round{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + var(--u)*1.5);padding:calc(var(--u)*.7) calc(var(--u)*2.6);font-size:calc(var(--u)*2.5);white-space:nowrap}
+  #bigTop,#bigBot{left:0;right:0;display:flex;justify-content:center;pointer-events:none}
+  #bigTop{top:calc(var(--u)*7.6)} #bigBot{bottom:calc(env(safe-area-inset-bottom) + var(--u)*1.2)}
+  #bigTop svg,#bigBot svg,#endTitle svg{width:calc(var(--u)*var(--w)*.0645);max-width:96vw;height:auto;overflow:visible;font-family:Fredoka,"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;font-weight:800;animation:pop .34s cubic-bezier(.2,1.9,.4,1);filter:drop-shadow(0 5px 8px rgba(46,84,150,.28))}
+  @keyframes pop{from{transform:scale(.3);opacity:0}}
+  #sub{left:50%;transform:translateX(-50%);top:calc(var(--u)*19);padding:calc(var(--u)*.6) calc(var(--u)*2);font-size:calc(var(--u)*1.9);white-space:nowrap;pointer-events:none}
+  .time{bottom:calc(env(safe-area-inset-bottom) + var(--u)*9.6);font-size:calc(var(--u)*2.2);color:#3f66ae;text-shadow:0 0 6px #fff,0 0 3px #fff;pointer-events:none}
+  #time0{left:calc(var(--u)*4)} #time1{right:calc(var(--u)*4)}
+  .time.best{color:#e2557f;font-size:calc(var(--u)*2.9)}
+  .act{box-sizing:border-box;white-space:nowrap;bottom:calc(env(safe-area-inset-bottom) + var(--u)*3);height:calc(var(--u)*5.4);display:flex;align-items:center;gap:calc(var(--u)*1.2);padding:0 calc(var(--u)*2.2) 0 calc(var(--u)*1);font-size:calc(var(--u)*2.2);pointer-events:none;transition:transform .06s}
+  .act b{display:grid;place-items:center;min-width:calc(var(--u)*3.8);height:calc(var(--u)*3.8);border-radius:999px;background:#fff;color:#4a72c2;text-shadow:none;font-size:calc(var(--u)*2.3);padding:0 2px}
+  #btn0{left:calc(env(safe-area-inset-left) + var(--u)*2.6)}
+  #btn1{right:calc(env(safe-area-inset-right) + var(--u)*2.6);flex-direction:row-reverse;padding:0 calc(var(--u)*1) 0 calc(var(--u)*2.2)}
+  .act.down{transform:scale(.9);filter:brightness(1.2)} .act.cpu{display:none}
+  #gauge{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + var(--u)*5);width:calc(var(--u)*40);height:calc(var(--u)*3);border-radius:999px;background:linear-gradient(90deg,#5b96f0 0 50%,#f56f96 50%);border:calc(var(--u)*.4) solid #fff;box-shadow:0 4px 14px rgba(52,96,170,.35);pointer-events:none}
+  #knob{position:absolute;top:50%;width:calc(var(--u)*5);height:calc(var(--u)*5);margin:calc(var(--u)*-2.5) 0 0 calc(var(--u)*-2.5);border-radius:50%;background:#fff;color:#3f66ae;display:grid;place-items:center;font-size:calc(var(--u)*1.8);box-shadow:0 2px 8px rgba(0,0,0,.2);transition:left .07s}
+  #flash{inset:0;background:#fff;opacity:0;pointer-events:none;z-index:1}
+  #flash.go{animation:flash .28s ease-out}
+  @keyframes flash{from{opacity:.7}}
+  .sys{z-index:3}
+  #tools{right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + var(--u)*9.6);display:flex;gap:8px}
+  button{font:inherit;cursor:pointer;touch-action:manipulation;color:inherit}
+  #tools button{width:36px;height:36px;border-radius:50%;border:2px solid #b9d6ff;background:rgba(93,133,210,.82);font-size:16px}
+  #tools button.off{opacity:.55}
+  body[data-state=title] #home{display:none}
+  body[data-state=title] .act,body[data-state=title] .player,body[data-state=title] #round,body[data-state=title] .time{display:none}
+  body[data-state=title] #tools{top:calc(env(safe-area-inset-top) + 10px)}
+  #menu{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + var(--u)*2.4) 0 calc(env(safe-area-inset-bottom) + var(--u)*1.6);pointer-events:none;box-sizing:border-box}
+  #menu[hidden],#end[hidden]{display:none}
+  #logo{width:min(calc(var(--u)*56),92vw);overflow:visible;font-weight:700;filter:drop-shadow(0 6px 10px rgba(46,84,150,.3))}
+  #panel{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:max(5px,calc(var(--u)*.55));padding:max(8px,calc(var(--u)*.9)) max(12px,calc(var(--u)*2));border-radius:24px;background:rgba(255,255,255,.8);border:2px solid #fff;box-shadow:0 8px 28px rgba(52,96,170,.25);color:#4a72c2;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-width:94vw}
+  #opts{display:flex;flex-wrap:wrap;justify-content:center;gap:max(5px,calc(var(--u)*.5)) max(14px,calc(var(--u)*2.4));max-width:min(94vw,calc(var(--u)*76))}
+  .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;font-size:clamp(11px,calc(var(--u)*1.35),18px)}
+  .row>span{opacity:.75;text-align:right}
+  .row button{border:2px solid #c5dcff;background:#fff;color:#4a72c2;border-radius:999px;padding:.15em .85em;min-height:28px}
+  .row button.on{background:#5d85d2;border-color:#5d85d2;color:#fff}
+  .go{border:4px solid #fff;line-height:1.3;border-radius:999px;background:linear-gradient(#ff9dbb,#f0527f);color:#fff;font-size:clamp(18px,calc(var(--u)*2.6),34px);padding:.3em 2em;box-shadow:0 5px 0 #c93e68,0 10px 20px rgba(200,60,105,.3);text-shadow:0 2px 0 rgba(150,30,70,.35)}
+  .go:active{transform:translateY(4px);box-shadow:0 1px 0 #c93e68}
+  #hint{font-size:clamp(10px,calc(var(--u)*1.1),14px);text-align:center;opacity:.85;line-height:1.6}
+  #end{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(var(--u)*9) 0 calc(env(safe-area-inset-bottom) + var(--u)*3);box-sizing:border-box;pointer-events:none}
+  #endScore{font-size:calc(var(--u)*4);color:#3f66ae;text-shadow:0 0 8px #fff,0 0 3px #fff;margin-top:calc(var(--u)*1)}
+  #end .row{pointer-events:auto;gap:14px}
+  #end .row button{font-size:clamp(14px,calc(var(--u)*1.8),22px);padding:.55em 1.4em}
+  #load{inset:0;display:grid;place-items:center;background:#a9cbf7;z-index:9;transition:opacity .6s;pointer-events:none}
+  @media (max-aspect-ratio:4/5){
+    body{--u:2.1vw}
+    .player{width:calc(50vw - 16px);font-size:calc(var(--u)*2.1)}
+    #p0{left:10px;padding-left:calc(var(--u)*5.4)} #p1{right:10px;padding-right:calc(var(--u)*5.4)}
+    #p0 svg{left:-4px} #p1 svg{right:-4px}
+    #round{top:calc(env(safe-area-inset-top) + var(--u)*8.4)}
+    #bigTop{top:18vh} #sub{top:28vh;white-space:normal;text-align:center;width:max-content;max-width:86vw} #bigBot{bottom:22vh}
+    #bigTop svg,#bigBot svg,#endTitle svg{width:calc(var(--w)*.135vw)}
+    .act{width:calc(50vw - 16px);justify-content:center;height:calc(var(--u)*9);font-size:calc(var(--u)*2.8);bottom:calc(env(safe-area-inset-bottom) + 5vh)}
+    .time{bottom:calc(env(safe-area-inset-bottom) + 14vh);font-size:calc(var(--u)*2.8)} .time.best{font-size:calc(var(--u)*3.6)}
+    #gauge{width:80vw;bottom:14vh}
+    #tools{top:calc(env(safe-area-inset-top) + var(--u)*14)}
+    #logo{margin-top:9vh}
+    #btn0{left:10px;padding:0 8px} #btn1{right:10px;padding:0 8px}
+    .act b{min-width:calc(var(--u)*5.6);height:calc(var(--u)*5.6);font-size:calc(var(--u)*2.2);padding:0 4px}
+    #p0{padding-left:calc(var(--u)*6.6)} #p1{padding-right:calc(var(--u)*6.6)}
+    #opts{flex-direction:column;align-items:center}
+  }
+  /* 横向きのスマホ：メニューがアザラシを隠さないように小さく */
+  @media (max-height:500px) and (min-aspect-ratio:4/5){
+    #menu{padding-top:6px;padding-bottom:6px}
+    #logo{width:min(46vw,380px)}
+    #panel{gap:4px;padding:6px 10px;max-width:97vw;border-radius:18px}
+    #opts{max-width:96vw;gap:4px 14px}
+    .row{gap:4px;font-size:11px} .row button{min-height:24px;padding:0 .7em}
+    .go{font-size:17px;padding:0 2em;border-width:3px}
+    #hint{display:none}
+  }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body data-state="title">
+<div id="flash" class="layer"></div>
+<div id="p0" class="layer pill player"><!--AV--><span id="name0">1P</span><span id="win0">WIN 0</span><div class="pips" id="pips0"></div></div>
+<div id="p1" class="layer pill player"><!--AV2--><span id="name1">CPU</span><span id="win1">WIN 0</span><div class="pips" id="pips1"></div></div>
+<div id="round" class="layer pill">ROUND 1</div>
+<div id="bigTop" class="layer"></div>
+<div id="bigBot" class="layer"></div>
+<div id="sub" class="layer pill" style="display:none"></div>
+<div id="time0" class="layer time"></div><div id="time1" class="layer time"></div>
+<div id="btn0" class="layer pill act"><b>A</b><span>で つかむ！</span></div>
+<div id="btn1" class="layer pill act"><b>L</b><span>で つかむ！</span></div>
+<div id="gauge" class="layer" style="display:none"><div id="knob"><span id="gtime"></span></div></div>
+<div id="tools" class="layer sys"><button id="home" aria-label="タイトルへ">⌂</button><button id="sound" aria-label="音">♪</button></div>
+<div id="menu" class="layer sys">
+  <svg id="logo" viewBox="0 0 700 150">
+    <g font-size="96" text-anchor="middle" stroke-linejoin="round" style="paint-order:stroke">
+      <text x="350" y="108" style="paint-order:stroke" stroke="#3f6fd0" stroke-width="30" fill="#3f6fd0">SEAL SNATCH!</text>
+      <text x="350" y="108" style="paint-order:stroke" stroke="#fff" stroke-width="15"><tspan fill="#5d93ee">SEAL </tspan><tspan fill="#f7648d">SNATCH!</tspan></text>
+    </g>
+  </svg>
+  <div id="panel">
+    <div id="opts">
+    <div class="row" data-opt="mode"><span>あそび方</span><button data-v="cpu">ひとりで（CPU）</button><button data-v="pvp">ふたりで</button></div>
+    <div class="row" data-opt="level" id="levelRow"><span>つよさ</span><button data-v="easy">ゆったり</button><button data-v="normal">ふつう</button><button data-v="hard">するどい</button></div>
+    <div class="row" data-opt="wins"><span>さきに</span><button data-v="1">1本</button><button data-v="3">3本</button><button data-v="5">5本</button></div>
+    <div class="row" data-opt="fish"><span>さかな</span><button data-v="iwashi">いわし</button><button data-v="sanma">さんま</button><button data-v="big">大きな魚</button><button data-v="giant">特大魚</button><button data-v="random">おまかせ</button></div>
+    </div>
+    <button class="go" id="start">スタート</button>
+    <div id="hint">「SNATCH!」が出たら すぐ押す。早すぎは おてつき。同時なら 連打で ひっぱりあい！<br>キー：1P は A、2P は L ／ タッチ：画面の左と右 ／ パッド：A ボタン</div>
+  </div>
+</div>
+<div id="end" class="layer sys" hidden>
+  <div style="text-align:center"><div id="endTitle"></div><div id="endScore"></div></div>
+  <div class="row"><button id="again" class="go">もういちど</button><button id="back">タイトルへ</button></div>
+</div>
+<div id="load" class="layer">アザラシを まるめています…</div>
+<script type="module">
+/*__JS__*/
+</script>
+</body>
+</html>
