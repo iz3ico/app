@@ -61,6 +61,7 @@
 | `assets/` | トップのサムネイル |
 | `qr/` | トップと各ゲームの QR コード（`tools/make_qr.py` で生成） |
 | `heartbeatdays/` | HEART BEAT DAYS — 現代の高校を舞台にした乙女ゲーム（ADV）。5人の攻略対象・各3章・全15エンディング＋後日談。立ち絵は `assets/chars/<キャラID>/<表情>.png` で差し替え可（`assets/README.md` 参照） |
+| `capybaraonsen/` | CAPYBARA ONSEN（かぴばら温泉）— 森の露天風呂で、まんまるのカピバラ7匹がのんびりするのを眺めるだけの 3D 観察シミュレーター。目標もスコアもなし。起毛の体、まばたき・あくび・居眠り・寄りかかり・湯への出入り、波紋と映り込みのある湯、湯気、柚子。Three.js。素材は CC0（PolyHaven の苔岩、岩・地面・木の質感、NOX の環境音）とパブリックドメイン（NPS の小川の録音）。`capybaraonsen/src/` を `build.py` で結合 |
 
 ## ゲームを追加するとき
 1. `新しいフォルダ/index.html` を置く
