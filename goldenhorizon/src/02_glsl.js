@@ -2,7 +2,7 @@
 const G_ATMOS=`
 uniform vec3 uSun;
 uniform float uEye;
-const vec3 SUNLIGHT=vec3(1.0,0.60,0.27)*5.2;
+const vec3 SUNLIGHT=vec3(1.0,0.62,0.27)*6.5;
 /* clear-sky radiance for a view direction (no sun disc) */
 vec3 skyGrad(vec3 d){
   float e=max(d.y,0.0);
@@ -19,7 +19,7 @@ vec3 skyGrad(vec3 d){
   s=mix(s,mid,smoothstep(0.07,0.25,e));
   s=mix(s,zen,smoothstep(0.22,0.62,e));
   float cp=max(c,0.0);
-  s+=vec3(1.0,0.50,0.16)*(pow(cp,14.0)*0.22)+vec3(1.0,0.60,0.22)*(pow(cp,90.0)*0.34)+vec3(1.0,0.70,0.34)*(pow(cp,900.0)*0.55);
+  s+=vec3(1.0,0.50,0.14)*(pow(cp,14.0)*0.30)+vec3(1.0,0.62,0.22)*(pow(cp,90.0)*0.48)+vec3(1.0,0.74,0.38)*(pow(cp,900.0)*0.70);
   return s;
 }
 /* colour that distant things dissolve into */
@@ -28,9 +28,9 @@ vec3 airColor(vec3 d){
   float c=max(dot(normalize(d),uSun),0.0);
   float t=max(dot(normalize(d.xz+vec2(1e-5)),normalize(uSun.xz)),0.0);
   vec3 cool=vec3(0.23,0.25,0.40);
-  vec3 warm=vec3(0.72,0.41,0.22);
+  vec3 warm=vec3(0.86,0.49,0.22);
   vec3 col=mix(cool,warm,pow(t,5.0));
-  col+=vec3(1.0,0.55,0.20)*(pow(c,24.0)*0.28)+vec3(1.0,0.66,0.30)*(pow(c,200.0)*0.45);
+  col+=vec3(1.0,0.57,0.18)*(pow(c,18.0)*0.48)+vec3(1.0,0.70,0.32)*(pow(c,200.0)*0.85);
   return col;
 }
 /* optical depth: thin haze everywhere + mist lying in the valleys */

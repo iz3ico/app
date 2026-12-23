@@ -148,7 +148,7 @@ void main(){
   float back=pow(max(dot(-V,uSun),0.0),5.0);
   /* grass is a fuzzy surface: wrapped light + glow along grazing crests */
   float graze=pow(1.0-clamp(dot(N,V),0.0,1.0),5.0);
-  vec3 sunC=SUNLIGHT*vis*alb*(clamp(ndl*0.9+0.16,0.0,1.0)*0.56+back*(0.10+graze*0.85)*smoothstep(-0.12,0.12,ndl+0.06));
+  vec3 sunC=SUNLIGHT*vis*alb*(clamp(ndl*0.9+0.16,0.0,1.0)*0.56+back*(0.17+graze*1.5)*smoothstep(-0.12,0.12,ndl+0.06));
   float ao=mix(0.55,1.0,smoothstep(0.2,0.75,vn(xz/23.0+19.0)*0.6+N.y*0.4));
   vec3 amb=alb*(vec3(0.24,0.27,0.43)*(0.55+0.45*N.y)+vec3(0.20,0.11,0.035)*(1.0-0.5*N.y))*ao*0.92;
 #ifdef BAKE

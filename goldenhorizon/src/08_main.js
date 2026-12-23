@@ -3,9 +3,9 @@ const $=id=>document.getElementById(id);
 const tick=()=>new Promise(r=>{let done=false;const f=()=>{if(!done){done=true;r()}};requestAnimationFrame(()=>setTimeout(f,0));setTimeout(f,60)});
 const HASH=new URLSearchParams(location.hash.slice(1));
 const TIERS={
-  high:{w:2560,h:1440,density:1.0,samples:4,cw:1600,ch:528,steps:72,lsteps:6,terr:576,name:'高'},
-  mid:{w:1920,h:1080,density:0.8,samples:4,cw:1280,ch:424,steps:60,lsteps:6,terr:448,name:'中'},
-  low:{w:1440,h:810,density:0.5,samples:4,cw:960,ch:316,steps:46,lsteps:5,terr:352,name:'軽'},
+  high:{w:2560,h:1440,density:1.0,samples:4,cw:2048,ch:680,steps:72,lsteps:8,terr:576,name:'高'},
+  mid:{w:1920,h:1080,density:0.8,samples:4,cw:1600,ch:528,steps:60,lsteps:7,terr:448,name:'中'},
+  low:{w:1440,h:810,density:0.5,samples:4,cw:1152,ch:380,steps:46,lsteps:6,terr:352,name:'軽'},
   test:{w:960,h:540,density:0.22,samples:4,cw:480,ch:160,steps:40,lsteps:4,terr:288,name:'試'},
 };
 function autoTier(){
@@ -55,9 +55,9 @@ function sizeLive(){
   LIVE=msaaFBO(w,h,1,Q.samples);HDR=target(w,h);sizePost(w,h);
   canvas.width=w;canvas.height=h;
 }
-async function renderSnapshot(buf,label,p0,p1){
+async function renderSnapshot(buf,label,p0,p1,hist){
   const n=Math.max(8,Q.ch/24|0);
-  for(let y=0;y<Q.ch;y+=n){cloudStrip(buf,y,Math.min(n,Q.ch-y),Q);gl.flush();progress(mix(p0,p1,y/Q.ch),label);await tick()}
+  for(let y=0;y<Q.ch;y+=n){cloudStrip(buf,y,Math.min(n,Q.ch-y),Q,hist);gl.flush();progress(mix(p0,p1,y/Q.ch),label);await tick()}
 }
 async function prepare(name){
   ready=false;Q=TIERS[name];renderScale=1;
@@ -70,7 +70,7 @@ async function prepare(name){
   sizeClouds(Q.cw,Q.ch);
   const[a,b,c]=CLOUD.buf;a.t=now;b.t=now+CLOUD_PERIOD;c.t=now+CLOUD_PERIOD*2;
   await renderSnapshot(a,'雲を育てています',0.66,0.83);
-  await renderSnapshot(b,'夕陽を灯しています',0.83,0.99);
+  await renderSnapshot(b,'夕陽を灯しています',0.83,0.99,a);
   CLOUD.row=0;sizeLive();progress(1,'');ready=true;
 }
 /* keep a third snapshot of the sky growing a strip at a time */
@@ -78,20 +78,20 @@ function stepClouds(){
   let[a,b,c]=CLOUD.buf;
   const q=Q,h=q.ch;
   if(now>=b.t){
-    if(CLOUD.row<h){cloudStrip(c,CLOUD.row,h-CLOUD.row,q);CLOUD.row=h}
+    if(CLOUD.row<h){cloudStrip(c,CLOUD.row,h-CLOUD.row,q,b);CLOUD.row=h}
     CLOUD.buf=[b,c,a];a.t=c.t+CLOUD_PERIOD;CLOUD.row=0;
     if(now>=CLOUD.buf[1].t){const base=now;CLOUD.buf[0].t=base-0.01;CLOUD.buf[1].t=base+CLOUD_PERIOD;CLOUD.buf[2].t=base+CLOUD_PERIOD*2}
     return;
   }
   const want=Math.min(h,Math.ceil(h*clamp((now-a.t)/CLOUD_PERIOD*1.2)));
-  if(want-CLOUD.row>=2||(want===h&&CLOUD.row<h)){cloudStrip(c,CLOUD.row,want-CLOUD.row,q);CLOUD.row=want}
+  if(want-CLOUD.row>=2||(want===h&&CLOUD.row<h)){cloudStrip(c,CLOUD.row,want-CLOUD.row,q,b);CLOUD.row=want}
 }
 function render(fade){
   const w=HDR.w,h=HDR.h,[a,b]=CLOUD.buf;
   gl.bindFramebuffer(gl.FRAMEBUFFER,LIVE.f);gl.viewport(0,0,w,h);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
   use(POST.bg,{...landUniforms(),tCloudA:a.rt.t,tCloudB:b.rt.t,tAmb:BAKE.amb.t,tSun:BAKE.sun.t,
-    uMix:clamp((now-a.t)/(b.t-a.t)),uDtA:now-a.t,uDtB:now-b.t,uCam:[TANH,TANV,YH,YH-0.04]});fsTri();
+    uMix:clamp((now-a.t)/(b.t-a.t)),uDtA:now-a.t,uDtB:now-b.t,uCam:[TANH,TANV,YH,YH-0.04],uSunC:[sunUV()[0],((SUN[1]/-SUN[2]/TANV+YH)-(YH-0.04))/(1-(YH-0.04))]});fsTri();
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);
   const vp=viewProj(0.25,400),u={...landUniforms(),uVP:vp};
   gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);

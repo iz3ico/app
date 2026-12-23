@@ -179,7 +179,7 @@ void main(){
   float canopy=smoothstep(0.0,0.30,yRel-uH*nearSh*0.62+0.10);
   float vis=sunVis(base.xz,yRel)*mix(aoMin*0.8,1.0,canopy);
   float LdV=max(dot(-Vw,uSun),0.0);
-  float trans=(0.16+1.15*pow(LdV,6.0))*(part>2.5?2.1:1.0)*(part>1.5?0.72:1.0);
+  float trans=(0.18+1.75*pow(LdV,5.0))*(part>2.5?2.1:1.0)*(part>1.5?0.72:1.0);
   float diff=abs(dot(N,uSun))*0.34;
   vec3 H=normalize(uSun+Vw);
   float th=dot(T,H);float spec=pow(max(1.0-th*th,0.0),28.0)*0.22*smoothstep(0.1,0.8,ht);
