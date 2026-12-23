@@ -52,7 +52,7 @@ const UI = {
     $('knob').style.left = (50 + clamp(v, -1, 1) * 46) + '%';
     $('gtime').textContent = sudden ? '！' : Math.max(0, time).toFixed(1);
   },
-  flash() { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); },
+  flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   hideMenus() { $('menu').hidden = true; $('end').hidden = true; },
   matchEnd(w) {
     UI.big(null); UI.sub(''); seals[w].setMood('champ'); seals[w].moodT = 0;
