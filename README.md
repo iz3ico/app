@@ -57,6 +57,7 @@
 | `oilskin/` | OIL SKIN（水面の虹色）— 白いスタジオの水面に浮かぶ油膜を真上から眺める鑑賞ゲーム。厚みから可視光の干渉色を計算し、大小の渦と流れで模様が混ざり続ける。画面にふれると再生・一時停止、リセット、速さ。素の WebGL2、素材はすべてコードで生成（単一 HTML） |
 | `littlebaker2/` | THE LITTLE BAKER II — こねる・伸ばす・成形・発酵・焼成まで一人称の手で進める 3D パン作りゲーム。丸パン・食パン・クロワッサンを焼き、360° 回して眺め、包丁で切って断面を観察する。Three.js、`littlebaker2/src/` を `build.py` で単一 HTML に結合。手のモデルは WebXR generic-hand（MIT, Copyright (c) 2019 Amazon）、木の質感は ambientCG（CC0） |
 | `penguinbounce/` | PENGUIN BOUNCE — まんまるのペンギンを操作して雪と氷のコースを進む 3D アスレチック。全身がぷよぷよ揺れる変形、トランポリン・すべり台・回る棒・動く足場・雪玉・氷の橋・雪の山の仕掛け、全3ステージ。PC とスマホ対応、やり直し自由。Three.js、形・質感・音はすべてコードで生成。`penguinbounce/src/` を `build.py` で単一 HTML に結合 |
+| `goldenhorizon/` | GOLDEN HORIZON（黄金の地平線）— 夕陽の大草原をただ眺める 3D 景観。草の葉と麦の穂を一本ずつ描き、体積のある入道雲とうろこ雲、遠くの丘と山を大気でかすませる。固定カメラ、風の音とオーケストラ曲つき。生の WebGL2、ライブラリなし。`goldenhorizon/src/` を `build.py` で単一 HTML に結合、曲は `tools/bgm.py`（VSCO 2 CE の CC0 録音を使った自作曲） |
 | `assets/` | トップのサムネイル |
 | `qr/` | トップと各ゲームの QR コード（`tools/make_qr.py` で生成） |
 | `heartbeatdays/` | HEART BEAT DAYS — 現代の高校を舞台にした乙女ゲーム（ADV）。5人の攻略対象・各3章・全15エンディング＋後日談。立ち絵は `assets/chars/<キャラID>/<表情>.png` で差し替え可（`assets/README.md` 参照） |
