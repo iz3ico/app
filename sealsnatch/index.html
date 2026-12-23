@@ -391,13 +391,15 @@ function tube(points, r0, r1, mat, seg = 14) {
   return new THREE.Mesh(g, mat);
 }
 
-const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0c0b0e, roughness: .1, envMap, envMapIntensity: .25 });
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0x151118, roughness: .1, envMap, envMapIntensity: .22 });
+const muzzleMat = new THREE.MeshStandardMaterial({ color: 0xdcd6e4, roughness: 1 });
+const browMat = new THREE.MeshStandardMaterial({ color: 0x625a68, roughness: .8 });
 const noseMat = new THREE.MeshStandardMaterial({ color: 0x3a3238, roughness: .35, envMap, envMapIntensity: .4 });
 const lineMat = new THREE.MeshStandardMaterial({ color: 0x39333a, roughness: .8 });
-const whiskMat = new THREE.MeshStandardMaterial({ color: 0x8d8790, roughness: .7 });
+const whiskMat = new THREE.MeshStandardMaterial({ color: 0x756e7c, roughness: .7 });
 const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const mouthMat = new THREE.MeshStandardMaterial({ color: 0x6a2530, roughness: .6 });
-const tongueMat = new THREE.MeshStandardMaterial({ color: 0xf08a92, roughness: .55 });
+const mouthMat = new THREE.MeshStandardMaterial({ color: 0x8a3242, roughness: .6 });
+const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff98a4, roughness: .55 });
 
 const ball = (r, mat, s = 24) => new THREE.Mesh(new THREE.SphereGeometry(r, s, s * .75 | 0), mat);
 
@@ -409,7 +411,7 @@ class Seal {
       uJig: { value: V(0, 0, 0) }, uWob: { value: 0 }, uPh: { value: rand(6) },
       cFur: C(look.fur), cSpot: C(look.spot), uBlushK: { value: look.blush },
       uSpot: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
-      uBlush: { value: [facePoint(-.5, -.1).p, facePoint(.5, -.1).p] },
+      uBlush: { value: [facePoint(-.46, -.085).p, facePoint(.46, -.085).p] },
     };
     look.spots.forEach(([az, el, r], i) => {       // 背中の丸いもよう
       const d = V(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)), o = V(-.1, .7, 0);
@@ -461,61 +463,69 @@ class Seal {
     const anchor = at => { const g = new THREE.Group(); g.userData.p = at.clone(); g.position.copy(at); face.add(g); this.anchors.push(g); return g; };
     const rel = (u, v, lift, a) => facePoint(u, v, lift).p.sub(a);
     this.eyes = [-1, 1].map(s => {
-      const e = facePoint(s * .27, .085, .006);
+      const e = facePoint(s * .272, .062, .006);
       const g = anchor(e.p);
       const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), e.n.clone().lerp(F_FWD, .35).normalize());
       const local = new THREE.Group(); local.quaternion.copy(q); g.add(local);
-      const open = new THREE.Group(); const b = ball(.088, eyeMat); b.scale.set(.93, 1.1, .55); open.add(b);
-      const g1 = ball(.024, whiteMat, 10); g1.position.set(-.028, .038, .046); open.add(g1);
-      const g2 = ball(.011, whiteMat, 8); g2.position.set(.026, -.03, .048); open.add(g2);
-      const arc = (a0, len, y) => { const m = new THREE.Mesh(new THREE.TorusGeometry(.082, .019, 8, 24, len), lineMat); m.rotation.z = a0; m.position.set(0, y, .03); return m; };
+      const open = new THREE.Group(); const b = ball(.108, eyeMat, 32); b.scale.set(.92, 1.08, .52); open.add(b);
+      const g1 = ball(.03, whiteMat, 14); g1.position.set(-.03, .044, .05); open.add(g1);
+      const g2 = ball(.015, whiteMat, 10); g2.position.set(.032, -.04, .052); open.add(g2);
+      const arc = (a0, len, y) => { const m = new THREE.Mesh(new THREE.TorusGeometry(.095, .022, 8, 24, len), lineMat); m.rotation.z = a0; m.position.set(0, y, .03); return m; };
       const happy = arc(Math.PI * .08, Math.PI * .84, -.03);
       const shut = arc(Math.PI * 1.12, Math.PI * .76, .05); shut.scale.y = .55;
-      const shock = new THREE.Group(); const w = ball(.108, whiteMat); w.scale.set(1, 1.1, .3); shock.add(w);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(.108, .012, 8, 32), lineMat); ring.scale.y = 1.1; ring.position.z = .022; shock.add(ring);
-      const dot = ball(.02, eyeMat, 10); dot.position.z = .035; shock.add(dot);
+      /* びっくり：まんまるの目に大きな黒目と光（こわくならないように） */
+      const shock = new THREE.Group(); const w = ball(.116, whiteMat); w.scale.set(1, 1.08, .3); shock.add(w);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.116, .01, 8, 32), lineMat); ring.scale.y = 1.08; ring.position.z = .022; shock.add(ring);
+      const dot = ball(.078, eyeMat, 20); dot.scale.set(1, 1.05, .45); dot.position.z = .036; shock.add(dot);
+      const h1 = ball(.026, whiteMat, 10); h1.position.set(-.024, .032, .072); shock.add(h1);
+      const h2 = ball(.012, whiteMat, 8); h2.position.set(.026, -.028, .072); shock.add(h2);
       local.add(open, happy, shut, shock);
       return { open, happy, shut, shock };
     });
     /* まゆ：きりっ と しょんぼり */
     this.brows = { angry: [], sad: [] };
     for (const s of [-1, 1]) {
-      const c = facePoint(s * .27, .3, 0).p, g = anchor(c);
-      const mk = (vi, vo) => tube([rel(s * .15, vi, .03, c), rel(s * .25, (vi + vo) / 2 + .008, .032, c), rel(s * .37, vo, .03, c)], .019, .015, lineMat, 10);
-      const a = mk(.225, .295), d = mk(.33, .25); g.add(a, d);
+      const c = facePoint(s * .27, .22, 0).p, g = anchor(c);
+      const mk = (vi, vo) => tube([rel(s * .165, vi, .034, c), rel(s * .255, (vi + vo) / 2 + .006, .036, c), rel(s * .345, vo, .034, c)], .0148, .0125, browMat, 10);
+      const a = mk(.17, .226), d = mk(.252, .19); g.add(a, d);
       this.brows.angry.push(a); this.brows.sad.push(d);
+    }
+    /* 鼻まわりのふくらみ（ひげ袋） */
+    for (const s of [-1, 1]) {
+      const m0 = facePoint(s * .052, -.082, .006), g = anchor(m0.p);
+      const m = ball(.066, muzzleMat, 24); m.scale.set(1.05, .88, .5); m.quaternion.setFromUnitVectors(V(0, 0, 1), m0.n); g.add(m);
     }
     /* 鼻 */
     {
-      const n = facePoint(0, -.035, .014), g = anchor(n.p);
-      const geo = new THREE.SphereGeometry(.063, 28, 18), p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / .063; p.setXYZ(i, p.getX(i) * (1 + .32 * y), p.getY(i) * .66, p.getZ(i) * .62); }
+      const n = facePoint(0, -.046, .037), g = anchor(n.p);
+      const geo = new THREE.SphereGeometry(.048, 28, 18), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / .048; p.setXYZ(i, p.getX(i) * (1 + .32 * y), p.getY(i) * .66, p.getZ(i) * .62); }
       geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, noseMat); m.quaternion.setFromUnitVectors(V(0, 0, 1), n.n); g.add(m);
     }
     /* 口 */
     {
-      const c = facePoint(0, -.19, .004), g = this.mouthG = anchor(c.p);
+      const c = facePoint(0, -.135, .012), g = this.mouthG = anchor(c.p);
       const local = new THREE.Group(); local.quaternion.setFromUnitVectors(V(0, 0, 1), c.n); g.add(local);
       const open = this.mouthOpen = new THREE.Group();
-      const hole = ball(.082, mouthMat); hole.scale.set(1, 1.05, .34); open.add(hole);
-      const tg = ball(.05, tongueMat); tg.scale.set(1.15, .66, .4); tg.position.set(0, -.04, .018); open.add(tg);
+      const hole = ball(.078, mouthMat); hole.scale.set(1, 1.08, .34); open.add(hole);
+      const tg = ball(.052, tongueMat); tg.scale.set(1.08, .72, .42); tg.position.set(0, -.038, .017); open.add(tg);
       local.add(open);
       const w = this.mouthW = new THREE.Group(), o = c.p;
-      for (const s of [-1, 1]) w.add(tube([rel(0, -.11, .016, o), rel(s * .045, -.175, .018, o), rel(s * .115, -.14, .018, o)], .012, .007, lineMat, 12));
+      for (const s of [-1, 1]) w.add(tube([rel(0, -.108, .04, o), rel(s * .048, -.162, .022, o), rel(s * .108, -.13, .02, o)], .012, .008, lineMat, 12));
       const sad = this.mouthSad = new THREE.Group();
-      sad.add(tube([rel(-.1, -.22, .018, o), rel(-.05, -.17, .02, o), rel(0, -.21, .02, o), rel(.05, -.17, .02, o), rel(.1, -.22, .018, o)], .011, .011, lineMat, 20));
+      sad.add(tube([rel(-.09, -.185, .02, o), rel(-.045, -.142, .022, o), rel(0, -.172, .024, o), rel(.045, -.142, .022, o), rel(.09, -.185, .02, o)], .011, .011, lineMat, 20));
       g.add(w, sad);
     }
     /* ひげ */
     for (const s of [-1, 1]) {
-      const c = facePoint(s * .42, -.13, 0).p, g = anchor(c);
+      const c = facePoint(s * .46, -.11, 0).p, g = anchor(c);
       for (let i = 0; i < 3; i++) {
-        const v = -.06 - i * .085;
-        g.add(tube([rel(s * .4, v, .022, c), rel(s * .53, v + .012 - i * .016, .045, c), rel(s * .68, v + .004 - i * .05, .065, c)], .0068, .0022, whiskMat, 14));
+        const v = -.055 - i * .07;
+        g.add(tube([rel(s * .43, v, .02, c), rel(s * .515, v + .004 - i * .009, .032, c), rel(s * .6, v + .006 - i * .022, .042, c)], .0088, .0045, whiskMat, 12));
       }
     }
-    this.mouthLocal = facePoint(0, -.2, .1).p;
+    this.mouthLocal = facePoint(0, -.17, .1).p;
   }
 
   /* 口の位置（ワールド座標） */
@@ -566,8 +576,9 @@ class Seal {
     for (const k of ['angry', 'sad']) for (const m of this.brows[k]) m.visible = o.brows === k;
     this.mouthOpen.visible = o.lips === 'open'; this.mouthW.visible = o.lips === 'w'; this.mouthSad.visible = o.lips === 'sad';
     const mo = Math.max(.12, S.mouth.x);
-    this.mouthOpen.scale.set(.55 + mo * .55, mo * 1.2, .7 + mo * .3);
-    this.mouthOpen.position.set(0, -.03 * mo, 0);
+    const mx = .5 + mo * .36, my = .42 + mo * .86;
+    this.mouthOpen.scale.set(mx, my, .8 + mo * .2);
+    this.mouthOpen.position.set(0, .028 - .082 * my, 0);            // 上のふちを鼻の下にそろえる
 
     /* 前ひれ：ふだんは後ろへ、飛びつくときは前へ */
     for (const f of this.flip) {
@@ -1012,8 +1023,8 @@ const SIMUL_MS = 90;        // この差以内なら「同時」→ひっぱり�
 const FOUL_MS = 500;        // おてつき：合図のあと、この間は動けない
 const CPU = { easy: { r: .48, sd: .08, foul: .03, mash: 5.0 }, normal: { r: .34, sd: .055, foul: .02, mash: 6.8 }, hard: { r: .26, sd: .035, foul: .008, mash: 8.4 } };
 const LOOKS = [
-  { fur: '#f9f4ee', spot: '#aab0c2', blush: .16, spots: [] },
-  { fur: '#f3efeb', spot: '#9aa2b8', blush: .2, spots: [[1.75, 1.2, .13], [2.6, 1.05, .11], [1.0, 1.05, .1], [3.1, 1.3, .14], [2.2, .7, .12], [1.45, .72, .085], [.55, 1.22, .09], [3.5, .8, .1], [2.9, .55, .075], [4.2, 1.0, .12], [5.2, .9, .11], [1.9, .45, .065]] },
+  { fur: '#f9f4ee', spot: '#aab0c2', blush: .34, spots: [] },
+  { fur: '#f3efeb', spot: '#9aa2b8', blush: .36, spots: [[1.75, 1.2, .13], [2.6, 1.05, .11], [1.0, 1.05, .1], [3.1, 1.3, .14], [2.2, .7, .12], [1.45, .72, .085], [.55, 1.22, .09], [3.5, .8, .1], [2.9, .55, .075], [4.2, 1.0, .12], [5.2, .9, .11], [1.9, .45, .065]] },
 ];
 const seals = [new Seal(0, LOOKS[0]), new Seal(1, LOOKS[1])];
 const fish = new Fish(); fish.build('iwashi');
@@ -1232,7 +1243,11 @@ function updateFish(dt) {
     bend = -.06 + Math.sin(t * 23) * .035; wag = .16; fish.inner.rotation.x = Math.sin(t * 29) * .12;
   } else if ((s === 'result' || s === 'matchend') && w >= 0) {
     seals[w].mouthWorld(_m);
-    _to.set(_m.x + (w ? -.05 : .05), _m.y - .07, _m.z + .2);
+    _to.set(_m.x + (w ? -.1 : .1), _m.y - .12, _m.z);
+    /* 画面上の位置は変えずに手前へ出して、魚が体に埋まらないようにする */
+    const zf = Math.max(_to.z + .2, 1.42);
+    const zk = (camera.position.z - zf) / (camera.position.z - _to.z);   // 先に比を出す（sub すると _to が変わる）
+    _to.sub(camera.position).multiplyScalar(zk).add(camera.position);
     const k = smooth(0, .25, t);
     f.position.lerp(_to, k < 1 ? Math.max(.35, k) : 1);
     ry = (w ? 1 : -1) * .3; rz = Math.sin(t * 15) * .1 * Math.exp(-t * 1.3) + (w ? -.08 : .08);

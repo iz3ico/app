@@ -3,8 +3,8 @@ const SIMUL_MS = 90;        // この差以内なら「同時」→ひっぱり�
 const FOUL_MS = 500;        // おてつき：合図のあと、この間は動けない
 const CPU = { easy: { r: .48, sd: .08, foul: .03, mash: 5.0 }, normal: { r: .34, sd: .055, foul: .02, mash: 6.8 }, hard: { r: .26, sd: .035, foul: .008, mash: 8.4 } };
 const LOOKS = [
-  { fur: '#f9f4ee', spot: '#aab0c2', blush: .16, spots: [] },
-  { fur: '#f3efeb', spot: '#9aa2b8', blush: .2, spots: [[1.75, 1.2, .13], [2.6, 1.05, .11], [1.0, 1.05, .1], [3.1, 1.3, .14], [2.2, .7, .12], [1.45, .72, .085], [.55, 1.22, .09], [3.5, .8, .1], [2.9, .55, .075], [4.2, 1.0, .12], [5.2, .9, .11], [1.9, .45, .065]] },
+  { fur: '#f9f4ee', spot: '#aab0c2', blush: .34, spots: [] },
+  { fur: '#f3efeb', spot: '#9aa2b8', blush: .36, spots: [[1.75, 1.2, .13], [2.6, 1.05, .11], [1.0, 1.05, .1], [3.1, 1.3, .14], [2.2, .7, .12], [1.45, .72, .085], [.55, 1.22, .09], [3.5, .8, .1], [2.9, .55, .075], [4.2, 1.0, .12], [5.2, .9, .11], [1.9, .45, .065]] },
 ];
 const seals = [new Seal(0, LOOKS[0]), new Seal(1, LOOKS[1])];
 const fish = new Fish(); fish.build('iwashi');
@@ -223,7 +223,11 @@ function updateFish(dt) {
     bend = -.06 + Math.sin(t * 23) * .035; wag = .16; fish.inner.rotation.x = Math.sin(t * 29) * .12;
   } else if ((s === 'result' || s === 'matchend') && w >= 0) {
     seals[w].mouthWorld(_m);
-    _to.set(_m.x + (w ? -.05 : .05), _m.y - .07, _m.z + .2);
+    _to.set(_m.x + (w ? -.1 : .1), _m.y - .12, _m.z);
+    /* 画面上の位置は変えずに手前へ出して、魚が体に埋まらないようにする */
+    const zf = Math.max(_to.z + .2, 1.42);
+    const zk = (camera.position.z - zf) / (camera.position.z - _to.z);   // 先に比を出す（sub すると _to が変わる）
+    _to.sub(camera.position).multiplyScalar(zk).add(camera.position);
     const k = smooth(0, .25, t);
     f.position.lerp(_to, k < 1 ? Math.max(.35, k) : 1);
     ry = (w ? 1 : -1) * .3; rz = Math.sin(t * 15) * .1 * Math.exp(-t * 1.3) + (w ? -.08 : .08);
