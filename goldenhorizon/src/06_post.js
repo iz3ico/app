@@ -16,12 +16,12 @@ void main(){
   float ang=length(d-uSun);
   /* how clear is the way from here to the sun? clear lanes become shafts of light */
   float lane=1.0;
-  if(ang<0.75){
+  if(ang<0.75&&cov<0.999){
     vec2 p0=vec2(vUv.x,max((ndc.y-uCam.w)/(1.0-uCam.w),(0.004-uCam.w+uCam.z*0.0)/(1.0-uCam.w)));
     float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
     float acc=0.0,ws=0.0;
-    for(int i=0;i<28;i++){
-      float f=(float(i)+j)/28.0;
+    for(int i=0;i<12;i++){
+      float f=(float(i)+j)/12.0;
       vec2 q=mix(p0,uSunC,f*0.93);
       float T=mix(textureLod(tCloudA,q,0.0).a,textureLod(tCloudB,q,0.0).a,uMix);
       float w=1.0-0.4*f;acc+=T*w;ws+=w;

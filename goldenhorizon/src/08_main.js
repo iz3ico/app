@@ -69,8 +69,10 @@ async function prepare(name){
   await bakeFar();
   sizeClouds(Q.cw,Q.ch);
   const[a,b,c]=CLOUD.buf;a.t=now;b.t=now+CLOUD_PERIOD;c.t=now+CLOUD_PERIOD*2;
-  await renderSnapshot(a,'雲を育てています',0.66,0.83);
-  await renderSnapshot(b,'夕陽を灯しています',0.83,0.99,a);
+  await renderSnapshot(a,'雲を育てています',0.66,0.99);
+  /* the sky hardly moves in seven seconds: start on a copy, the next one grows while you watch */
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,a.rt.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,b.rt.f);
+  gl.blitFramebuffer(0,0,a.rt.w,a.rt.h,0,0,b.rt.w,b.rt.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);b.seed=a.seed;
   CLOUD.row=0;sizeLive();progress(1,'');ready=true;
 }
 /* keep a third snapshot of the sky growing a strip at a time */

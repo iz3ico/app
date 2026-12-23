@@ -956,12 +956,12 @@ void main(){
   float ang=length(d-uSun);
   /* how clear is the way from here to the sun? clear lanes become shafts of light */
   float lane=1.0;
-  if(ang<0.75){
+  if(ang<0.75&&cov<0.999){
     vec2 p0=vec2(vUv.x,max((ndc.y-uCam.w)/(1.0-uCam.w),(0.004-uCam.w+uCam.z*0.0)/(1.0-uCam.w)));
     float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
     float acc=0.0,ws=0.0;
-    for(int i=0;i<28;i++){
-      float f=(float(i)+j)/28.0;
+    for(int i=0;i<12;i++){
+      float f=(float(i)+j)/12.0;
       vec2 q=mix(p0,uSunC,f*0.93);
       float T=mix(textureLod(tCloudA,q,0.0).a,textureLod(tCloudB,q,0.0).a,uMix);
       float w=1.0-0.4*f;acc+=T*w;ws+=w;
@@ -1225,8 +1225,10 @@ async function prepare(name){
   await bakeFar();
   sizeClouds(Q.cw,Q.ch);
   const[a,b,c]=CLOUD.buf;a.t=now;b.t=now+CLOUD_PERIOD;c.t=now+CLOUD_PERIOD*2;
-  await renderSnapshot(a,'雲を育てています',0.66,0.83);
-  await renderSnapshot(b,'夕陽を灯しています',0.83,0.99,a);
+  await renderSnapshot(a,'雲を育てています',0.66,0.99);
+  /* the sky hardly moves in seven seconds: start on a copy, the next one grows while you watch */
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,a.rt.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,b.rt.f);
+  gl.blitFramebuffer(0,0,a.rt.w,a.rt.h,0,0,b.rt.w,b.rt.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);b.seed=a.seed;
   CLOUD.row=0;sizeLive();progress(1,'');ready=true;
 }
 /* keep a third snapshot of the sky growing a strip at a time */
