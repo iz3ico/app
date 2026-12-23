@@ -1,10 +1,10 @@
-# あそびば — ごじゅうごの扉
+# あそびば — ごじゅうはちの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — ごじゅうごの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — ごじゅうはちの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -69,3 +69,4 @@
 3. `top_template.html` の `GAMES` に 1 行追加
 4. `python3 tools/build_top.py` でトップを作り直す
 5. 必要なら `tools/make_qr.py` に追加して QR を作り直す
+| `frogpond/` | FROG POND — まんまるのカエルが暮らす池をただ眺める 3D 観察シミュレーション。浮かぶ・泳ぐ・葉へ跳ぶ・眠る・鳴く、重なる・一列に並ぶ・葉を踏みはずすなどの出来事が勝手に起こる。目的なし。回す・寄る・かえるを追う・全景。Three.js、形と質感はコードで生成、小川と鳥の環境音はパブリックドメインの録音（単一 HTML、スマホ対応） |
