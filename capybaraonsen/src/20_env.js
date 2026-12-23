@@ -50,7 +50,7 @@ function buildGround() {
 
 /* ---------- 岩 ---------- */
 function rockGeo(seed, detail = 4) {
-  const g = new THREE.IcosahedronGeometry(1, detail * 4); const p = g.attributes.position, v = V3();
+  const g = new THREE.IcosahedronGeometry(1, detail * 2); const p = g.attributes.position, v = V3();
   const planes = []; let s = seed * 97 + 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 9; i++) planes.push([V3(r() - .5, r() - .5, r() - .5).normalize(), .72 + r() * .3]);
   for (let i = 0; i < p.count; i++) {

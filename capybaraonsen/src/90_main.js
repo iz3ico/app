@@ -43,7 +43,8 @@ function render() {
   updateCamera(0);
   renderer.shadowMap.autoUpdate = false;
   // 1. 映り込み（影もここで作る）
-  renderer.shadowMap.needsUpdate = true; camera.layers.set(0); MIRROR.cam.layers.set(0);
+  render.n = (render.n || 0) + 1; renderer.shadowMap.needsUpdate = render.n % 3 === 1;   // 影は3コマに1回（動きがゆっくりなので見分けがつかない）
+  camera.layers.set(0); MIRROR.cam.layers.set(0);
   camera.updateMatrixWorld(); updateMirror();
   // 2. 不透明
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(scene, camera);
