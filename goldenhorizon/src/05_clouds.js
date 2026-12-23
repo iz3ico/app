@@ -30,128 +30,17 @@ function make3D(P,size,kind){
   gl.deleteFramebuffer(f);gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_3D,t);gl.generateMipmap(gl.TEXTURE_3D);return t;
 }
 
-/* Cumulonimbus shapes: a few hand-placed masses, each budding smaller and smaller heads (km).
-   They are baked once into 3-D textures, so thousands of bumps cost nothing per frame. */
-function buildTowers(){
-  const R=RNG(8812);
-  const dir=()=>{for(;;){const x=R.r(-1,1),y=R.r(-1,1),z=R.r(-1,1),l=Math.hypot(x,y,z);if(l<=1&&l>0.2)return[x/l,y/l,z/l]}};
-  const tower=(azDeg,dist,grow,prim,seedKids)=>{
-    const az=azDeg*D2R,cx=Math.sin(az)*dist,cz=-Math.cos(az)*dist;
-    const main=prim.map(p=>[(p[0]+R.r(-.15,.15))*grow,1.8+(p[1]-1.8)*grow,(p[2]+R.r(-.25,.25))*grow,p[3]*grow]),all=[...main];
-    const buried=(x,y,z,r,skip)=>main.some(q=>q!==skip&&Math.hypot(x-q[0],y-q[1],z-q[2])+r<q[3]*0.94);
-    for(const P of main){
-      const n=Math.round(seedKids*Math.pow(P[3]/1.5,1.3));
-      for(let i=0,tries=0;i<n&&tries<n*6;tries++){
-        const d=dir();if(d[1]<-0.2||d[2]<-0.45)continue;
-        const big=R()<0.16,r=P[3]*(big?R.r(0.46,0.62):R.r(0.18,0.40)),k=P[3]*R.r(0.80,0.98);
-        const x=P[0]+d[0]*k,y=P[1]+d[1]*k,z=P[2]+d[2]*k;
-        if(buried(x,y,z,r,P))continue;
-        all.push([x,y,z,r]);i++;
-        for(let j=0,t2=0;j<6&&t2<30;t2++){
-          const e=dir();if(e[0]*d[0]+e[1]*d[1]+e[2]*d[2]<0.1||e[2]<-0.5)continue;
-          const rr=r*R.r(0.24,0.46),kk=r*R.r(0.84,1.02),X=x+e[0]*kk,Y=y+e[1]*kk,Z=z+e[2]*kk;
-          if(buried(X,Y,Z,rr,P))continue;
-          all.push([X,Y,Z,rr]);j++;
-        }
-      }
-    }
-    const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
-    for(const b of all)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],b[k]-b[3]-0.75);hi[k]=Math.max(hi[k],b[k]+b[3]+0.75)}
-    return{spheres:all,frame:[cx,cz,Math.cos(az),Math.sin(az)],min:lo,size:hi.map((v,k)=>v-lo[k])};
-  };
-  return[
-    /* the great head on the left: one tall column, two lower turrets with sky between them */
-    tower(-23,25,1.08,[
-      [-4.6,2.3,0.2,0.80],[-3.0,2.5,0.4,0.92],[-1.2,2.8,0.0,1.32],[0.9,2.9,0.2,1.70],[2.8,2.5,0.4,1.05],[4.8,2.2,0.3,0.55],
-      [0.0,4.3,0.0,1.75],[0.8,5.9,0.1,1.40],[0.35,7.2,-0.2,1.28],[1.35,8.5,0.0,1.12],[0.75,9.5,0.2,0.72],[2.2,7.7,0.3,0.70],
-      [-3.7,4.0,0.7,1.05],[-4.0,5.2,0.6,0.78],[-3.5,6.0,0.7,0.52],
-      [3.6,3.9,0.9,0.92],[4.3,4.8,0.9,0.55]],20),
-    /* a second, far away and leaning, veiled by the evening air */
-    tower(3,44,1.06,[
-      [-5.2,2.3,0,0.80],[-3.2,2.6,0,1.25],[-0.4,2.9,0,1.75],[2.6,2.4,0,1.15],[5.2,2.1,0,0.65],
-      [-0.5,4.6,0,1.55],[-1.5,6.0,0,1.35],[-1.7,7.3,0,1.15],[-0.9,8.3,0,0.85],[-2.9,8.0,0,0.60],
-      [3.4,3.7,0,0.80]],16),
-  ];
-}
-const BAKE_R=0.7,VOL=[192,160,88];
-/* splat every sphere into the slices it crosses; MAX blending makes their union */
-function bakeTower(P,t){
-  const[sx,sy,sz]=VOL,tex=gl.createTexture();gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_3D,tex);
-  gl.texStorage3D(gl.TEXTURE_3D,1,gl.R8,sx,sy,sz);
-  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_R,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_3D,k,v);
-  const f=gl.createFramebuffer(),vao=gl.createVertexArray(),buf=gl.createBuffer();
-  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(t.spheres.flat()),gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0);gl.vertexAttribDivisor(0,1);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,sx,sy);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
-  for(let z=0;z<sz;z++){
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,tex,0,z);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-    use(P,{uZ:t.min[2]+t.size[2]*(z+0.5)/sz,uMin:t.min,uSize:t.size,uK:BAKE_R});gl.bindVertexArray(vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,t.spheres.length);
-  }
-  gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.deleteVertexArray(vao);gl.deleteBuffer(buf);gl.deleteFramebuffer(f);
-  return tex;
-}
-const BAKE_VS=`
-layout(location=0) in vec4 iS;
-uniform float uZ,uK;uniform vec3 uMin,uSize;
-out vec2 vP;flat out vec4 vS;
-void main(){
-  float dz=uZ-iS.z,rr=(iS.w+uK)*(iS.w+uK)-dz*dz;
-  vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.0-1.0;
-  vP=iS.xy+c*sqrt(max(rr,0.0));vS=iS;
-  gl_Position=rr<=0.0?vec4(2.0,2.0,2.0,1.0):vec4((vP-uMin.xy)/uSize.xy*2.0-1.0,0.0,1.0);
-}`;
-const BAKE_FS=`
-uniform float uZ,uK;in vec2 vP;flat in vec4 vS;out vec4 o;
-void main(){o=vec4(clamp(0.5-(length(vec3(vP,uZ)-vS.xyz)-vS.w)/(2.0*uK),0.0,1.0));}`;
-
 const CLOUD_FS=`
 ${G_ATMOS}
-uniform sampler3D tBase,tDet,tT0,tT1;
+uniform sampler3D tBase,tDet;
 uniform sampler2D tHist;
-uniform vec4 uF0,uF1;uniform vec3 uMin0,uSize0,uMin1,uSize1;
 uniform float uT,uSteps,uLSteps,uHistW,uShift,uSeed;
 uniform vec4 uCam; /* tanH tanV yH yLo */
 in vec2 vUv;out vec4 o;
 const vec3 WIND=vec3(0.011,0.0,0.002);
-/* the great heads wander to and fro over many minutes, so the composition never leaves the frame */
-vec3 drift(float t){return vec3(1.0,0.0,0.18)*(2.2*(sin(t*0.005)+0.35*sin(t*0.0131+1.7))-0.62);}
-
-/* rough signed distance to the baked mass (km, negative inside) */
-float towerSD(vec3 q,int k){
-  vec4 F=k==0?uF0:uF1;vec2 d=q.xz-F.xy;
-  vec3 l=vec3(F.z*d.x+F.w*d.y,q.y,-F.w*d.x+F.z*d.y);
-  vec3 u=(l-(k==0?uMin0:uMin1))/(k==0?uSize0:uSize1);
-  if(any(lessThan(u,vec3(0)))||any(greaterThan(u,vec3(1))))return 9.0;
-  float f=k==0?textureLod(tT0,u,0.0).r:textureLod(tT1,u,0.0).r;
-  return (0.5-f)*1.4;
-}
-/* density: kind 0,1 = towers, 2 = low cumulus, 3 = high golden bank; lod 0 = full detail */
+/* density: kind 2 = low cumulus, 3 = high golden bank; lod 0 = full detail */
 float density(vec3 p,int kind,int lod){
-  vec3 q=p-(kind<2?drift(uT):WIND*uT);
-  if(kind<2){
-    /* slow churning: the whole outline creeps, the small buds change faster */
-    vec3 w=textureLod(tBase,q/8.3+vec3(uT*0.00021,-uT*0.00037,uT*0.00013),0.0).gba;
-    float sd=towerSD(q+(w-vec3(0.45,0.45,0.55))*vec3(0.75,0.55,0.75),kind);
-    if(sd>0.62)return 0.0;
-    vec3 ev=vec3(uT*0.0006,-uT*0.0021,uT*0.0009);
-    vec4 n1=textureLod(tBase,(q+ev)/3.3,0.0);
-    sd+=(0.50-n1.g)*0.44+(0.5-n1.b)*0.08;
-    if(lod<2){vec3 dn=textureLod(tDet,(q+ev*2.2)/1.15,0.0).rgb;sd+=(0.50-(dn.r*0.62+dn.g*0.38))*0.17;}
-    float low=smoothstep(4.6,2.0,p.y);
-    if(lod<1){
-      vec3 e2=textureLod(tDet,(q+ev*3.5)/0.39+n1.rgb*0.35,0.0).rgb;
-      float h=e2.r*0.6+e2.g*0.3+e2.b*0.1;
-      sd+=mix(0.50-h,h-0.50,low)*0.08;   /* cauliflower above, torn rags below */
-    }
-    float d=clamp(-sd/mix(0.085,0.30,low),0.0,1.0);
-    d*=clamp(0.35+1.25*n1.r*n1.r+0.2*n1.a,0.0,1.4);
-    /* thin ragged veil trailing off the flanks */
-    if(sd>-0.05){
-      float v=textureLod(tBase,vec3(q.x/2.3,q.y/1.6,q.z/2.3)+ev*0.4,0.0).r;
-      d=max(d,smoothstep(0.55,0.0,sd)*smoothstep(0.66,0.94,v)*0.08);
-    }
-    return d*smoothstep(1.72,2.12,p.y+(n1.a-0.5)*0.75);
-  }
+  vec3 q=p-WIND*uT;
   if(kind==2){
     float hf=(p.y-1.7)/1.2;if(hf<0.0||hf>1.0)return 0.0;
     vec4 cov=textureLod(tBase,vec3(q.x/53.0,0.31,q.z/53.0),0.0);
@@ -183,13 +72,11 @@ float hg(float c,float g){float g2=g*g;return (1.0-g2)/pow(1.0+g2-2.0*g*c,1.5);}
 vec4 march(vec3 ro,vec3 rd,float t0,float t1,int kind,float steps,float jit,out float depth){
   depth=1e5;
   if(t1<=t0||steps<1.0)return vec4(0,0,0,1);
-  bool tw=kind<2;
-  float sigma=tw?8.0:(kind==2?4.2:3.1);
+  float sigma=kind==2?4.2:3.1;
   float dt=(t1-t0)/steps;
   float T=1.0;vec3 col=vec3(0);float wd=0.0,wsum=0.0;
   /* light the clouds from a little further round than the disc, so they model well */
-  vec3 L=normalize(vec3(sin(1.45),0.06,-cos(1.45)));
-  if(kind>=2)L=normalize(vec3(uSun.x,-0.015,uSun.z));
+  vec3 L=normalize(vec3(uSun.x,-0.015,uSun.z));
   float cosA=dot(rd,uSun),fwd=max(cosA,0.0);
   float t=t0+dt*jit;
   for(int i=0;i<220;i++){
@@ -197,67 +84,41 @@ vec4 march(vec3 ro,vec3 rd,float t0,float t1,int kind,float steps,float jit,out 
     vec3 p=ro+rd*t;
     float d=density(p,kind,0);
     if(d>0.002){
-      float tau=0.0,ls=tw?0.07:0.08,lt=0.0;
+      float tau=0.0,ls=0.08,lt=0.0;
       for(int k=0;k<9;k++){
         if(float(k)>=uLSteps)break;
         lt+=ls;
         tau+=density(p+L*(lt-ls*0.5),kind,k<3?1:2)*ls;
         ls*=1.6;
       }
-      tau*=sigma*(tw?1.15:0.75);
-      float face=1.0,roof=1.0,flank=0.0;
-      if(tw){
-        vec3 pw=p-drift(uT);float s0=towerSD(pw,kind);
-        float k1=(towerSD(pw+L*0.28,kind)-s0)/0.28,k2=(towerSD(pw+L*1.1,kind)-s0)/1.1;
-        face=mix(0.22,1.30,smoothstep(-0.45,0.85,k1*0.55+k2*0.65));
-        flank=smoothstep(0.05,0.95,(towerSD(pw+uSun*0.42,kind)-s0)/0.42);
-        roof=smoothstep(-0.5,0.7,(towerSD(pw+vec3(0.0,0.6,0.0),kind)-s0)/0.6);
-      }
+      tau*=sigma*0.75;
       float e=0.0,a=1.0,b=1.0,g=1.0;
       for(int k=0;k<3;k++){
         float ph=mix(hg(cosA,0.62*g),hg(cosA,-0.18*g),0.38)+0.22*hg(cosA,0.88*g)*g;
-        e+=a*exp(-tau*b)*min(ph,kind==3?2.2:(kind==2?3.0:6.0));a*=0.44;b*=0.30;g*=0.6;
+        e+=a*exp(-tau*b)*min(ph,kind==3?2.2:3.0);a*=0.44;b*=0.30;g*=0.6;
       }
-      float hf=tw?clamp((p.y-1.6)/7.2,0.0,1.0):(kind==2?clamp((p.y-1.7)/1.2,0.0,1.0):clamp((p.y-4.6)/0.9,0.0,1.0));
-      /* how much open sky sits above this point */
-      float up=tw?density(p+vec3(0.0,0.30,0.0),kind,2)+density(p+vec3(0.0,0.95,0.0),kind,2)*1.2:0.0;
-      float open=exp(-up*1.9)*mix(0.45,1.0,roof);
-      vec3 sunc=mix(vec3(1.0,0.38,0.17),vec3(1.0,0.63,0.33),smoothstep(2.0,5.0,p.y));
-      sunc=mix(sunc,vec3(1.0,0.80,0.57),smoothstep(5.0,9.5,p.y));
-      if(kind==2)sunc=vec3(1.0,0.48,0.22);
-      if(kind==3)sunc=vec3(1.0,0.64,0.36);
-      vec3 sc=sunc*face*(tw?3.3:(kind==2?1.25:1.05));
-      if(tw)sc*=mix(vec3(0.09,0.10,0.20),vec3(1.0),smoothstep(1.9,6.2,p.y));
-      vec3 amb=mix(vec3(0.062,0.080,0.165),vec3(0.21,0.27,0.51),hf)*(0.34+0.66*open)+vec3(0.022,0.014,0.022)*(1.0-hf);
+      float hf=kind==2?clamp((p.y-1.7)/1.2,0.0,1.0):clamp((p.y-4.6)/0.9,0.0,1.0);
+      vec3 sc=kind==2?vec3(1.0,0.48,0.22)*1.25:vec3(1.0,0.64,0.36)*1.05;
+      vec3 amb=mix(vec3(0.062,0.080,0.165),vec3(0.21,0.27,0.51),hf)+vec3(0.022,0.014,0.022)*(1.0-hf);
       if(kind==3)amb=mix(vec3(0.19,0.11,0.19),vec3(0.12,0.15,0.34),hf);
       float powder=1.0-0.50*exp(-d*4.0)*(1.0-fwd);
       vec3 S=sc*e*0.62*powder+amb*(1.0-min(d,1.0)*0.30);
       /* golden lining where the edge is thin and the sun reaches it */
       S+=vec3(1.0,0.60,0.20)*exp(-tau*0.8)*(1.0-clamp(d*1.6,0.0,1.0))*(0.12+5.5*pow(fwd,10.0));
-      /* the sides that face the sun itself wear a warm golden rim */
-      S+=vec3(1.0,0.56,0.15)*flank*pow(fwd,5.0)*1.9*(1.0-min(d,1.0)*0.55)*smoothstep(1.8,3.2,p.y);
       float Tr=exp(-d*sigma*dt);
       col+=T*(1.0-Tr)*S;
       float w=T*(1.0-Tr);wd+=t*w;wsum+=w;
       T*=Tr;
       t+=dt;
-    }else t+=dt*(tw?1.35:1.0);
+    }else t+=dt;
   }
   if(wsum>1e-4){
     depth=wd/wsum;
     /* air between us and the cloud: near heads stay crisp, far ones turn pale */
-    float f=exp(-max(depth-14.0,0.0)/(kind==1?95.0:80.0));
+    float f=exp(-max(depth-14.0,0.0)/80.0);
     col=col*f+(skyGrad(rd)*1.04+vec3(0.02,0.015,0.02))*(1.0-T)*(1.0-f);
   }
   return vec4(col,T);
-}
-vec2 towerBox(vec3 ro,vec3 rd,vec4 F,vec3 mn,vec3 sz){
-  F.xy+=drift(uT).xz;vec2 d=ro.xz-F.xy;
-  vec3 o=vec3(F.z*d.x+F.w*d.y,ro.y,-F.w*d.x+F.z*d.y),r=vec3(F.z*rd.x+F.w*rd.z,rd.y,-F.w*rd.x+F.z*rd.z);
-  r+=vec3(1e-6);
-  vec3 a=(mn-o)/r,b=(mn+sz-o)/r,lo=min(a,b),hi=max(a,b);
-  float t0=max(max(lo.x,lo.y),max(lo.z,0.0)),t1=min(hi.x,min(hi.y,hi.z));
-  return vec2(t0,t1);
 }
 void over(inout vec3 col,inout float T,vec3 c,float a){col+=T*c*a;T*=1.0-a;}
 float nz(vec2 p,float z){return textureLod(tBase,vec3(p,z),0.0).r;}
@@ -266,28 +127,18 @@ void main(){
   vec3 rd=normalize(vec3((vUv.x*2.0-1.0)*uCam.x,(ny-uCam.z)*uCam.y,-1.0));
   vec3 ro=vec3(0.0,0.002,0.0);
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))+uSeed);
-  vec4 c[4];float z[4];
-  vec2 h0=towerBox(ro,rd,uF0,uMin0,uSize0),h1=towerBox(ro,rd,uF1,uMin1,uSize1);
-  c[0]=march(ro,rd,h0.x,h0.y,0,uSteps*1.7,jit,z[0]);
-  c[1]=march(ro,rd,h1.x,h1.y,1,uSteps*1.1,jit,z[1]);
+  vec4 c2,c3;float z2,z3;
   float y=max(rd.y,0.004);
-  c[2]=march(ro,rd,1.7/y,min(2.9/y,1.7/y+12.0),2,rd.y>-0.01?uSteps*1.3:0.0,jit*0.7+0.15,z[2]);
-  c[3]=march(ro,rd,4.6/y,min(5.4/y,4.6/y+8.0),3,rd.y>0.02?uSteps*1.8:0.0,jit*0.6+0.2,z[3]);
+  c2=march(ro,rd,1.7/y,min(2.9/y,1.7/y+12.0),2,rd.y>-0.01?uSteps*1.3:0.0,jit*0.7+0.15,z2);
+  c3=march(ro,rd,4.6/y,min(5.4/y,4.6/y+8.0),3,rd.y>0.02?uSteps*1.8:0.0,jit*0.6+0.2,z3);
   /* keep the disc itself clear */
   float sa=length(rd-uSun);float hole=exp(-sa*sa/0.0026)*0.92;
-  /* the flat decks must not slice across the great heads */
-  float clearOf=smoothstep(0.0,1.0,c[0].a*c[1].a);
-  float lowK=smoothstep(0.055,0.12,rd.y)*clearOf;c[2].rgb*=lowK;c[2].a=mix(1.0,c[2].a,lowK);
-  float low3=smoothstep(0.05,0.11,rd.y)*clearOf;c[3].rgb*=low3;c[3].a=mix(1.0,c[3].a,low3);
-  for(int k=0;k<4;k++){c[k].rgb*=1.0-hole;c[k].a=mix(c[k].a,1.0,hole);}
-  /* composite nearest first */
-  vec3 col=vec3(0);float T=1.0;bool used[4]=bool[4](false,false,false,false);
-  for(int n=0;n<4;n++){
-    int best=-1;float bz=1e9;
-    for(int i=0;i<4;i++)if(!used[i]&&z[i]<bz){bz=z[i];best=i;}
-    if(best<0)break;
-    used[best]=true;col+=T*c[best].rgb;T*=c[best].a;
-  }
+  float lowK=smoothstep(0.055,0.12,rd.y);c2.rgb*=lowK;c2.a=mix(1.0,c2.a,lowK);
+  float low3=smoothstep(0.05,0.11,rd.y);c3.rgb*=low3;c3.a=mix(1.0,c3.a,low3);
+  c2.rgb*=1.0-hole;c2.a=mix(c2.a,1.0,hole);
+  c3.rgb*=1.0-hole;c3.a=mix(c3.a,1.0,hole);
+  /* the low deck is always the nearer one */
+  vec3 col=c2.rgb+c2.a*c3.rgb;float T=c2.a*c3.a;
   /* angles for the thin layers that only need to be painted */
   float az=atan(rd.x,-rd.z)-uT*0.000035,el=asin(clamp(rd.y,-1.0,1.0)),cs=max(dot(rd,uSun),0.0);
   float sunAz=atan(uSun.x,-uSun.z),sunEl=asin(uSun.y);
@@ -326,7 +177,7 @@ void main(){
     a*=0.50*(1.0-exp(-sa*sa/0.012));
     over(col,T,cc,a);
   }
-  /* long thin sheets at mid height, spreading out behind the towers */
+  /* long thin sheets at mid height, spreading far behind */
   if(el>0.03&&el<0.22){
     vec2 w=textureLod(tBase,vec3(az*1.3,el*3.0,0.67),0.0).gb-0.5;
     vec2 u=vec2(az*0.95+w.x*0.10,el*11.0+w.y*0.14-az*0.35);
@@ -358,19 +209,16 @@ const CLOUD={buf:[],prog:null,n:0};
 function initClouds(){
   const NP=prog(FSVS,NOISE3_FS);
   CLOUD.base=make3D(NP,128,0);CLOUD.det=make3D(NP,32,1);
-  const BP=prog(BAKE_VS,BAKE_FS);
-  CLOUD.towers=buildTowers().map(t=>Object.assign(t,{tex:bakeTower(BP,t)}));
   CLOUD.prog=prog(FSVS,CLOUD_FS);
 }
 function sizeClouds(w,h){CLOUD.buf.forEach(b=>freeTarget(b.rt));CLOUD.buf=[0,1,2].map(()=>({rt:target(w,h),t:0,seed:0}));CLOUD.row=0}
 /* render rows [y0,y0+n) of the sky for time buf.t, blending in an earlier sky */
 function cloudStrip(buf,y0,n,q,hist){
-  const{rt}=buf,[a,b]=CLOUD.towers;
+  const{rt}=buf;
   if(y0===0)buf.seed=(++CLOUD.n*0.6180339887)%1;
   gl.bindFramebuffer(gl.FRAMEBUFFER,rt.f);gl.viewport(0,0,rt.w,rt.h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.enable(gl.SCISSOR_TEST);gl.scissor(0,y0,rt.w,n);
-  use(CLOUD.prog,{tBase:CLOUD.base,tDet:CLOUD.det,tT0:a.tex,tT1:b.tex,tHist:(hist||CLOUD.buf.find(x=>x!==buf)).rt.t,
-    uF0:a.frame,uMin0:a.min,uSize0:a.size,uF1:b.frame,uMin1:b.min,uSize1:b.size,
+  use(CLOUD.prog,{tBase:CLOUD.base,tDet:CLOUD.det,tHist:(hist||CLOUD.buf.find(x=>x!==buf)).rt.t,
     uHistW:hist?0.5:0,uShift:hist?0.011/27*0.5/TANH*(buf.t-hist.t):0,uSeed:buf.seed,
     uT:buf.t,uSteps:q.steps,uLSteps:q.lsteps,uCam:[TANH,TANV,YH,YH-0.04],uSun:SUN,uEye:EYE});
   fsTri();gl.disable(gl.SCISSOR_TEST);

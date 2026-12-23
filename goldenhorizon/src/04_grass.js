@@ -63,30 +63,31 @@ function scatter(r0,r1,tbl,mul,seed,keep){
 const CLUMPS=[[1.6,34],[11,30],[24,15],[55,4.5],[130,1.5],[360,0.34],[1100,0.035]];
 const EARS=[[2.4,9],[12,11],[30,4.2],[56,1.3]];
 const GRASS={live:[],baked:[],ears:[]};
+const TALL=1.35; /* how far above the old crop the barley stands */
 const HERO=[[2.8,3.4],[4.5,3.2],[9,1.2]];
 function buildGrass(q){
   const free=a=>a.forEach(o=>{gl.deleteVertexArray(o.vao);o.bufs.forEach(b=>gl.deleteBuffer(b))});free(GRASS.live);free(GRASS.baked);free(GRASS.ears);
   const d=q.density;
   /* live bands (animated) */
   GRASS.live=[
-    {...grassVAO(bladeMesh(15,5,0.17,11),scatter(1.6,11,CLUMPS,d,101)),w:0.0048,h:0.56},
-    {...grassVAO(bladeMesh(9,3,0.24,12),scatter(11,25,CLUMPS,d,102)),w:0.0085,h:0.55},
-    {...grassVAO(bladeMesh(6,2,0.36,13),scatter(25,RSPLIT,CLUMPS,d*1.05,103)),w:0.016,h:0.54},
+    {...grassVAO(bladeMesh(15,5,0.17,11),scatter(1.6,11,CLUMPS,d,101)),w:0.0050,h:0.56*TALL},
+    {...grassVAO(bladeMesh(9,3,0.24,12),scatter(11,25,CLUMPS,d,102)),w:0.0088,h:0.55*TALL},
+    {...grassVAO(bladeMesh(6,2,0.36,13),scatter(25,RSPLIT,CLUMPS,d*1.05,103)),w:0.016,h:0.54*TALL},
   ];
   /* painted-once bands */
   GRASS.baked=[
-    {...grassVAO(bladeMesh(8,3,0.45,14),scatter(RSPLIT,140,CLUMPS,d*1.25,104)),w:0.032,h:0.56},
-    {...grassVAO(bladeMesh(6,2,0.8,15),scatter(140,390,CLUMPS,d*1.3,105)),w:0.085,h:0.66},
-    {...grassVAO(bladeMesh(5,2,1.6,16),scatter(390,1100,CLUMPS,d*1.3,106)),w:0.24,h:0.85},
+    {...grassVAO(bladeMesh(8,3,0.45,14),scatter(RSPLIT,140,CLUMPS,d*1.25,104)),w:0.032,h:0.56*1.3},
+    {...grassVAO(bladeMesh(6,2,0.8,15),scatter(140,390,CLUMPS,d*1.3,105)),w:0.085,h:0.66*1.18},
+    {...grassVAO(bladeMesh(5,2,1.6,16),scatter(390,1100,CLUMPS,d*1.3,106)),w:0.24,h:0.85*1.08},
   ];
   /* ears grow in drifts, not evenly */
   const drift=(x,z,r,R)=>noise2(x/6.5+40,z/6.5)+noise2(x/2.1,z/2.1+8)*0.45>R()*0.9-0.34;
   GRASS.ears=[
-    {...grassVAO(earMesh(6,12,10,21),scatter(2.4,13,EARS,d*1.25,201,drift)),w:0.0042,h:0.66},
-    {...grassVAO(earMesh(4,8,6,22),scatter(13,30,EARS,d*1.3,202,drift)),w:0.0065,h:0.65},
-    {...grassVAO(earMesh(2,4,3,23),scatter(30,RSPLIT,EARS,d*1.4,203,drift)),w:0.012,h:0.64},
+    {...grassVAO(earMesh(6,12,10,21),scatter(2.4,13,EARS,d*1.25,201,drift)),w:0.0044,h:0.66*TALL},
+    {...grassVAO(earMesh(4,8,6,22),scatter(13,30,EARS,d*1.3,202,drift)),w:0.0067,h:0.65*TALL},
+    {...grassVAO(earMesh(2,4,3,23),scatter(30,RSPLIT,EARS,d*1.4,203,drift)),w:0.012,h:0.64*TALL},
     /* a few tall heads right in front of the lens */
-    {...grassVAO(earMesh(8,18,18,24),scatter(2.8,9,HERO,1.0,207,(x,z,r,R)=>noise2(x*0.9+3,z*0.9)+(x>0?0.12:0)>R()*0.5-0.15)),w:0.0034,h:0.86},
+    {...grassVAO(earMesh(8,18,18,24),scatter(2.8,9,HERO,1.0,207,(x,z,r,R)=>noise2(x*0.9+3,z*0.9)+(x>0?0.12:0)>R()*0.5-0.15)),w:0.0035,h:0.86*1.2},
   ];
 }
 const GRASS_VS=`${G_ATMOS}${G_NOISE}${G_MAP}
