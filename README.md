@@ -1,10 +1,10 @@
-# あそびば — ろくじゅうななの扉
+# あそびば — ろくじゅうはちの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — ろくじゅうななの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — ろくじゅうはちの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -79,3 +79,4 @@
 | `judgment/` | THE DIVINE JUDGMENT（最後の審判）— 神となって十人の人生を聞き、判決を下すドット絵の会話ゲーム（単一 HTML） |
 | `catlife/` | CAT LIFE — 何もない白い世界で、ふわふわの猫8匹をただ眺める3D観察ゲーム（Three.js、毛・模様・音はコードで生成。ソースは `catlife/src`、`python3 catlife/build.py`） |
 | `alicecore/` | AliceCore ― 6時のまま止まった国。名前も記憶もないまま赤い薔薇の庭で目覚め、白うさぎ・帽子屋・女王たちに「アリス」と呼ばれる一人称の3D探索。薔薇園・お茶会・鏡の国・女王の城・きのこの森・猫の森がひと続き、隠し部屋、収集14種、追われない心理的な怖さ、結末4つ。Three.js、形・質感・音はすべてコードで生成。`alicecore/src/build.py` で単一 HTML に結合（スマホ対応） |
+| `doglife/` | DOG LIFE — 果てのない白い世界で、まんまるでふわふわの犬8匹をただ眺める3D観察ゲーム。歩く・寝る・のびる・ころがる・鼻ごあいさつ・犬団子（Three.js、毛・模様・音はコードで生成。`build.py` で `src/` から組み立て） |

@@ -41,6 +41,7 @@ ITEMS = [  # (ファイル名, タイトル, 小見出し, URL, アクセント�
     ('court', 'THE MOST USELESS COURT', '裁く', 'https://iz3ico.github.io/app/court/', (150, 118, 60)),
     ('sushi', 'SUSHI INFINITY', '食べる', 'https://iz3ico.github.io/app/sushi/', (200, 90, 50)),
     ('natsukage', 'NATSUKAGE', '夏の縁側', 'https://iz3ico.github.io/app/natsukage/', (140, 190, 120)),
+    ('doglife', 'DOG LIFE', 'まんまる犬の観察', 'https://iz3ico.github.io/app/doglife/', (176, 140, 100)),
 ]
 SERIF = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc'
 SANS = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
