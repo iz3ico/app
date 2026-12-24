@@ -14,9 +14,9 @@ uniform vec3 uEye0, uEye1, uNose, uMouth;
 varying vec3 vRest, vLc, vN, vW; varying float vOcc, vH, vNb, vFur, vLen;
 /* 場所ごとの毛の長さ：顔まわりは短く、ほおとおなかは長く */
 float lenMap(vec3 q){
-  if (uPart > 3.5) return 1.45;          // しっぽ
+  if (uPart > 3.5) return 1.55;          // しっぽ
   if (uPart > 2.5) return .55;          // 足
-  if (uPart > .5 && uPart < 2.5) return .48;   // 耳
+  if (uPart > .5 && uPart < 2.5) return .5;   // 耳
   float face = exp(-(pow(q.x / .62, 2.) + pow((q.y - 1.40) / .34, 2.))) * smoothstep(.3, .8, q.z);
   float belly = smoothstep(1.35, .7, q.y);
   return (1. + belly * .25) * (1. - face * .55);
@@ -31,14 +31,12 @@ void main(){
 #ifdef HAIR
   float t = sd.x;
   /* 毛の流れ：おでこから後ろ下へ。ひとところずつ向きがちがう */
-  float r3 = fract(sd.z * 17.31 + sd.w * 41.7), r4 = fract(sd.z * 53.9 + sd.w * 11.3);
-  vec3 flow = vec3(0., -.35, -.15) + (vec3(sd.z, r3, sd.w) - .5) * 2.4;
+  vec3 flow = vec3(0., -1., -.35) + vec3(sd.z - .5, 0., sd.w - .5) * 1.5;
   flow -= n * dot(flow, n);
-  vec3 dir = normalize(n * (.55 + .5 * sd.w) + normalize(flow + 1e-4) * (.6 + .5 * r4));
-  float hl = len * (.8 + 1.0 * sd.z * sd.z) * (uPart > 3.5 ? .8 : 1.);
+  vec3 dir = normalize(n * (.7 + .5 * sd.w) + normalize(flow + 1e-4) * (.45 + .4 * sd.z));
+  float hl = len * (.6 + .85 * sd.z * sd.z) * (uPart > 3.5 ? .8 : 1.);
   vec3 sway = vec3(sin(uTime * 7. + q.x * 9. + q.y * 7.), sin(uTime * 8. + q.z * 8.) * .4, cos(uTime * 6. + q.y * 9.)) * uRuffle * .4;
-  vec3 curl = normalize(cross(n, vec3(r3, r4, sd.w) - .5) + 1e-4);
-  q += n * len * .28 + (dir + sway * t) * hl * t + curl * hl * .45 * sin(t * 3.14159) + vec3(0., -.18, 0.) * hl * t * t;
+  q += n * len * .25 + (dir + sway * t) * hl * t + vec3(0., -.35, 0.) * hl * t * t;
   vT = t; vRnd = sd.w; tipK = t;
   /* 目・鼻・口の上には生やさない */
   float clr = 1.;
@@ -46,10 +44,9 @@ void main(){
     vec3 r0 = vRest;
     clr = step(.11, min(distance(r0, uEye0), distance(r0, uEye1))) * step(.095, distance(r0, uNose)) * step(.14, distance(r0, uMouth));
   }
-  float edge = 1. - abs(dot(normalize(mat3(modelMatrix) * n), normalize(cameraPosition - (modelMatrix * vec4(q, 1.)).xyz)));
-  float wd = uWidth * (1. - t * .82) * (1. + edge * edge * .5) * clr * (uPart > .5 && uPart < 2.5 ? .8 : 1.);
+  float wd = uWidth * (1. - t * .85) * clr * (uPart > .5 && uPart < 2.5 ? .8 : 1.);
 #else
-  if (uShell > 0.) q += normalize(n + vec3(0., -.5, -.12) * uShell) * len * uShell * .72 * (1. + uRuffle * .25 * sin(uTime * 9. + q.y * 11. + q.x * 8.));
+  if (uShell > 0.) q += normalize(n + vec3(0., -.5, -.12) * uShell) * len * uShell * (1. + uRuffle * .25 * sin(uTime * 9. + q.y * 11. + q.x * 8.));
 #endif
   /* 呼吸 */
   float br = uBody.x * exp(-pow((q.y - .8) / .9, 2.));
@@ -150,7 +147,7 @@ void main(){
   vec3 q = vRest;
   float alpha = 1.;
 #ifdef HAIR
-  alpha = (1. - smoothstep(.6, 1., vT) * .6) * .9;
+  alpha = (1. - smoothstep(.55, 1., vT) * .75) * .85;
 #else
   if (uShell > 0.) {
     vec3 gp = (q + vec3(0., uShell * vLen * .7, 0.)) * vec3(1., .72, 1.) * uDensity;
@@ -169,7 +166,7 @@ void main(){
   vec3 alb = coat(q, white);
   float lum = dot(alb, vec3(.3, .55, .15));
   float dk = clamp((.82 - lum) * 1.7, 0., 1.);   // 濃い毛の子ほど、筋と毛先の明るさを足す
-  alb *= 1. + grain(q, vec3(74., 34., 74.)) * (.035 + .09 * dk) + grain(q + 3.7, vec3(160., 62., 160.)) * (.052 + .09 * dk)
+  alb *= 1. + grain(q, vec3(74., 34., 74.)) * (.022 + .08 * dk) + grain(q + 3.7, vec3(160., 62., 160.)) * (.038 + .08 * dk)
        + grain(q + 9.1, vec3(28., 15., 28.)) * (.018 + .05 * dk);
 
   vec3 N = normalize(vN);
@@ -193,8 +190,8 @@ void main(){
   L = clamp(L, vec3(.2), vec3(1.12));
   vec3 col = L * alb * (1. - clamp(vNb * .2, 0., .24)) * mix(vec3(1.), vec3(.935, .89, .855), vShade);
 #ifdef HAIR
-  col *= 1. + (vRnd - .5) * (.11 + .16 * dk) + (vT - .42) * .06;
-  col = mix(col, vec3(1., .965, .925), vT * vT * (.09 + dk * .08));
+  col *= 1. + (vRnd - .5) * .08 + (vT - .4) * .07;
+  col = mix(col, vec3(1., .96, .91), vT * vT * (.07 + dk * .1));
 #else
   if (uShell > 0.) col *= .975 + .045 * uShell + (h3(floor(q * vec3(1., .72, 1.) * uDensity) + 11.) - .5) * .03;
 #endif

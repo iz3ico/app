@@ -274,9 +274,9 @@ uniform vec3 uEye0, uEye1, uNose, uMouth;
 varying vec3 vRest, vLc, vN, vW; varying float vOcc, vH, vNb, vFur, vLen;
 /* 場所ごとの毛の長さ：顔まわりは短く、ほおとおなかは長く */
 float lenMap(vec3 q){
-  if (uPart > 3.5) return 1.45;          // しっぽ
+  if (uPart > 3.5) return 1.55;          // しっぽ
   if (uPart > 2.5) return .55;          // 足
-  if (uPart > .5 && uPart < 2.5) return .48;   // 耳
+  if (uPart > .5 && uPart < 2.5) return .5;   // 耳
   float face = exp(-(pow(q.x / .62, 2.) + pow((q.y - 1.40) / .34, 2.))) * smoothstep(.3, .8, q.z);
   float belly = smoothstep(1.35, .7, q.y);
   return (1. + belly * .25) * (1. - face * .55);
@@ -291,14 +291,12 @@ void main(){
 #ifdef HAIR
   float t = sd.x;
   /* 毛の流れ：おでこから後ろ下へ。ひとところずつ向きがちがう */
-  float r3 = fract(sd.z * 17.31 + sd.w * 41.7), r4 = fract(sd.z * 53.9 + sd.w * 11.3);
-  vec3 flow = vec3(0., -.35, -.15) + (vec3(sd.z, r3, sd.w) - .5) * 2.4;
+  vec3 flow = vec3(0., -1., -.35) + vec3(sd.z - .5, 0., sd.w - .5) * 1.5;
   flow -= n * dot(flow, n);
-  vec3 dir = normalize(n * (.55 + .5 * sd.w) + normalize(flow + 1e-4) * (.6 + .5 * r4));
-  float hl = len * (.8 + 1.0 * sd.z * sd.z) * (uPart > 3.5 ? .8 : 1.);
+  vec3 dir = normalize(n * (.7 + .5 * sd.w) + normalize(flow + 1e-4) * (.45 + .4 * sd.z));
+  float hl = len * (.6 + .85 * sd.z * sd.z) * (uPart > 3.5 ? .8 : 1.);
   vec3 sway = vec3(sin(uTime * 7. + q.x * 9. + q.y * 7.), sin(uTime * 8. + q.z * 8.) * .4, cos(uTime * 6. + q.y * 9.)) * uRuffle * .4;
-  vec3 curl = normalize(cross(n, vec3(r3, r4, sd.w) - .5) + 1e-4);
-  q += n * len * .28 + (dir + sway * t) * hl * t + curl * hl * .45 * sin(t * 3.14159) + vec3(0., -.18, 0.) * hl * t * t;
+  q += n * len * .25 + (dir + sway * t) * hl * t + vec3(0., -.35, 0.) * hl * t * t;
   vT = t; vRnd = sd.w; tipK = t;
   /* 目・鼻・口の上には生やさない */
   float clr = 1.;
@@ -306,10 +304,9 @@ void main(){
     vec3 r0 = vRest;
     clr = step(.11, min(distance(r0, uEye0), distance(r0, uEye1))) * step(.095, distance(r0, uNose)) * step(.14, distance(r0, uMouth));
   }
-  float edge = 1. - abs(dot(normalize(mat3(modelMatrix) * n), normalize(cameraPosition - (modelMatrix * vec4(q, 1.)).xyz)));
-  float wd = uWidth * (1. - t * .82) * (1. + edge * edge * .5) * clr * (uPart > .5 && uPart < 2.5 ? .8 : 1.);
+  float wd = uWidth * (1. - t * .85) * clr * (uPart > .5 && uPart < 2.5 ? .8 : 1.);
 #else
-  if (uShell > 0.) q += normalize(n + vec3(0., -.5, -.12) * uShell) * len * uShell * .72 * (1. + uRuffle * .25 * sin(uTime * 9. + q.y * 11. + q.x * 8.));
+  if (uShell > 0.) q += normalize(n + vec3(0., -.5, -.12) * uShell) * len * uShell * (1. + uRuffle * .25 * sin(uTime * 9. + q.y * 11. + q.x * 8.));
 #endif
   /* 呼吸 */
   float br = uBody.x * exp(-pow((q.y - .8) / .9, 2.));
@@ -410,7 +407,7 @@ void main(){
   vec3 q = vRest;
   float alpha = 1.;
 #ifdef HAIR
-  alpha = (1. - smoothstep(.6, 1., vT) * .6) * .9;
+  alpha = (1. - smoothstep(.55, 1., vT) * .75) * .85;
 #else
   if (uShell > 0.) {
     vec3 gp = (q + vec3(0., uShell * vLen * .7, 0.)) * vec3(1., .72, 1.) * uDensity;
@@ -429,7 +426,7 @@ void main(){
   vec3 alb = coat(q, white);
   float lum = dot(alb, vec3(.3, .55, .15));
   float dk = clamp((.82 - lum) * 1.7, 0., 1.);   // 濃い毛の子ほど、筋と毛先の明るさを足す
-  alb *= 1. + grain(q, vec3(74., 34., 74.)) * (.035 + .09 * dk) + grain(q + 3.7, vec3(160., 62., 160.)) * (.052 + .09 * dk)
+  alb *= 1. + grain(q, vec3(74., 34., 74.)) * (.022 + .08 * dk) + grain(q + 3.7, vec3(160., 62., 160.)) * (.038 + .08 * dk)
        + grain(q + 9.1, vec3(28., 15., 28.)) * (.018 + .05 * dk);
 
   vec3 N = normalize(vN);
@@ -453,8 +450,8 @@ void main(){
   L = clamp(L, vec3(.2), vec3(1.12));
   vec3 col = L * alb * (1. - clamp(vNb * .2, 0., .24)) * mix(vec3(1.), vec3(.935, .89, .855), vShade);
 #ifdef HAIR
-  col *= 1. + (vRnd - .5) * (.11 + .16 * dk) + (vT - .42) * .06;
-  col = mix(col, vec3(1., .965, .925), vT * vT * (.09 + dk * .08));
+  col *= 1. + (vRnd - .5) * .08 + (vT - .4) * .07;
+  col = mix(col, vec3(1., .96, .91), vT * vT * (.07 + dk * .1));
 #else
   if (uShell > 0.) col *= .975 + .045 * uShell + (h3(floor(q * vec3(1., .72, 1.) * uDensity) + 11.) - .5) * .03;
 #endif
@@ -544,7 +541,7 @@ const MAPS = {
 
 /* ================= 一匹ずつの体・顔・耳・手足・しっぽと、その動き ================= */
 const SHELLS = LITE ? 5 : 9;
-const HAIRS = LITE ? { body: 6500, ear: 700, paw: 160, hind: 160, tail: 1800 } : { body: 30000, ear: 3200, paw: 600, hind: 420, tail: 9000 };
+const HAIRS = LITE ? { body: 6500, ear: 700, paw: 160, hind: 160, tail: 1800 } : { body: 17000, ear: 1800, paw: 420, hind: 420, tail: 5200 };
 const GEO = {};
 function geos(sp) {
   if (GEO[sp]) return GEO[sp];
@@ -571,7 +568,7 @@ function facePoint(x, y, lift, hy = 0, hp = 0, outP = new THREE.Vector3(), outN 
   outP.y += BODY.c[1]; return outP.addScaledVector(outN, lift);
 }
 
-const FUR = .047;          // 毛の基本の長さ
+const FUR = .050;          // 毛の基本の長さ
 const FOOT_GAP = .06;      // 足の分だけ、おなかは床から浮く
 const lidMat = softMaterial([59, 39, 32], 0);
 const tongueMat = softMaterial([226, 132, 134], .08), mouthMat = softMaterial([128, 66, 62], .02);
@@ -590,7 +587,7 @@ class Animal {
     const sp = def.sp, F = this.face = FACE[sp], G = geos(sp), R = REF[sp];
     const U = this.U = {
       uBody: { value: new THREE.Vector4() }, uJig: { value: new THREE.Vector3() }, uFur: { value: FUR * (def.fur || 1) }, uSize: { value: def.size },
-      uCenter: { value: new THREE.Vector3() }, uSeed: { value: rand(30) }, uDensity: { value: LITE ? 54 : 78 }, uRuffle: { value: 0 }, uWidth: { value: LITE ? .0052 : .0038 },
+      uCenter: { value: new THREE.Vector3() }, uSeed: { value: rand(30) }, uDensity: { value: LITE ? 54 : 78 }, uRuffle: { value: 0 }, uWidth: { value: LITE ? .0052 : .0036 },
       uDentP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDentS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
       cTop: V3(def.top), cWhite: V3(def.white), cEar: V3(def.ear), cEarIn: V3(def.earIn), cTail: V3(def.tail), cTailB: V3(def.tailB), cPatch: V3(def.mask || def.ear), cPaw: V3(def.paw),
       uSp: { value: sp === 'f' ? 1 : 0 }, uMap: { value: MAPS[sp] }, uMapBox: { value: new THREE.Vector4(...MAPBOX[sp]) },
@@ -864,7 +861,7 @@ class Animal {
     const max = Math.max(2, Math.round(SHELLS * q.shell));
     const keep = px > 420 ? max : px > 180 ? Math.ceil(max * .7) : px > 70 ? 3 : 1;
     this.hairK = q.hair * (px > 700 ? 1 : px > 420 ? .75 : px > 250 ? .5 : px > 120 ? .3 : .12);
-    this.U.uWidth.value = Math.max((LITE ? .0052 : .0038) * clamp(1 / Math.sqrt(Math.max(.12, this.hairK)), 1, 2.2), .45 / Math.max(20, ppu) / this.size);
+    this.U.uWidth.value = Math.max((LITE ? .0052 : .0036) * clamp(1 / Math.sqrt(Math.max(.12, this.hairK)), 1, 2.2), .45 / Math.max(20, ppu) / this.size);
     for (const h of this.hairs) h.visible = this.hairK > 0;
     if (keep === this.keep) return; this.keep = keep;
     for (const list of this.shells) for (let i = 1; i <= SHELLS; i++) {

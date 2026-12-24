@@ -1,6 +1,6 @@
 /* ================= 一匹ずつの体・顔・耳・手足・しっぽと、その動き ================= */
 const SHELLS = LITE ? 5 : 9;
-const HAIRS = LITE ? { body: 6500, ear: 700, paw: 160, hind: 160, tail: 1800 } : { body: 30000, ear: 3200, paw: 600, hind: 420, tail: 9000 };
+const HAIRS = LITE ? { body: 6500, ear: 700, paw: 160, hind: 160, tail: 1800 } : { body: 17000, ear: 1800, paw: 420, hind: 420, tail: 5200 };
 const GEO = {};
 function geos(sp) {
   if (GEO[sp]) return GEO[sp];
@@ -27,7 +27,7 @@ function facePoint(x, y, lift, hy = 0, hp = 0, outP = new THREE.Vector3(), outN 
   outP.y += BODY.c[1]; return outP.addScaledVector(outN, lift);
 }
 
-const FUR = .047;          // 毛の基本の長さ
+const FUR = .050;          // 毛の基本の長さ
 const FOOT_GAP = .06;      // 足の分だけ、おなかは床から浮く
 const lidMat = softMaterial([59, 39, 32], 0);
 const tongueMat = softMaterial([226, 132, 134], .08), mouthMat = softMaterial([128, 66, 62], .02);
@@ -46,7 +46,7 @@ class Animal {
     const sp = def.sp, F = this.face = FACE[sp], G = geos(sp), R = REF[sp];
     const U = this.U = {
       uBody: { value: new THREE.Vector4() }, uJig: { value: new THREE.Vector3() }, uFur: { value: FUR * (def.fur || 1) }, uSize: { value: def.size },
-      uCenter: { value: new THREE.Vector3() }, uSeed: { value: rand(30) }, uDensity: { value: LITE ? 54 : 78 }, uRuffle: { value: 0 }, uWidth: { value: LITE ? .0052 : .0038 },
+      uCenter: { value: new THREE.Vector3() }, uSeed: { value: rand(30) }, uDensity: { value: LITE ? 54 : 78 }, uRuffle: { value: 0 }, uWidth: { value: LITE ? .0052 : .0036 },
       uDentP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDentS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
       cTop: V3(def.top), cWhite: V3(def.white), cEar: V3(def.ear), cEarIn: V3(def.earIn), cTail: V3(def.tail), cTailB: V3(def.tailB), cPatch: V3(def.mask || def.ear), cPaw: V3(def.paw),
       uSp: { value: sp === 'f' ? 1 : 0 }, uMap: { value: MAPS[sp] }, uMapBox: { value: new THREE.Vector4(...MAPBOX[sp]) },
@@ -320,7 +320,7 @@ class Animal {
     const max = Math.max(2, Math.round(SHELLS * q.shell));
     const keep = px > 420 ? max : px > 180 ? Math.ceil(max * .7) : px > 70 ? 3 : 1;
     this.hairK = q.hair * (px > 700 ? 1 : px > 420 ? .75 : px > 250 ? .5 : px > 120 ? .3 : .12);
-    this.U.uWidth.value = Math.max((LITE ? .0052 : .0038) * clamp(1 / Math.sqrt(Math.max(.12, this.hairK)), 1, 2.2), .45 / Math.max(20, ppu) / this.size);
+    this.U.uWidth.value = Math.max((LITE ? .0052 : .0036) * clamp(1 / Math.sqrt(Math.max(.12, this.hairK)), 1, 2.2), .45 / Math.max(20, ppu) / this.size);
     for (const h of this.hairs) h.visible = this.hairK > 0;
     if (keep === this.keep) return; this.keep = keep;
     for (const list of this.shells) for (let i = 1; i <= SHELLS; i++) {
