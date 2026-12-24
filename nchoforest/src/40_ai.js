@@ -1,33 +1,20 @@
-/* ===================== 暮らし：育ち・性格・行動・出来事 ===================== */
+/* ===================== 暮らし：性格・行動・出来事 ===================== */
 const NCHOS = [];
 const _UP = V3(0, 1, 0), _GN = V3();
-const keyf = (x, xs, ys) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return lerp(ys[i - 1], ys[i], (x - xs[i - 1]) / (xs[i] - xs[i - 1])); return ys[ys.length - 1]; };
-/* 育ち g: 0〜3 を連続的に。モデルの差し替えはしない */
-function growthShape(g) {
-  return { m: keyf(g, [.9, 1.3, 1.75, 2.25], [0, .2, .85, 1]), limb: keyf(g, [.75, 1.0, 1.6, 2.2], [0, .32, .75, 1]),
-    scale: keyf(g, [0, 1, 2, 3], [.56, .68, .84, 1.06]), leaf: keyf(g, [0, 1, 2, 2.25, 2.55], [.72, 1.0, 1.32, 1.22, 0]),
-    bloom: keyf(g, [2.05, 2.3, 2.7, 3], [0, .34, .88, 1.14]) };
-}
-const stageOf = n => n.kind === 'marui' ? 'まるい花' : n.kind === 'chief' ? 'いちばんえらい' : ['第一形態・芽生え', '第二形態・成長', '第三形態・開花', '第四形態・成熟'][n.g >= 2.95 ? 3 : n.g >= 2.2 ? 2 : n.g >= 1 ? 1 : 0];
 const ACT_NAME = { idle: 'じっとしている', walk: 'おさんぽ', hop: 'ぴょんと跳ねる', burrowIn: '土にもぐる', buried: '土の中でひとやすみ', emerge: '土から出てくる', sleep: 'すやすや', roll: 'ころんと横になる', shake: 'ふるふる', approach: 'なかまのところへ', rest: 'となりで休む', follow: 'ついていく', look: 'こっちを見ている', toPond: '水辺へ', float: 'ぷかぷか' };
 
+/* 姿は固定：look = [立ち姿の度合い, 手足, 大きさ, 双葉, 花]。g はふるまいの年ごろ分けにだけ使う */
 const SETUP = [
-  { g: .15, trait: 'burrower', nick: 'もぐるのが好きな子', x: 1.45, z: 2.45, start: 'sprout' },
-  { g: .62, trait: 'clingy', nick: 'くっつきたがりの子', x: -.9, z: 1.3 },
-  { g: 1.18, trait: 'hopper', nick: 'よく跳ねる子', x: .65, z: .75 },
-  { g: 1.55, trait: 'follower', nick: 'ついていく子', x: -2.0, z: .1 },
-  { g: 1.0, kind: 'marui', trait: 'sleeper', nick: 'ねむたがりの子', x: 2.6, z: -.55 },
-  { g: 2.34, trait: 'wanderer', nick: 'よく歩く子', x: -.4, z: -2.5 },
-  { g: 1.86, trait: 'loner', nick: 'ひとりが好きな子', x: 2.5, z: 1.5 },
-  { g: 3, trait: 'calm', nick: 'おっとりした子', x: -2.6, z: -1.6 },
-  { g: 3, kind: 'chief', trait: 'calm', nick: '花の杖の子', x: 1.0, z: -1.5 },
+  { g: .15, trait: 'burrower', nick: 'もぐるのが好きな子', x: 1.45, z: 2.45, start: 'sprout', look: [0, 0, .58, .76, 0] },
+  { g: .62, trait: 'clingy', nick: 'くっつきたがりの子', x: -.9, z: 1.3, look: [0, 0, .63, .90, 0] },
+  { g: 1.18, trait: 'hopper', nick: 'よく跳ねる子', x: .65, z: .75, look: [0, 0, .70, 1.06, 0] },
+  { g: 1.55, trait: 'follower', nick: 'ついていく子', x: -2.0, z: .1, look: [0, 0, .74, 1.16, 0] },
+  { g: 1.0, kind: 'marui', trait: 'sleeper', nick: 'ねむたがりの子', x: 2.6, z: -.55, look: [0, 0, .82, 0, 1.0] },
+  { g: 2.34, trait: 'wanderer', nick: 'よく歩く子', x: -.4, z: -2.5, look: [1, 1, .91, .86, .40] },
+  { g: 1.86, trait: 'loner', nick: 'ひとりが好きな子', x: 2.5, z: 1.5, look: [1, 1, .82, 1.27, 0] },
+  { g: 3, trait: 'calm', nick: 'おっとりした子', x: -2.6, z: -1.6, look: [1, 1, 1.06, 0, 1.14] },
+  { g: 3, kind: 'chief', trait: 'calm', nick: '花の杖の子', x: 1.0, z: -1.5, look: [1, 1, 1.14, 0, 1.22] },
 ];
-const SAVE_KEY = 'nchoforest_v1';
-const GROW = { fast: false };
-function saveWorld() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ g: NCHOS.map(n => +n.g.toFixed(3)), fast: GROW.fast })); } catch {} }
-function loadWorld() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && Array.isArray(s.g)) { NCHOS.forEach((n, i) => { if (typeof s.g[i] === 'number' && !n.kind) n.g = clamp(s.g[i], 0, 3); }); GROW.fast = !!s.fast; } } catch {} }
-function resetGrowth() { NCHOS.forEach((n, i) => { n.g = SETUP[i].g; applyGrowth(n, true); }); saveWorld(); }
-
 function moundGeo() {
   const g = new THREE.LatheGeometry([[.86, -.06], [.95, .055], [1.08, .085], [1.28, .045], [1.55, -.03]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 44);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = vnoise(x * 1.8 + 11, z * 1.8); p.setY(i, p.getY(i) * (.7 + k * .6)); const q = 1 + (vnoise(x * 3, z * 3 + 4) - .5) * .14; p.setX(i, x * q); p.setZ(i, z * q); }
@@ -51,23 +38,19 @@ function buildNchos() {
     for (let k = 0; k < 9; k++) { const a = k * 2.4, d = 1.15 + (k % 3) * .16, c = mesh(crumbG, moundM, Math.cos(a) * d, .03, Math.sin(a) * d, { parent: mound }); c.scale.setScalar(.06 + (k % 4) * .02); c.rotation.set(k, k * 2, 0); }
     const drops = [[-.13, .19, .02], [.12, .185, -.01], [.03, .22, .06]].map(p => { const d = new THREE.Mesh(new THREE.SphereGeometry(.019, 8, 6), dropM); d.position.set(...p); d.visible = false; M.head.add(d); return d; });
     const contact = new THREE.Mesh(contactG, new THREE.MeshBasicMaterial({ map: contactT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); scene.add(contact);
-    const n = { i, M, contact, mound, drops, kind: s.kind || null, g: s.g, trait: s.trait, nick: s.nick, x: s.x, z: s.z, yaw: rr(-.5, .5), yawT: 0, state: 'idle', t: 0, dur: rr(1, 6), tx: s.x, tz: s.z,
+    const n = { i, M, contact, mound, drops, kind: s.kind || null, g: s.g, look: s.look, trait: s.trait, nick: s.nick, x: s.x, z: s.z, yaw: rr(-.5, .5), yawT: 0, state: 'idle', t: 0, dur: rr(1, 6), tx: s.x, tz: s.z,
       hopY: 0, vy: 0, vx: 0, vz: 0, hops: 0, s: 0, sv: 0, sink: 0, sinkT: 0, deep: false, roll: 0, rollT: 0, lean: 0, onBack: 0, sw: 0, swv: 0, sw2: 0, sw2v: 0, phase: rr(0, 6), blink: rr(1, 5), eyeK: 1, mate: null, stuck: 0, later: null, skip: 0, acc: 0 };
     n.yawT = n.yaw; NCHOS.push(n);
   });
-  loadWorld();
-  for (const n of NCHOS) applyGrowth(n, true);
-  const first = NCHOS[0]; if (first.g < 1.2) { setState(first, 'buried', { deep: true, dur: rr(25, 40) }); first.sink = first.sinkT; }
+  for (const n of NCHOS) applyLook(n);
+  const first = NCHOS[0]; { setState(first, 'buried', { deep: true, dur: rr(25, 40) }); first.sink = first.sinkT; }
   const sl = NCHOS[4]; setState(sl, 'sleep', { dur: rr(20, 30) });
 }
-function applyGrowth(n, force) {
-  let G;
-  if (n.kind === 'marui') G = { m: 0, limb: 0, scale: .82, leaf: 0, bloom: 1.0 };
-  else if (n.kind === 'chief') G = { m: 1, limb: 1, scale: 1.14, leaf: 0, bloom: 1.22 };
-  else G = growthShape(n.g);
-  n.G = G; n.scale = G.scale; n.wide = n.kind === 'chief' ? 1.1 : 1;
-  shapeNcho(n.M, Math.round(G.m * 60) / 60, G.limb, G.leaf, G.bloom);
-  n.h = n.M.height * G.scale; n.r = .46 * G.scale * n.wide;
+function applyLook(n) {
+  const [m, limb, scale, leaf, bloom] = n.look;
+  n.G = { m, limb, scale, leaf, bloom }; n.scale = scale; n.wide = n.kind === 'chief' ? 1.1 : 1;
+  shapeNcho(n.M, m, limb, leaf, bloom);
+  n.h = n.M.height * scale; n.r = .46 * scale * n.wide;
 }
 function bodyR(n, y) { const yy = y / n.scale; return lerp(sideR(fDome, yy, PI / 2), sideR(fStand, yy, PI / 2), n.M.m) * n.scale * n.wide; }
 
@@ -155,7 +138,7 @@ function moveToward(n, tx, tz, speed, dt) {
 function updateNcho(n, dt, T) {
   n.t += dt; const M = n.M, m = M.m, legs = n.G.limb;
   let gait = 0, stride = 0, sT = 0, eyeT = 1, shakeK = 0, lift = 0;
-  const speed = (.16 + .42 * legs) * (.6 + .4 * n.scale) * (ENV.weather === 2 ? 1.15 : 1);
+  const speed = (.25 + .33 * legs) * (.6 + .4 * n.scale) * (ENV.weather === 2 ? 1.15 : 1);
   const walkAnim = () => { n.phase += dt * (5.2 + 2 * (1 - n.scale)); gait = 1; stride = legs; };
   switch (n.state) {
     case 'walk': { walkAnim(); if (moveToward(n, n.tx, n.tz, speed, dt) || n.stuck > 1.4 || n.t > n.dur) { if (n.stuck > 1.4 && !n.later) n.later = null; choose(n); } break; }
@@ -234,7 +217,7 @@ function updateNcho(n, dt, T) {
   n.roll += (n.rollT - n.roll) * (1 - Math.exp(-dt * 3.4));
   n.onBack += ((floating && n.hopY < .3 ? 1 : 0) - n.onBack) * (1 - Math.exp(-dt * 4));
   const waddle = gait * Math.sin(n.phase) * (.05 + .07 * legs), bob = gait * Math.abs(Math.cos(n.phase)) * (.02 + .025 * legs) * n.scale;
-  const inch = gait ? Math.sin(n.phase * 2) * .045 * (1 - legs) : 0;
+  const inch = gait ? Math.sin(n.phase * 2) * .06 * (1 - legs) : 0;   // 手足のない子は、伸び縮みで進む
   /* 双葉と花は体に遅れてゆれる */
   const windK = ENV.weather === 2 ? 1.6 : 1;
   for (let k = 0, steps = Math.ceil(dt * 30) || 1; k < steps; k++) {
@@ -311,15 +294,9 @@ function updateWorld(dt, T) {
   if (ENV.weather !== 2 && EV.lastW === 2) NCHOS.forEach(n => { if (n.state === 'buried') n.dur = n.t + rand(4, 22); });
   EV.lastW = ENV.weather;
   for (const n of NCHOS) {
-    if (!n.kind && n.g < 3) {
-      const before = Math.floor(n.g + (n.g >= 2 ? -.2 : 0)); n.g = Math.min(3, n.g + dt / (GROW.fast ? 40 : 480));
-      applyGrowth(n);
-      if (Math.floor(n.g + (n.g >= 2 ? -.2 : 0)) !== before || (n.g === 3 && !n.done)) { n.done = n.g === 3; for (let k = 0; k < 26; k++) after(k * .07, () => GLOW.emit(n.x + rand(-.5, .5), M0(n) + rand(0, n.h), n.z + rand(-.5, .5), rand(-.08, .08), rand(.1, .35), rand(-.08, .08), rand(.008, .02), rand(1.5, 2.8))); }
-    }
     /* 遠くの子は、考える回数を減らす */
     n.skip = (n.skip + 1) % 3; n.accDt = (n.accDt || 0) + dt;
     if (camera.position.distanceToSquared(n.M.root.position) < 260 || n.skip === 0) { updateNcho(n, Math.min(n.accDt, .1), T); n.accDt = 0; }
   }
   separate(dt);
 }
-const M0 = n => n.M.root.position.y;

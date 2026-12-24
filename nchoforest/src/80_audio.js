@@ -94,6 +94,6 @@ function initAudioUI() {
   bm.onclick = () => { if (!AU.on) { AU.on = true; AU.music = true; } else AU.music = !AU.music; startAudio(); apply(); saveAU(); };
   const first = () => { startAudio(); removeEventListener('pointerup', first, true); removeEventListener('keydown', first, true); };
   addEventListener('pointerup', first, true); addEventListener('keydown', first, true);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) saveWorld(); if (!AU.ctx) return; document.hidden ? AU.ctx.suspend() : AU.ctx.resume(); });
+  document.addEventListener('visibilitychange', () => { if (!AU.ctx) return; document.hidden ? AU.ctx.suspend() : AU.ctx.resume(); });
   apply();
 }

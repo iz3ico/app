@@ -75,7 +75,7 @@ function buildBackdrop() {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 64, 1, true), mat); m.position.y = hh / 2 - 1; scene.add(m); farMats.push([mat, o]); }
 }
 
-/* ---------- 粒（土くれ・光の粒・しぶき） ---------- */
+/* ---------- 粒（土くれ・しぶき） ---------- */
 function particleSystem(n, geo, mat, grav) {
   const m = new THREE.InstancedMesh(geo, mat, n), d = new THREE.Object3D(), list = Array.from({ length: n }, () => ({ life: 0 })); let next = 0;
   m.frustumCulled = false; d.scale.setScalar(0); d.updateMatrix(); for (let i = 0; i < n; i++) m.setMatrixAt(i, d.matrix); scene.add(m);
@@ -86,10 +86,9 @@ function particleSystem(n, geo, mat, grav) {
         d.position.set(p.x, p.y, p.z); d.rotation.set(p.rx, p.rx * 2, 0); d.scale.setScalar(p.life <= 0 ? 0 : p.size * Math.min(1, p.life / p.max * 2.5)); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }
       if (any) m.instanceMatrix.needsUpdate = true; } };
 }
-let CRUMBS, GLOW, SPLASH;
+let CRUMBS, SPLASH;
 function buildParticles() {
   CRUMBS = particleSystem(220, new THREE.IcosahedronGeometry(1, 0), patchMat(new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 1 }), { wetting: .7, key: 'crumb' }), 6);
-  GLOW = particleSystem(160, new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.8, 1.6), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }), -.05);
   SPLASH = particleSystem(120, new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xcfe0e4, transparent: true, opacity: .6 }), 7);
 }
 /* 空中の細かな光（花粉や虫） */

@@ -2,7 +2,7 @@
    原画の形をそのまま数式にする。横幅 1 を基準に、
    dome  … 下が平らな、おもちのような山（芽生え・まるい花の子）
    stand … 頭とおなかがつながり、まんなかに少しくびれがある立ち姿
-   2 つの形を同じ頂点の並びで作り、育ちに合わせて連続してまぜる。 */
+   2 つの形を同じ頂点の並びで作る。どちらの姿かは一匹ずつ固定。 */
 const BODY = { nu: 72, nv: 48 };
 const sminf = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k, 0, 1); return lerp(b, a, h) - k * h * (1 - h); };
 function fDome(x, y, z) {
@@ -174,7 +174,7 @@ function createNchoModel(opt = {}) {
   }
   return M;
 }
-/* 形を育ちに合わせる。m: 0=まる 1=立ち姿、limb: 手足の育ち、leaf / bloom: 双葉と花 */
+/* 一匹の姿を組み立てる。m: 0=まる 1=立ち姿、limb: 手足、leaf / bloom: 双葉と花 */
 function shapeNcho(M, m, limb, leaf, bloom) {
   const key = Math.round(m * 200) + Math.round(limb * 100) * 1000 + Math.round(leaf * 100) * 1e6 + Math.round(bloom * 100) * 1e9;
   if (key === M.shapeKey) return; M.shapeKey = key; M.m = m;

@@ -72,13 +72,11 @@ function render() {
 function updateHUD() {
   const sky = `${TIMES[ENV.time]}・${WEATHERS[ENV.weather]}`;
   const n = CAM.focus >= 0 ? NCHOS[CAM.focus] : null;
-  const html = n ? `<b>${n.nick}</b>${stageOf(n)}<br>${ACT_NAME[n.state] || (n.state === 'toShore' ? '岸へ' : '')}` : `${sky}<br>${NCHOS.length}ひきが暮らしています`;
+  const html = n ? `<b>${n.nick}</b>${ACT_NAME[n.state] || (n.state === 'toShore' ? '岸へ' : '')}` : `${sky}<br>${NCHOS.length}ひきが暮らしています`;
   if (updateHUD.h !== html) { $('#card').innerHTML = html; updateHUD.h = html; }
-  const grown = NCHOS.every(x => x.kind || x.g >= 3);
   const set = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
   set('#bWeather', ENV.autoW ? '天気 おまかせ' : '天気 ' + WEATHERS[ENV.weather]);
   set('#bTime', ENV.autoT ? '時間 おまかせ' : '時間 ' + TIMES[ENV.time]);
-  set('#bGrow', grown ? '育ち はじめから' : GROW.fast ? '育ち はやい' : '育ち ふつう');
 }
 function initUI() {
   const b = (id, f) => $(id).onclick = () => { f(); wake(); updateHUD(); };
@@ -91,8 +89,7 @@ function initUI() {
     if (list.length) { const i = list.findIndex(n => n.i === CAM.focus); focusNcho(list[(i + 1) % list.length].i); CAM.pitch = .45; } });
   b('#bWeather', () => { if (ENV.autoW) { ENV.autoW = false; ENV.weather = 0; } else if (ENV.weather < 2) ENV.weather++; else { ENV.autoW = true; ENV.tw = rand(60, 120); } });
   b('#bTime', () => { if (ENV.autoT) { ENV.autoT = false; ENV.time = 0; } else if (ENV.time < 2) ENV.time++; else { ENV.autoT = true; ENV.tt = rand(90, 160); } });
-  b('#bGrow', () => { if (NCHOS.every(x => x.kind || x.g >= 3)) { resetGrowth(); GROW.fast = false; } else GROW.fast = !GROW.fast; saveWorld(); });
-  setInterval(updateHUD, 500); setInterval(saveWorld, 10000); addEventListener('pagehide', saveWorld);
+  setInterval(updateHUD, 500);
   updateHUD();
 }
 /* ---------- 進行 ---------- */
@@ -100,7 +97,7 @@ let T = 0, last = 0, paused = false;
 function step(dt) {
   T += dt; U.time.value = T;
   updateEnv(dt); updateWorld(dt, T);
-  CRUMBS.update(dt); GLOW.update(dt); SPLASH.update(dt);
+  CRUMBS.update(dt); SPLASH.update(dt);
   updateCamera(dt);
 }
 const perf = { t: 0, n: 0, cool: 4 };
@@ -129,7 +126,7 @@ async function main() {
   CAM.cur.dist = CAM.dist * 1.13;
   addEventListener('resize', () => { clearTimeout(main.r); main.r = setTimeout(() => { makeTargets(); if (CAM.focus < 0) CAM.top ? goTop() : goHome(); }, 120); });
   render(); $('#load').classList.add('done'); wake();
-  if (DEV) window.__dev = { step, render, camera, scene, renderer, CAM, ENV, EV, GROW, NCHOS, Q, U, goHome, goTop, focusNcho, setState, goBurrow, runEvent, applyGrowth, AU, perf,
+  if (DEV) window.__dev = { step, render, camera, scene, renderer, CAM, ENV, EV, NCHOS, Q, U, goHome, goTop, focusNcho, setState, goBurrow, runEvent, AU, perf,
     pause: v => paused = v, run(sec, dt = 1 / 20) { for (let t = 0; t < sec; t += dt) step(dt); }, settle() { Object.assign(CAM.cur, { yaw: CAM.yaw, pitch: CAM.pitch, dist: CAM.dist, fov: CAM.fov }); updateEnv(10); if (CAM.follow) aimAt(CAM.follow); CAM.cur.tgt.copy(CAM.tgt); updateCamera(0); updateHUD(); } };
   last = performance.now(); requestAnimationFrame(loop);
 }
