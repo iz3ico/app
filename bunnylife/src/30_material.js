@@ -118,8 +118,8 @@ const eyeMat = new THREE.ShaderMaterial({
       vec3 col = vec3(.205, .165, .155);
       col += .11 * smoothstep(.1, .95, dot(r, normalize(vec3(.3, .75, .55)))) * vec3(1., .97, .95);
       col += .10 * smoothstep(.0, -.85, r.y) * vec3(1., .86, .8);
-      col += .75 * smoothstep(.965, .995, dot(r, normalize(vec3(.55, .6, .58))));
-      col += .22 * smoothstep(.9, .99, dot(r, normalize(vec3(.34, .5, .8))));
+      col += .34 * smoothstep(.94, .995, dot(r, normalize(vec3(.55, .6, .58))));
+      col += .10 * smoothstep(.86, .99, dot(r, normalize(vec3(.34, .5, .8))));
       col += .07 * pow(1. - clamp(dot(n, v), 0., 1.), 2.);
       gl_FragColor = vec4(col, 1.);
     }` });
