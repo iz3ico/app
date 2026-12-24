@@ -1,5 +1,6 @@
 /* ================= 画面・カメラ・操作 ================= */
 const $ = s => document.querySelector(s);
+let light = store.get('light', 'cycle');
 let quality = store.get('quality', 'auto'), autoLevel = LITE ? 'mid' : 'high';
 const qNow = () => QUALITY[quality === 'auto' ? autoLevel : quality];
 const view = { w: 1, h: 1, vtan: Math.tan(16 * Math.PI / 180) };
@@ -226,6 +227,7 @@ function buildUI() {
   const bs = $('#bSound'); bs.classList.toggle('on', Snd.on);
   bs.onclick = () => { Snd.toggle(); bs.classList.toggle('on', Snd.on); };
   for (const [id, key] of [['#vBgm', 'bgm'], ['#vSe', 'se']]) { const r = $(id); r.value = Snd[key] * 100; r.oninput = () => { Snd[key] = r.value / 100; Snd.start(); Snd.apply(); }; }
+  document.querySelectorAll('[data-l]').forEach(b => { b.classList.toggle('on', b.dataset.l === light); b.onclick = () => { light = b.dataset.l; store.set('light', light); document.querySelectorAll('[data-l]').forEach(o => o.classList.toggle('on', o === b)); }; });
   document.querySelectorAll('[data-q]').forEach(b => { b.classList.toggle('on', b.dataset.q === quality); b.onclick = () => { quality = b.dataset.q; store.set('quality', quality); document.querySelectorAll('[data-q]').forEach(o => o.classList.toggle('on', o === b)); resize(); }; });
   document.querySelectorAll('#bar button, .sheet').forEach(n => n.addEventListener('pointerdown', () => { Snd.start(); wake(); }));
 }
@@ -251,7 +253,11 @@ function simulate(dt) {
   for (let i = 0; i < AXOS.length; i++) { const a = AXOS[i]; a.animate(dt, T); U.uBlob.value[i].set(a.pos.x, a.pos.y - a.belly * .6, a.pos.z, a.size * .95); }
   if (cam.auto && (cam.autoT -= dt) < 0) autoShot();
 }
-function draw(dt) { placeCamera(dt); causticPass(); Post.render(); }
+function lightStep(dt) {
+  const red = Post.light(lightTarget(light, T), Math.min(1, dt * 1.2));
+  document.body.classList.toggle('night', red < .72);
+}
+function draw(dt) { placeCamera(dt); lightStep(dt); causticPass(); Post.render(); }
 function uiStep(dt) {
   if ((idleT -= dt) < 0) document.body.classList.add('idle');
   uiT -= dt; capT -= dt;
@@ -287,6 +293,7 @@ function boot() {
   buildUI(); resize(); goView('home', true);
   Post.P.uFocus.value = 9.6;
   addEventListener('resize', () => { const was = view.w / view.h < 1; resize(); if (was !== portrait() && !cam.focus && !cam.auto) goView('home', true); });
+  Post.light(lightTarget(light, 0), 1);
   draw(1 / 60);
   texReady.then(() => { if (!DEV) draw(1 / 60); $('#load').style.opacity = 0; });
   if (DEV) window.__dev = {
@@ -295,7 +302,7 @@ function boot() {
     step(sec, dt = 1 / 30) { for (let i = 0; i < Math.round(sec / dt); i++) { simulate(dt); placeCamera(dt); uiStep(dt); } draw(dt); },
     sim(sec, dt = 1 / 30) { for (let i = 0; i < Math.round(sec / dt); i++) { simulate(dt); placeCamera(dt); } },
     draw, goView, focusOn, setMode, start, pickAxo, resize,
-    set quality(q) { quality = q; resize(); }, get quality() { return quality === 'auto' ? 'auto:' + autoLevel : quality; },
+    set quality(q) { quality = q; resize(); }, set light(v) { light = v; Post.light(lightTarget(v, T), 1); }, get quality() { return quality === 'auto' ? 'auto:' + autoLevel : quality; },
   };
   if (DEV) running = false; else requestAnimationFrame(frame);
 }

@@ -4,6 +4,23 @@ const QUALITY = {
   mid: { px: 2.0e6, msaa: 4, taps: 16, bloom: true },
   low: { px: 1.0e6, msaa: 0, taps: 9, bloom: false },
 };
+/* ---- 時間帯の光：昼からはじまり、夕方・夜・朝へゆっくりうつる ---- */
+const LIGHTS = {
+  //       水と生きものにかける色      光の筋の色          光の筋の強さ
+  morning: { tint: [1.02, .96, .93], ray: [1.0, .86, .72], amt: 1.15 },
+  day: { tint: [1, 1, 1], ray: [1.0, .97, .82], amt: 1 },
+  evening: { tint: [1.07, .88, .77], ray: [1.0, .66, .38], amt: 1.1 },
+  night: { tint: [.47, .60, .84], ray: [.62, .76, 1.0], amt: .42 },
+};
+const CYCLE = [[0, 'day'], [240, 'day'], [330, 'evening'], [420, 'evening'], [510, 'night'], [660, 'night'], [750, 'morning'], [840, 'morning'], [930, 'day']];
+function lightTarget(mode, t) {
+  if (LIGHTS[mode]) return { ...LIGHTS[mode], name: mode };
+  const s = t % CYCLE[CYCLE.length - 1][0];
+  let i = 1; while (i < CYCLE.length - 1 && CYCLE[i][0] < s) i++;
+  const [t0, a] = CYCLE[i - 1], [t1, b] = CYCLE[i], k = smooth(t0, t1, s), A = LIGHTS[a], B = LIGHTS[b];
+  const mix = (x, y) => x.map((v, j) => lerp(v, y[j], k));
+  return { tint: mix(A.tint, B.tint), ray: mix(A.ray, B.ray), amt: lerp(A.amt, B.amt, k), name: k < .5 ? a : b };
+}
 const Post = (() => {
   const HF = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
   let main, half, blur, q1, q2, cfg = QUALITY.high;
@@ -44,7 +61,7 @@ const Post = (() => {
       float o[4]; float g[4]; o[0]=1.385; o[1]=3.231; o[2]=5.076; o[3]=6.92; g[0]=.2; g[1]=.11; g[2]=.05; g[3]=.02;
       for (int i = 0; i < 4; i++) c += (texture2D(tS, vU + uD * o[i]).rgb + texture2D(tS, vU - uD * o[i]).rgb) * g[i];
       gl_FragColor = vec4(c, 1.); }`, { tS: { value: null }, uD: { value: new THREE.Vector2() } });
-  const mFinal = fs(`uniform sampler2D tC, tD, tB, tG; uniform float uAspect, uTime, uRay, uBloom; uniform vec2 uSunPos; varying vec2 vU; ${COC}
+  const mFinal = fs(`uniform sampler2D tC, tD, tB, tG; uniform float uAspect, uTime, uRay, uBloom, uRayAmt; uniform vec2 uSunPos; uniform vec3 uTint, uRayCol; varying vec2 vU; ${COC}
     float hh(float x){ return fract(sin(x * 127.1) * 43758.5453); }
     float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(hh(i), hh(i + 1.), f); }
     void main(){
@@ -55,13 +72,14 @@ const Post = (() => {
       vec3 col = mix(sharp, b.rgb, m);
       vec3 glow = texture2D(tG, vU).rgb;
       col += glow * uBloom;
+      col *= uTint;                                   // 時間帯の色
       /* 光の筋 */
       vec2 p = (vU - uSunPos) * vec2(uAspect, 1.);
       float len = length(p), a = atan(p.x, -p.y);
       float ray = smoothstep(.42, .82, n1(a * 17. + uTime * .11)) * .65 + smoothstep(.5, .9, n1(a * 41. - uTime * .17)) * .4 + smoothstep(.45, .9, n1(a * 7. + uTime * .06)) * .35;
       ray *= exp(-len * 1.05) * smoothstep(.05, .35, len) * uRay * (.12 + .88 * smoothstep(7., 15., z));
-      col += vec3(1., .97, .82) * ray * .10;
-      col += vec3(1., .96, .84) * exp(-len * len * 12.) * .07 * uRay;
+      col += uRayCol * ray * .10 * uRayAmt;
+      col += uRayCol * exp(-len * len * 12.) * .07 * uRay * uRayAmt;
       /* 明るいところはやわらかく丸める */
       col = mix(col, 1. - .17 * exp(-(col - .83) / .17), step(.83, col));
       col = col * .975 + vec3(.022, .024, .028);
@@ -69,11 +87,18 @@ const Post = (() => {
       vec2 v = vU - .5; col *= 1. - dot(v, v) * .14;
       col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.;
       gl_FragColor = vec4(col, 1.);
-    }`, { tC: { value: null }, tD: { value: null }, tB: { value: null }, tG: { value: null }, uRay: { value: 1 }, uBloom: { value: .26 }, uSunPos: { value: new THREE.Vector2(.07, 1.1) }, ...P });
+    }`, { tC: { value: null }, tD: { value: null }, tB: { value: null }, tG: { value: null }, uRay: { value: 1 }, uBloom: { value: .26 }, uSunPos: { value: new THREE.Vector2(.07, 1.1) }, uTint: { value: V3(1, 1, 1) }, uRayCol: { value: V3(1, .97, .82) }, uRayAmt: { value: 1 }, ...P });
   const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
   const sun = V3(-.38, .30, -.87).normalize(), sv = V3(), fw = V3();
   return {
     P,
+    /* 光を目あての色へ、なめらかに近づける */
+    light(to, k) {
+      const u = mFinal.uniforms;
+      u.uTint.value.lerp(sv.fromArray(to.tint), k); u.uRayCol.value.lerp(sv.fromArray(to.ray), k);
+      u.uRayAmt.value = lerp(u.uRayAmt.value, to.amt, k);
+      return u.uTint.value.x;
+    },
     resize(w, h, c) {
       const changed = c.taps !== cfg.taps; cfg = c;
       [main, half, blur, q1, q2].forEach(t => { t?.depthTexture?.dispose(); t?.dispose(); });
