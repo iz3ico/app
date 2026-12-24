@@ -1,5 +1,5 @@
 /* 小物と家具。pieces = [geo, 材質名, 色] の集まりを作り、置き場所の行列で配る */
-import { THREE, mergeGeometries, V, TAU, R, rr, pick, mat4, colorGeo, normalizeGeo, lerp } from './core.js';
+import { THREE, mergeGeometries, V, TAU, R, rr, pick, mat4, colorGeo, normalizeGeo, lerp, clamp } from './core.js';
 import * as T from './tex.js';
 
 const lathe = (pts, seg = 32) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg);
@@ -10,18 +10,46 @@ const cyl = (r0, r1, h, x = 0, y = 0, z = 0, s = 12) => new THREE.CylinderGeomet
 const torus = (r, t, x = 0, y = 0, z = 0, flat = true, a = 8, b = 40) => { const g = new THREE.TorusGeometry(r, t, a, b); if (flat) g.rotateX(Math.PI / 2); return g.translate(x, y, z); };
 
 /* ── 茶器 ── */
-function teacup(body = 'porcelain') {
-  return [
-    [lathe([[0, 0], [.17, 0], [.19, .03], [.17, .05], [.24, .09], [.34, .18], [.39, .3], [.42, .42], [.435, .44]]), body],
-    [lathe([[.435, .44], [.415, .442], [.39, .38], [.34, .24], [.24, .13], [0, .1]]), 'porcelainW'],
-    [torus(.428, .014, 0, .443, 0), 'gold'], [torus(.19, .012, 0, .025, 0), 'gold'],
-    [new THREE.TorusGeometry(.13, .033, 8, 20, Math.PI * 1.35).rotateZ(-Math.PI * .68).translate(.44, .25, 0), 'porcelainW'],
+/* 高さに合わせて模様が貼れる回転体 */
+function latheH(pts, h, seg = 36, smoothN = 22) {
+  const curve = new THREE.SplineCurve(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  const P = curve.getPoints(smoothN), g = new THREE.LatheGeometry(P, seg), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, clamp(P[i % P.length].y / h, 0, 1));
+  return g;
+}
+/* 持ち手：耳の形の管。根元は太く、途中は細い */
+function handle() {
+  const c = new THREE.CatmullRomCurve3([V(.375, .35, 0), V(.49, .42, 0), V(.6, .36, 0), V(.585, .235, 0), V(.49, .155, 0), V(.31, .13, 0)]);
+  const seg = 30, rad = 10, g = new THREE.TubeGeometry(c, seg, 1, rad), p = g.attributes.position, v = V(), cen = V();
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg; c.getPointAt(t, cen);
+    const r = .022 + .014 * (Math.pow(1 - t, 4) + Math.pow(t, 3));
+    for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; v.fromBufferAttribute(p, k).sub(cen).multiplyScalar(r); v.z *= 1.35; v.add(cen); p.setXYZ(k, v.x, v.y, v.z); }
+  }
+  g.computeVertexNormals(); return g;
+}
+function teacup(body = 'porcelain', tea = true) {
+  const o = [
+    [latheH([[.001, .012], [.16, .012], [.185, .0], [.205, .012], [.19, .05], [.25, .085], [.34, .16], [.39, .255], [.405, .34], [.425, .41], [.458, .455]], .46), body],
+    [latheH([[.458, .455], [.452, .468], [.436, .462], [.403, .41], [.382, .33], [.362, .25], [.31, .165], [.22, .108], [.1, .088], [.001, .086]], .46), 'porcelainW'],
+    [torus(.452, .011, 0, .464, 0, true, 8, 48), 'gold'], [torus(.196, .011, 0, .012, 0), 'gold'], [torus(.192, .006, 0, .052, 0), 'gold'],
+    [handle(), 'porcelainW'], [new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(.5, .445, 0), V(.615, .4, 0), V(.628, .3, 0)]), 12, .008, 6), 'gold'],
   ];
+  if (tea) o.push([new THREE.CircleGeometry(.384, 36).rotateX(-Math.PI / 2).translate(0, .335, 0), 'gloss', 0x8a3c12]);
+  return o;
 }
 function saucer() {
+  // 上面の絵付けは真上から貼る
+  const top = new THREE.LatheGeometry([[.62, .112], [.6, .104], [.46, .072], [.36, .048], [.31, .036], [.295, .046], [.26, .034], [.001, .034]].map(p => new THREE.Vector2(...p)), 48);
+  const p = top.attributes.position, uv = top.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, .5 + p.getX(i) / 1.26, .5 - p.getZ(i) / 1.26);
   return [
-    [lathe([[0, .012], [.3, .012], [.34, .03], [.6, .085], [.62, .1], [.6, .105], [.34, .055], [.3, .04], [0, .04]]), 'porcelainW'],
-    [torus(.605, .012, 0, .103, 0), 'gold'], [torus(.32, .007, 0, .05, 0), 'gold'],
+    [top, 'saucerP'],
+    [lathe([[.001, 0], [.27, 0], [.3, .016], [.34, .026], [.6, .086], [.632, .104], [.62, .112]], 48), 'porcelainW'],
+    [torus(.622, .012, 0, .11, 0, true, 8, 56), 'gold'],
+    // 小さな金のさじ
+    [tube([[-.1, .09, .5], [.12, .075, .5], [.36, .1, .4], [.5, .125, .27]], .014, 14, 6), 'gold'],
+    [sph(.055, 0, 0, 0, 14, 8).scale(1.35, .32, .9).translate(-.15, .09, .5), 'gold'], [sph(.026, .515, .128, .255, 8, 6), 'gold'],
   ];
 }
 function teapot() {
@@ -114,11 +142,20 @@ export class Props {
   constructor(bank, M, glows, flora) {
     this.B = bank; this.M = M; this.G = glows; this.F = flora;
     this.lib = new Map();
-    this.M.cardFaces = [['h', '8'], ['s', '2'], ['d', '7'], ['c', '5'], ['h', 'Q'], ['s', 'A'], ['h', '3'], ['d', '4']].map(([s, r]) =>
-      new THREE.MeshStandardMaterial({ map: T.cardTex(s, r), side: THREE.DoubleSide, roughness: .55, emissive: 0x2a1c22, emissiveIntensity: .5 }));
-    this.cardGeo = new THREE.PlaneGeometry(.64, .92, 3, 4);
-    const p = this.cardGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getX(i) ** 2 * .22);
-    this.cardGeo.computeVertexNormals(); colorGeo(this.cardGeo, 0xffffff);
+    this.M.cardFaces = [['h', '8'], ['s', '2'], ['d', '7'], ['c', '5'], ['h', 'Q'], ['s', 'A'], ['h', '3'], ['d', '4'], ['s', 'K'], ['d', 'J'], ['c', '10']].map(([s, r]) => {
+      const t = T.cardAtlas(s, r);
+      return new THREE.MeshStandardMaterial({ map: t, alphaTest: .5, roughness: .62, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .1 });
+    });
+    // 表と裏の2枚を合わせた、少し反った薄い札
+    const face = (back) => {
+      const g = new THREE.PlaneGeometry(.64, .92, 4, 5), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * .5 + (back ? .5 : 0));
+      if (back) g.rotateY(Math.PI);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, x * x * .2 + Math.pow(Math.max(0, y - .2), 2) * .12 + x * y * .06 - (back ? .007 : 0)); }
+      g.computeVertexNormals(); return g;
+    };
+    this.cardGeo = colorGeo(mergeGeometries([face(false), face(true)]), 0xffffff);
     this.faceTex = T.clockFace();
     this.M.face = new THREE.MeshStandardMaterial({ map: this.faceTex, roughness: .35, emissive: 0xffffff, emissiveMap: this.faceTex, emissiveIntensity: .16 });
   }
@@ -148,16 +185,18 @@ export class Props {
     return g;
   }
   teacup(x, y, z, s = 1, ry = rr(0, TAU), { heart = false, plate = true, rz = 0, rx = 0 } = {}) {
+    this.B.shadow(this.M.shadow, x, y, z, s * (plate ? 1.6 : 1.05));
     if (plate) this._put('saucer', saucer(), mat4(x, y, z, ry, s));
     this._put(heart ? 'cupH' : 'cup', teacup(heart ? 'porcelainH' : 'porcelain'), mat4(x, y + (plate ? .04 * s : 0), z, ry, s, s, s, rx, rz));
   }
-  teapot(x, y, z, s = 1, ry = rr(0, TAU), rz = 0) { this._put('pot', teapot(), mat4(x, y, z, ry, s, s, s, 0, rz)); }
-  cakeStand(x, y, z, s = 1) { this._put('stand', cakeStand(), mat4(x, y, z, rr(0, TAU), s)); }
-  chair(x, z, ry, style = 0, s = 1, y = 0, rz = 0) { this._put('chair' + (style % 4), chair(style), mat4(x, y, z, ry, s, s, s, 0, rz)); }
+  teapot(x, y, z, s = 1, ry = rr(0, TAU), rz = 0) { this.B.shadow(this.M.shadow, x, y, z, s * 1.8); this._put('pot', teapot(), mat4(x, y, z, ry, s, s, s, 0, rz)); }
+  cakeStand(x, y, z, s = 1) { this.B.shadow(this.M.shadow, x, y, z, s * 1.6); this._put('stand', cakeStand(), mat4(x, y, z, rr(0, TAU), s)); }
+  chair(x, z, ry, style = 0, s = 1, y = 0, rz = 0) { if (!rz) this.B.shadow(this.M.shadow, x, y, z, s * 1.25); this._put('chair' + (style % 4), chair(style), mat4(x, y, z, ry, s, s, s, 0, rz)); }
   chairGroup(style) { return this.group('chair' + (style % 4), chair(style)); }
   cupGroup(heart = false) { const g = this.group(heart ? 'cupH' : 'cup', teacup(heart ? 'porcelainH' : 'porcelain')); g.add(this.group('saucer', saucer())); return g; }
   candelabra(x, y, z, s = 1, ry = 0) {
     this._cande ||= candelabra();
+    this.B.shadow(this.M.shadow, x, y, z, s * .75);
     this._put('cande', this._cande.pieces, mat4(x, y, z, ry, s), { cast: false });
     const c = Math.cos(ry), sn = Math.sin(ry);
     for (const [px, py, pz] of this._cande.tips) this.G.add(x + (px * c + pz * sn) * s, y + py * s, z + (-px * sn + pz * c) * s, .55 * s);
@@ -176,6 +215,7 @@ export class Props {
 
   /* クロスのかかった長テーブル。向きは ry */
   table(x, z, len, wid, ry = 0, { h = .92, cloth = true, y = 0 } = {}) {
+    this.B.shadow(this.M.shadow, x, y, z, len * 1.45, wid * 1.6, ry);
     const base = mat4(x, y, z, ry);
     const add = (geo, mat, color, opt) => this.B.add(geo, this.M[mat], base.clone().multiply(mat4(0, 0, 0)), color, opt);
     add(box(len - .1, .07, wid - .1, 0, h - .04, 0), 'wood', 0xffffff);
@@ -184,24 +224,36 @@ export class Props {
       add(lathe([[0, 0], [.07, 0], [.05, .1], [.09, .22], [.05, .34], [.11, h - .2], [.07, h - .08], [0, h - .08]], 12).translate(lx, 0, lz), 'wood', 0xffffff);
     }
     if (!cloth) return;
-    add(box(len + .02, .03, wid + .02, 0, h + .012, 0), 'porcelainW', 0xd9ccc8);
-    // 垂れ下がるレース
-    const per = 2 * (len + wid), n = Math.ceil(per * 7), pos = [], uv = [], idx = [];
-    for (let i = 0; i <= n; i++) {
-      let d = i / n * per, px, pz, nx, nz;
-      if (d < len) { px = -len / 2 + d; pz = wid / 2; nx = 0; nz = 1; }
-      else if ((d -= len) < wid) { px = len / 2; pz = wid / 2 - d; nx = 1; nz = 0; }
-      else if ((d -= wid) < len) { px = len / 2 - d; pz = -wid / 2; nx = 0; nz = -1; }
-      else { d -= len; px = -len / 2; pz = -wid / 2 + d; nx = -1; nz = 0; }
-      const fold = Math.sin(i / n * per * 9) * .05 + .03;
-      pos.push(px, h + .025, pz, px + nx * fold, h - .5 - Math.abs(Math.sin(i / n * per * 4.5)) * .09, pz + nz * fold);
-      uv.push(i / n * per / 3, 1, i / n * per / 3, .45);
-    }
-    for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx); g.computeVertexNormals();
-    add(g, 'lace', 0xffffff, { cast: false });
+    const top = box(len + .02, .03, wid + .02, 0, h + .012, 0), tuv = top.attributes.uv, tp = top.attributes.position;
+    for (let i = 0; i < tuv.count; i++) tuv.setXY(i, tp.getX(i) * 1.5, tp.getZ(i) * 1.5);
+    add(top, 'cloth', 0xd8ccd0);
+    add(box(len + .05, .012, wid * .24, 0, h + .032, 0), 'velvet', 0x5e0c26);
+    for (const s of [-1, 1]) add(box(len + .06, .014, .022, 0, h + .033, s * wid * .12), 'gold', 0xffffff);
+    // 垂れ下がる布と裾のレース
+    const per = 2 * (len + wid), n = Math.ceil(per * 9);
+    const skirt = (y0, y1, mat, v0, v1, uk, color) => {
+      const pos = [], uv = [], idx = [];
+      for (let i = 0; i <= n; i++) {
+        let d = i / n * per, px, pz, nx, nz;
+        if (d < len) { px = -len / 2 + d; pz = wid / 2; nx = 0; nz = 1; }
+        else if ((d -= len) < wid) { px = len / 2; pz = wid / 2 - d; nx = 1; nz = 0; }
+        else if ((d -= wid) < len) { px = len / 2 - d; pz = -wid / 2; nx = 0; nz = -1; }
+        else { d -= len; px = -len / 2; pz = -wid / 2 + d; nx = -1; nz = 0; }
+        const wave = Math.sin(i / n * per * 9) * .05 + .035, drop = Math.abs(Math.sin(i / n * per * 4.5)) * .08;
+        for (const [k, vv] of [[y0, v0], [y1, v1]]) {
+          const t = (h + .025 - k) / .62, o = wave * t;
+          pos.push(px + nx * o, k - drop * t, pz + nz * o); uv.push(i / n * per * uk, vv);
+        }
+      }
+      for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      add(g, mat, color, { cast: false });
+    };
+    skirt(h + .025, h - .36, 'cloth', 1, .42, 1.5, 0xd8ccd0);
+    skirt(h - .345, h - .36, 'gold', 1, 0, 1, 0xffffff);
+    skirt(h - .36, h - .58, 'lace', .8, .45, 1 / 3, 0xffffff);
   }
 
   signpost(x, z, ry, labels, h = 2.9) {
@@ -227,22 +279,60 @@ export class Props {
     });
   }
 
-  /* 立体の時計。針は返り値の update で回す */
+  /* 立体の時計：浮き彫りのローマ数字、唐草の金具、透かしの針。針は返り値の update で回す */
   clock(x, y, z, r, ry = 0, { speed = -1, pocket = false } = {}) {
     const root = new THREE.Group(); root.position.set(x, y, z); root.rotation.y = ry;
-    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 64), this.M.face); face.position.z = .06 * r; root.add(face);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 72), this.M.face); face.position.z = .06 * r; face.receiveShadow = true; root.add(face);
+    const solid = (list, mat) => { const m = new THREE.Mesh(mergeGeometries(list.map(g => colorGeo(normalizeGeo(g), 0xffffff))), mat); m.castShadow = true; m.receiveShadow = true; root.add(m); return m; };
     const deco = [];
-    deco.push(new THREE.TorusGeometry(r * 1.03, r * .075, 12, 80).translate(0, 0, r * .07), new THREE.TorusGeometry(r * 1.16, r * .03, 8, 80), new THREE.CylinderGeometry(r * 1.14, r * 1.1, r * .12, 64).rotateX(Math.PI / 2).translate(0, 0, -r * .02));
-    for (let i = 0; i < 36; i++) { const a = i / 36 * TAU; deco.push(new THREE.SphereGeometry(r * (i % 3 ? .024 : .045), 8, 6).translate(Math.sin(a) * r * 1.11, Math.cos(a) * r * 1.11, r * .07)); }
-    if (pocket) deco.push(new THREE.TorusGeometry(r * .2, r * .05, 8, 32).translate(0, r * 1.38, 0), new THREE.CylinderGeometry(r * .09, r * .12, r * .16, 16).translate(0, r * 1.2, 0));
-    const ring = new THREE.Mesh(mergeGeometries(deco.map(g => colorGeo(normalizeGeo(g), 0xffffff))), this.M.gold); ring.castShadow = true; root.add(ring);
-    const hand = (len, w, zz) => {
+    // 枠：太い縁・段・細い縁
+    deco.push(
+      new THREE.LatheGeometry([[.99, .06], [1.0, .13], [1.04, .17], [1.09, .15], [1.1, .1], [1.14, .09], [1.17, .13], [1.2, .09], [1.19, 0], [1.14, -.08]].map(p => new THREE.Vector2(p[0] * r, p[1] * r)), 80).rotateX(Math.PI / 2),
+      new THREE.TorusGeometry(r * .625, r * .014, 6, 72).translate(0, 0, r * .07));
+    for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; deco.push(new THREE.SphereGeometry(r * (i % 4 ? .018 : .032), 8, 6).translate(Math.sin(a) * r * 1.145, Math.cos(a) * r * 1.145, r * .12)); }
+    // 四方の唐草飾り
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2;
+      for (const sd of [-1, 1]) {
+        const g = new THREE.TorusGeometry(r * .13, r * .028, 8, 24, Math.PI * 1.45).rotateZ(sd > 0 ? Math.PI * .1 : Math.PI * -.55);
+        deco.push(g.translate(sd * r * .15, r * 1.27, r * .04).rotateZ(a));
+        deco.push(new THREE.SphereGeometry(r * .035, 8, 6).translate(sd * r * .3, r * 1.22, r * .04).rotateZ(a));
+      }
+      deco.push(new THREE.ConeGeometry(r * .06, r * .24, 8).translate(0, r * 1.38, r * .04).rotateZ(a), new THREE.SphereGeometry(r * .055, 10, 8).translate(0, r * 1.25, r * .05).rotateZ(a));
+    }
+    if (pocket) deco.push(new THREE.TorusGeometry(r * .24, r * .055, 8, 32).translate(0, r * 1.66, 0), new THREE.CylinderGeometry(r * .09, r * .12, r * .18, 16).translate(0, r * 1.45, 0));
+    solid(deco, this.M.gold);
+    solid([new THREE.CylinderGeometry(r * 1.16, r * 1.06, r * .2, 64).rotateX(Math.PI / 2).translate(0, 0, -r * .07)], this.M.iron);
+    // 浮き彫りの数字
+    const bar = (w, h, px, py, rot = 0) => new THREE.BoxGeometry(w, h, .028 * r).rotateZ(rot).translate(px, py, 0);
+    const H = r * .2, T_ = r * .022, num = [];
+    ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((str, i) => {
+      const wOf = ch => ch === 'I' ? r * .05 : r * .11, W = [...str].reduce((s, ch) => s + wOf(ch), 0);
+      let cx = -W / 2; const parts = [];
+      for (const ch of str) {
+        const w = wOf(ch), m = cx + w / 2;
+        if (ch === 'I') parts.push(bar(T_, H, m, 0));
+        else if (ch === 'V') { const a = Math.atan2(w * .36, H); parts.push(bar(T_, H * 1.03, m - w * .17, 0, a), bar(T_ * .6, H * 1.03, m + w * .17, 0, -a)); }
+        else { const a = Math.atan2(w * .68, H); parts.push(bar(T_, H * 1.18, m, 0, a), bar(T_ * .6, H * 1.18, m, 0, -a)); }
+        cx += w;
+      }
+      parts.push(bar(W * 1.04, T_ * .55, 0, H / 2), bar(W * 1.04, T_ * .55, 0, -H / 2));
+      const a = i / 12 * TAU;
+      for (const g of parts) num.push(g.rotateZ(-a).translate(Math.sin(a) * r * .785, Math.cos(a) * r * .785, r * .075));
+    });
+    solid(num, this.M.iron);
+    // 透かし彫りの針
+    const hand = (len, w, zz, ringR) => {
       const s = new THREE.Shape();
-      s.moveTo(-w, -len * .18); s.lineTo(w, -len * .18); s.lineTo(w * .55, len * .66); s.lineTo(w * 2.4, len * .72); s.quadraticCurveTo(w * 2.2, len * .9, 0, len); s.quadraticCurveTo(-w * 2.2, len * .9, -w * 2.4, len * .72); s.lineTo(-w * .55, len * .66); s.closePath();
-      const m = new THREE.Mesh(colorGeo(new THREE.ShapeGeometry(s), 0xffffff), this.M.iron); m.position.z = zz; root.add(m); return m;
+      s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w * .55, len * .6);
+      s.quadraticCurveTo(w * 4.6, len * .62, w * 2.6, len * .76); s.quadraticCurveTo(w * 1.2, len * .74, w * .8, len * .8); s.lineTo(0, len);
+      s.lineTo(-w * .8, len * .8); s.quadraticCurveTo(-w * 1.2, len * .74, -w * 2.6, len * .76); s.quadraticCurveTo(-w * 4.6, len * .62, -w * .55, len * .6); s.closePath();
+      const ext = { depth: r * .018, bevelEnabled: true, bevelThickness: r * .006, bevelSize: r * .005, bevelSegments: 1, curveSegments: 8 };
+      const parts = [new THREE.ExtrudeGeometry(s, ext), new THREE.TorusGeometry(ringR, w * .55, 8, 24).translate(0, len * .34, r * .009), new THREE.BoxGeometry(w * .9, len * .24, r * .02).translate(0, -len * .1, r * .009), new THREE.TorusGeometry(w * 2, w * .55, 8, 20).translate(0, -len * .25, r * .009)];
+      const m = solid(parts, this.M.iron); m.position.z = zz; return m;
     };
-    const hh = hand(r * .56, r * .034, r * .09), mm = hand(r * .84, r * .022, r * .11);
-    const cap = new THREE.Mesh(colorGeo(new THREE.SphereGeometry(r * .06, 16, 10), 0xffffff), this.M.gold); cap.position.z = r * .12; root.add(cap);
+    const hh = hand(r * .56, r * .034, r * .1, r * .07), mm = hand(r * .84, r * .024, r * .135, r * .05);
+    const cap = new THREE.Mesh(colorGeo(new THREE.SphereGeometry(r * .07, 18, 12).scale(1, 1, .7), 0xffffff), this.M.gold); cap.position.z = r * .17; root.add(cap);
     let t = rr(0, 100);
     hh.rotation.z = 1.9; mm.rotation.z = -.6;
     this.B.scene.add(root);

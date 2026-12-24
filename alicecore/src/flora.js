@@ -1,70 +1,100 @@
 /* 薔薇・葉・生垣・きのこ・ねじれた木 */
 import { THREE, mergeGeometries, V, TAU, R, rr, pick, rng, mat4, colorGeo, clamp, lerp } from './core.js';
 
-/* 花びら1枚ずつを巻いて重ねた薔薇。半径はおよそ1 */
-function roseGeo(whorls, nu, nv, seed = 5) {
+/* 花びら1枚ずつを巻いて重ねた薔薇。半径はおよそ1。
+   花びらは先が広く丸い扇形で、外側の縁はそり返り、付け根ほど色が深い */
+function roseGeo(whorls, nu, nv, { seed = 5, heart = true, sepals = 5 } = {}) {
   const rnd = rng(seed), pos = [], col = [], idx = [];
   let base = 0, a0 = 0;
+  const grid = (pu, pv) => {
+    for (let i = 0; i < pu; i++) for (let j = 0; j < pv; j++) { const a = base + i * (pv + 1) + j, b = a + pv + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    base += (pu + 1) * (pv + 1);
+  };
   whorls.forEach((w, wi) => {
-    const t = wi / (whorls.length - 1);
+    const t = wi / Math.max(1, whorls.length - 1);
     for (let k = 0; k < w.n; k++) {
-      const ang = a0 + k / w.n * TAU + rnd() * .25, len = w.len * (.92 + rnd() * .16), tilt = w.tilt * (.9 + rnd() * .2);
+      const ang = a0 + k / w.n * TAU + (rnd() - .5) * .45, len = w.len * (.9 + rnd() * .2), tilt = w.tilt * (.86 + rnd() * .28), tone = .9 + rnd() * .2, ph = rnd() * TAU;
       for (let i = 0; i <= nu; i++) {
         const u = i / nu;
-        let rad = w.r0, y = w.y0;
-        const steps = 8;
-        for (let s = 0; s < steps; s++) {
-          const uu = (s + .5) / steps * u;
-          const phi = tilt * (.45 + uu * .75) + (uu > .72 ? (uu - .72) * w.curl * 4 : 0);
-          rad += Math.sin(phi) * len * u / steps; y += Math.cos(phi) * len * u / steps;
-        }
-        const wid = w.wid * Math.sin(clamp(u * .8 + .14, 0, 1) * Math.PI * .92) * (i === nu ? .72 : 1);
         for (let j = 0; j <= nv; j++) {
-          const v = j / nv * 2 - 1;
-          const half = Math.min(wid / Math.max(rad, .12), 1.25);
+          const v = j / nv * 2 - 1, edge = v * v;
+          // 丸い肩：左右の端ほど先端が低い
+          const um = u * (1 - edge * .16 * u);
+          let rad = w.r0, y = w.y0;
+          for (let s = 0; s < 8; s++) {
+            const uu = (s + .5) / 8 * um;
+            const phi = tilt * (.25 + uu * 1.0) + Math.pow(Math.max(0, uu - .66) / .34, 2) * w.curl * (1 + edge * .7);
+            rad += Math.sin(phi) * len * um / 8; y += Math.cos(phi) * len * um / 8;
+          }
+          const wid = w.wid * Math.min(1, .3 + Math.pow(um, .6) * .85);
+          const half = Math.min(wid / Math.max(rad, .1), 1.3);
           const th = ang + v * half;
-          const edge = v * v;
-          const rr2 = rad * (1 - edge * .06) + (i === nu ? edge * -.03 : 0);
-          const yy = y - edge * u * .06 - (i === nu ? edge * .09 : 0);
-          pos.push(Math.sin(th) * rr2, yy, Math.cos(th) * rr2);
-          const c = clamp(lerp(.2, .95, Math.pow(u, .8)) * lerp(.72, 1.05, t) + (u > .86 ? .14 : 0) - edge * .06, 0, 1.2);
-          col.push(c, c, c);
+          const ruffle = Math.sin(v * 4.2 + ph) * .03 * u * u;
+          const rr2 = rad * (1 - edge * .05) + ruffle + wi * .004 + k * .002;
+          pos.push(Math.sin(th) * rr2, y + ruffle * .7, Math.cos(th) * rr2);
+          const c = clamp((lerp(.16, .9, Math.pow(u, .75)) * lerp(.62, 1.06, t) + (u > .8 ? (u - .8) * 1.1 * (1 - edge * .5) : 0)) * tone - edge * .05, 0, 1.3);
+          col.push(c, c * (1 - (1 - u) * .15), c);
         }
       }
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-        const a = base + i * (nv + 1) + j, b = a + nv + 1;
-        idx.push(a, b, a + 1, a + 1, b, b + 1);
-      }
-      base += (nu + 1) * (nv + 1);
+      grid(nu, nv);
     }
     a0 += 2.4;
   });
+  if (heart) { // 中心の固く巻いた芯
+    const turns = 22, hgt = .42;
+    for (let i = 0; i <= turns; i++) {
+      const u = i / turns, a = u * TAU * 2.3, rad = .02 + u * .11;
+      for (let j = 0; j <= 1; j++) { pos.push(Math.sin(a) * (rad + j * .025), .08 + j * (hgt - u * .1), Math.cos(a) * (rad + j * .025)); const c = j ? .8 : .1; col.push(c, c, c); }
+    }
+    grid(turns, 1);
+  }
+  for (let k = 0; k < sepals; k++) { // がく
+    const a = k / sepals * TAU + .3;
+    for (let i = 0; i <= 2; i++) {
+      const u = i / 2, rad = .08 + u * .72, y = -.04 + Math.sin(u * 2.2) * .1 - u * .2, wd = .13 * (1 - u * .9);
+      for (let j = 0; j <= 1; j++) { const sd = j ? 1 : -1; pos.push(Math.sin(a) * rad + Math.cos(a) * wd * sd, y, Math.cos(a) * rad - Math.sin(a) * wd * sd); col.push(.2, .62, .24); }
+    }
+    grid(2, 1);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
   g.setIndex(idx); g.computeVertexNormals();
-  g.translate(0, -.35, 0);
+  g.translate(0, -.3, 0);
   return g;
 }
 
-const ROSE_HI = roseGeo([
-  { n: 3, len: .62, wid: .34, tilt: .08, r0: .03, y0: .12, curl: -.3 },
-  { n: 3, len: .66, wid: .46, tilt: .24, r0: .08, y0: .08, curl: 0 },
-  { n: 4, len: .70, wid: .58, tilt: .46, r0: .14, y0: .04, curl: .15 },
-  { n: 5, len: .76, wid: .66, tilt: .70, r0: .2, y0: .0, curl: .3 },
-  { n: 6, len: .82, wid: .74, tilt: .98, r0: .24, y0: -.04, curl: .42 },
-], 4, 4);
+/* 開き具合の違う3種：満開・咲きかけ・つぼみ */
+const FULL = roseGeo([
+  { n: 3, len: .5, wid: .3, tilt: .1, r0: .06, y0: .1, curl: -.35 },
+  { n: 4, len: .58, wid: .38, tilt: .24, r0: .12, y0: .06, curl: -.15 },
+  { n: 4, len: .66, wid: .5, tilt: .42, r0: .17, y0: .03, curl: .35 },
+  { n: 5, len: .76, wid: .6, tilt: .66, r0: .22, y0: 0, curl: .8 },
+  { n: 6, len: .84, wid: .66, tilt: .98, r0: .24, y0: -.04, curl: 1.0 },
+], 4, 3, { seed: 5 });
+const HALF = roseGeo([
+  { n: 3, len: .62, wid: .34, tilt: .06, r0: .05, y0: .12, curl: -.4 },
+  { n: 4, len: .72, wid: .46, tilt: .2, r0: .12, y0: .06, curl: -.2 },
+  { n: 4, len: .76, wid: .56, tilt: .36, r0: .17, y0: .02, curl: .25 },
+  { n: 5, len: .78, wid: .62, tilt: .55, r0: .21, y0: -.02, curl: .7 },
+], 4, 3, { seed: 11 });
+const BUD = roseGeo([
+  { n: 3, len: .82, wid: .34, tilt: -.06, r0: .08, y0: .0, curl: -.5 },
+  { n: 3, len: .8, wid: .44, tilt: .1, r0: .15, y0: -.04, curl: -.35 },
+  { n: 4, len: .66, wid: .42, tilt: .24, r0: .2, y0: -.08, curl: .15 },
+], 3, 3, { seed: 23, heart: false, sepals: 6 });
+const ROSE_HI = [FULL, FULL, HALF, FULL, HALF, BUD];
 const ROSE_LO = roseGeo([
-  { n: 3, len: .64, wid: .44, tilt: .15, r0: .05, y0: .1, curl: -.1 },
-  { n: 4, len: .74, wid: .66, tilt: .55, r0: .16, y0: .03, curl: .2 },
-  { n: 5, len: .82, wid: .82, tilt: .95, r0: .24, y0: -.03, curl: .35 },
-], 2, 2);
+  { n: 3, len: .6, wid: .42, tilt: .12, r0: .06, y0: .1, curl: -.1 },
+  { n: 4, len: .72, wid: .6, tilt: .5, r0: .18, y0: .03, curl: .4 },
+  { n: 5, len: .82, wid: .72, tilt: .95, r0: .24, y0: -.03, curl: .8 },
+], 2, 2, { seed: 7, sepals: 0, heart: false });
 
 /* 葉の小枝：2枚の板を少し曲げて交差 */
 function sprigGeo() {
   const mk = (ry, bend) => {
-    const g = new THREE.PlaneGeometry(1, 1, 2, 4);
+    const g = new THREE.PlaneGeometry(1, 1, 2, 2);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i) + .5, x = p.getX(i); p.setZ(i, y * y * bend - Math.abs(x) * .18); p.setY(i, y); }
     g.computeVertexNormals(); g.rotateY(ry); return g;
@@ -86,7 +116,7 @@ export const WHITE = [0xf1e3da, 0xe8d6d6, 0xf6ebe0];
 export const PINK = [0xb86a80, 0xa5576f, 0xc98a9a];
 
 export class Flora {
-  constructor(bank, M) { this.B = bank; this.M = M; this.core = colorGeo(this._blob(), 0xffffff); }
+  constructor(bank, M) { this.B = bank; this.M = M; this.core = colorGeo(this._blob(), 0xffffff); const uv = this.core.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 2); }
   _blob() {
     const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = V(), r = rng(9);
     const seen = new Map();
@@ -104,7 +134,8 @@ export class Flora {
     n.normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rr(0, TAU)));
     const m = new THREE.Matrix4().compose(V(x, y, z), q, V(size, size, size));
-    this.B.put('roseH', ROSE_HI, this.M.petal, m, color, { lod: 'near' });
+    const k = (R() * ROSE_HI.length) | 0, v = ROSE_HI[k] === FULL ? 0 : ROSE_HI[k] === HALF ? 1 : 2;
+    this.B.put('rose' + v, ROSE_HI[k], this.M.petal, m, color, { lod: 'near' });
     this.B.put('roseL', ROSE_LO, this.M.petal, m, color, { lod: 'far', receive: false });
   }
   leaf(x, y, z, size, normal, tint = 0xffffff) {
@@ -114,19 +145,21 @@ export class Flora {
     this.B.put('sprig', SPRIG, this.M.leaf, new THREE.Matrix4().compose(V(x, y, z), q, V(size, size, size)), tint);
   }
   tuft(x, z, size, tint = 0xffffff, y = 0) { this.B.put('tuft', TUFT, this.M.grass, mat4(x, y, z, rr(0, TAU), size), tint, { noReflect: true }); }
-  dark(x, y, z, sx, sy, sz, tint = 0x1d2620) { this.B.put('core', this.core, this.M.matte, mat4(x, y, z, rr(0, TAU), sx, sy, sz), tint); }
+  /* 茂みの奥：葉の重なった面 */
+  dark(x, y, z, sx, sy, sz, tint = 0xc4d4c4) { this.B.put('core', this.core, this.M.core, mat4(x, y, z, rr(0, TAU), sx, sy, sz), tint); }
 
   /* 丸い茂み */
   bush(x, z, r, h, { colors = RED, roses = 14, leaves = 30, y = 0, size = .2 } = {}) {
-    this.dark(x, y + h * .45, z, r * .72, h * .48, r * .72);
-    for (let i = 0; i < leaves; i++) {
+    this.B.shadow(this.M.shadow, x, y, z, r * 3);
+    this.dark(x, y + h * .42, z, r * .66, h * .44, r * .66);
+    for (let i = 0; i < leaves * 1.2; i++) {
       const a = rr(0, TAU), v = rr(.02, 1), c = Math.sqrt(1 - Math.pow(v * 1.6 - .8, 2) * .8);
       const n = V(Math.cos(a) * c, v - .35, Math.sin(a) * c);
-      this.leaf(x + n.x * r * .72, y + v * h * .82, z + n.z * r * .72, rr(.34, .6) * Math.min(1.2, r + .25), n);
+      this.leaf(x + n.x * r * .72, y + v * h * .82, z + n.z * r * .72, rr(.28, .48) * Math.min(1.2, r + .25), n, 0xcdd6d2);
     }
     for (let i = 0; i < roses; i++) {
       const a = rr(0, TAU), v = rr(.12, 1), c = Math.sqrt(Math.max(.1, 1 - Math.pow(v * 1.5 - .6, 2)));
-      this.rose(x + Math.cos(a) * r * c, y + v * h, z + Math.sin(a) * r * c, rr(.7, 1.35) * size, pick(colors), V(Math.cos(a) * c, v * .9, Math.sin(a) * c));
+      this.rose(x + Math.cos(a) * r * c, y + v * h, z + Math.sin(a) * r * c, rr(.8, 1.45) * size, pick(colors), V(Math.cos(a) * c, v * .9, Math.sin(a) * c));
     }
   }
   /* 生垣：線分に沿う */

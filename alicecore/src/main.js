@@ -2,6 +2,7 @@
 import { THREE, V, TAU, Bank, clamp, lerp, colorGeo } from './core.js';
 import { installFog, makeSky, makeMoon, FloorReflection, Post, Glows, makePetals, uTime, MOON_DIR } from './gfx.js';
 import { makeMats } from './mats.js';
+import { loadPhotos } from './tex.js';
 import { Flora } from './flora.js';
 import { Props } from './props.js';
 import { Arch } from './arch.js';
@@ -21,6 +22,7 @@ if (touch) document.body.classList.add('touch');
 async function boot() {
   await new Promise(r => setTimeout(r, 60));
   try { await Promise.race([document.fonts.load('600 40px "Cormorant Garamond"').then(() => document.fonts.load('400 30px "Shippori Mincho"', 'あ時こっち')), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* 代わりの書体で続ける */ }
+  await Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 4000))]);
   const save = loadSave();
   const opt = Object.assign({ sens: 1, vol: .8, sound: true, bright: 1, qual: touch ? 'mid' : 'high' }, save.opt);
   save.opt = opt;
@@ -32,7 +34,7 @@ async function boot() {
 
   installFog();
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x452c58, .0095);
+  scene.fog = new THREE.FogExp2(0x2d2a52, .0095);
   const camera = new THREE.PerspectiveCamera(62, 1, .1, 900);
   camera.layers.enable(1); camera.rotation.order = 'YXZ';
 
@@ -74,22 +76,22 @@ async function boot() {
   scene.add(G.build());
 
   /* 光 */
-  const hemi = new THREE.HemisphereLight(0xc0a4e0, 0x4a2a3a, 1.15); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffd4d8, 1.9);
+  const hemi = new THREE.HemisphereLight(0x93a4e4, 0x44222c, 1.15); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xc6d6ff, 1.9);
   key.castShadow = true; key.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
   Object.assign(key.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 140 });
   key.shadow.bias = -.0004; key.shadow.normalBias = .04;
   scene.add(key, key.target);
-  const back = new THREE.DirectionalLight(0xc89cf0, 1.5); back.position.copy(MOON_DIR).multiplyScalar(50); scene.add(back);
+  const back = new THREE.DirectionalLight(0x9aaeff, 1.5); back.position.copy(MOON_DIR).multiplyScalar(50); scene.add(back);
   const KEY_DIR = V(-.48, .62, .62).normalize();
   const pool = [];
-  for (let i = 0; i < (touch ? 4 : 7); i++) { const l = new THREE.PointLight(0xffb46a, 0, 13, 1.7); scene.add(l); pool.push({ l, src: null, k: 0 }); }
+  for (let i = 0; i < (touch ? 4 : 7); i++) { const l = new THREE.PointLight(0xff9c4c, 0, 13, 1.7); scene.add(l); pool.push({ l, src: null, k: 0 }); }
 
   const post = new Post(renderer, touch ? 2 : 4);
 
   const ZONE = {
-    out: { fog: [0x452c58, .0095], zen: 0x120822, hor: 0x66406e, cloud: 0x9c789e, hemi: .68, key: 1.75, back: 2.1, exp: 1 },
-    approach: { fog: [0x48264a, .0105], zen: 0x140820, hor: 0x743c64, cloud: 0xa86884, hemi: .7, key: 1.6, back: 1.5, exp: 1 },
+    out: { fog: [0x2d2a52, .0095], zen: 0x0a0a24, hor: 0x4a4478, cloud: 0x8084b4, hemi: .62, key: 2.0, back: 2.1, exp: 1 },
+    approach: { fog: [0x34264c, .0105], zen: 0x0c0a22, hor: 0x5c3c6c, cloud: 0x8c74a0, hemi: .66, key: 1.8, back: 1.5, exp: 1 },
     hall: { fog: [0x35203a, .0105], zen: 0x1a0c22, hor: 0x5a3458, cloud: 0x8a5a80, hemi: .95, key: 1.0, back: .9, exp: 1.08 },
     throne: { fog: [0x3c1428, .014], zen: 0x1a0818, hor: 0x5a2040, cloud: 0x8a4060, hemi: .85, key: .9, back: .7, exp: 1.08 },
     nursery: { fog: [0x3a2830, .012], zen: 0x1a1018, hor: 0x503040, cloud: 0x806070, hemi: .9, key: .9, back: .3, exp: 1.1 },
@@ -100,7 +102,7 @@ async function boot() {
     woods: { fog: [0x453058, .019], zen: 0x140a26, hor: 0x604070, cloud: 0x886098, hemi: 1, key: 1.3, back: 1.5, exp: 1.08 },
   };
   const zoneOf = id => ZONE[id] || (id === 'hidden' ? ZONE.mirror : ZONE.out);
-  const cur = { fog: new THREE.Color(0x452c58), d: .0095, hemi: .68, key: 1.75, back: 2.1, exp: 1 };
+  const cur = { fog: new THREE.Color(0x2d2a52), d: .0095, hemi: .62, key: 2.0, back: 2.1, exp: 1 };
   const tc = new THREE.Color();
 
   /* ── プレイヤー ── */
@@ -150,7 +152,7 @@ async function boot() {
     for (const p of pool) {
       if (p.src !== p.want) { p.k = Math.max(0, p.k - dt * 4); if (p.k === 0) { p.src = p.want; if (p.src) { p.l.position.set(p.src.x, p.src.y + .1, p.src.z); p.l.color.copy(p.src.color); } } }
       else p.k = Math.min(1, p.k + dt * 2);
-      p.l.intensity = p.src ? p.k * Math.min(14, 3 + p.src.size * 4.5) * (1 + Math.sin(uTime.value * 8 + p.l.position.x) * .04) : 0;
+      p.l.intensity = p.src ? p.k * Math.min(12, 3 + p.src.size * 4) * (1 + Math.sin(uTime.value * 8 + p.l.position.x) * .04) : 0;
     }
   }
 

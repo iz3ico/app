@@ -37,10 +37,38 @@ export class Arch {
     const path = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .25);
     this.add(new THREE.TubeGeometry(path, 24, Math.max(.05, w * .075), 6), 'marble', m.clone().multiply(mat4(0, 0, .08)), 0xb4a0ac);
     this.add(box(w * 1.25, w * .12, w * .2), 'marble', m.clone().multiply(mat4(0, -h / 2, .1)), 0xb4a0ac);
+    if (w < .9) return;
+    const hood = new THREE.CatmullRomCurve3([V(-w * .68, top * .2, 0), V(-w * .52, top * .82, 0), V(0, top * 1.2, 0), V(w * .52, top * .82, 0), V(w * .68, top * .2, 0)], false, 'catmullrom', .3);
+    this.add(new THREE.TubeGeometry(hood, 18, w * .055, 5), 'marble', m.clone().multiply(mat4(0, 0, .16)), 0xc8b4c0);
+    for (const sd of [-1, 1]) {
+      this.add(new THREE.CylinderGeometry(w * .055, w * .065, h * .66, 7), 'marble', m.clone().multiply(mat4(sd * w * .62, -h * .14, .14)), 0xc0acb8);
+      this.add(box(w * .2, w * .1, w * .2), 'marble', m.clone().multiply(mat4(sd * w * .62, top * .2, .14)), 0xd2c0c8);
+    }
+    this.add(new THREE.SphereGeometry(w * .08, 8, 6), 'gold', m.clone().multiply(mat4(0, top * 1.26, .16)), 0xffffff);
+  }
+
+  /* 開いた両開きの扉（板張り・鉄の帯・鋲・金の輪） */
+  doors(base, w) {
+    const hw = w / 2 - .08, hh = w * .9;
+    const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(hw, 0); s.lineTo(hw, hh * 1.33); s.quadraticCurveTo(hw * .38, hh * 1.26, 0, hh); s.closePath();
+    for (const sd of [-1, 1]) {
+      // 外へ開いて壁に沿わせる（通り道はふさがない）
+      const m = base.clone().multiply(mat4(sd * w / 2, 0, .08, sd > 0 ? -.3 : .3)).multiply(mat4(0, 0, .02, 0, 1));
+      const put = (geo, mat, color) => { if (sd < 0) geo.rotateY(Math.PI).translate(0, 0, .2); this.add(geo, mat, m, color); };
+      put(new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 1 }), 'wood', 0x7a4a52);
+      for (let i = 1; i < 5; i++) put(box(.05, hh * .98, .06).translate(i * hw / 5, hh * .5, .23), 'iron', 0x8a7078);
+      for (const by of [.1, .44, .8]) {
+        put(box(hw, .16, .08).translate(hw / 2, hh * by, .25), 'iron', 0xffffff);
+        for (let i = 0; i < 7; i++) put(new THREE.SphereGeometry(.055, 8, 6).translate((i + .5) * hw / 7, hh * by, .31), 'gold', 0xffffff);
+      }
+      put(new THREE.TorusGeometry(.2, .04, 8, 20).translate(hw * .84, hh * .58, .33), 'gold', 0xffffff);
+    }
   }
 
   spire(x, y, z, r, h, color = 0x8a6d92) {
-    this.add(lathe([[r * 1.14, 0], [r * 1.02, h * .04], [r * .66, h * .24], [r * .36, h * .52], [r * .13, h * .8], [0, h]], 8), 'paint', mat4(x, y, z), color);
+    this.add(lathe([[r * 1.14, 0], [r * 1.02, h * .04], [r * .66, h * .24], [r * .36, h * .52], [r * .13, h * .8], [0, h]], 8), 'roof', mat4(x, y, z), color);
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8; const rib = new THREE.CatmullRomCurve3([[1.14, 0], [.66, .24], [.36, .52], [.13, .8], [0, 1]].map(([k, t]) => V(Math.sin(a) * r * k, h * t, Math.cos(a) * r * k))); this.add(new THREE.TubeGeometry(rib, 10, Math.max(.03, r * .03), 4), 'gold', mat4(x, y, z), 0x9a8a80); }
+    this.add(new THREE.TorusGeometry(r * 1.12, Math.max(.05, r * .07), 6, 8).rotateX(Math.PI / 2).rotateY(TAU / 16), 'marble', mat4(x, y, z), 0xb4a0ac);
     this.add(lathe([[0, 0], [.12, .1], [.03, .3], [.03, .8], [.14, .95], [0, 1.2]], 8), 'gold', mat4(x, y + h - .1, z, 0, Math.max(.4, r * .5)), 0xffffff);
     for (let i = 0; i < 4; i++) {
       const a = i * TAU / 4 + TAU / 8;
@@ -93,6 +121,13 @@ export class Arch {
       this.add(new THREE.TorusGeometry(bw * .11, .09, 6, 24), 'gold', at(px, h + bw * .24, .14), 0xffffff);
     }
     this.add(box(w + .6, .6, 1.9), 'marble', at(0, h - .3, -.5), 0xae98aa);
+    this.add(box(w + .9, .2, 2.15), 'marble', at(0, h + .08, -.5), 0xc4b0bc);
+    for (let px = -w / 2 + .3; px < w / 2; px += .62) this.add(box(.26, .34, .3), 'stone', at(px, h - .74, .2), 0x9a8a9c, .22);
+    for (let wy = 7.6; wy < h - 3; wy += 6.5) for (const [dy, th, dz] of [[0, .22, .24], [.2, .12, .34]]) {
+      if (door && wy < door * 1.6) { const L = w / 2 - door / 2 - .5; for (const sd of [-1, 1]) this.add(box(L, th, dz), 'marble', at(sd * (door / 2 + .5 + L / 2), wy - 1.4 + dy, .06), 0xb8a4b2); }
+      else this.add(box(w, th, dz), 'marble', at(0, wy - 1.4 + dy, .06), 0xb8a4b2);
+    }
+    if (door) this.doors(base, door);
     this.add(box(w + .4, 1.1, 1.8), 'stone', at(0, .55, -.6), 0x9c8698, .22);
   }
 
@@ -102,6 +137,7 @@ export class Arch {
     const spring = h - w / 2;
     for (const s of [-1, 1]) {
       const px = s * (w / 2 + .3);
+      { const q = V(px, 0, 0).applyMatrix4(base); this.B.shadow(this.M.shadow, q.x, q.y, q.z, 2.1); }
       this.add(box(.9, .5, depth + .3), 'marble', at(px, .25), color);
       this.add(lathe([[.34, 0], [.3, .15], [.24, .3], [.22, spring - .9], [.27, spring - .75]], 16), 'marble', at(px, .4), color);
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + TAU / 8; this.add(new THREE.CylinderGeometry(.075, .075, spring - 1, 8), 'marble', at(px + Math.cos(a) * .27, spring / 2 + .05, Math.sin(a) * .27), color); }

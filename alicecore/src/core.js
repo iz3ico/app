@@ -78,6 +78,11 @@ export class Bank {
     if (!b) this.inst.set(k, b = { cell, geo, mat, m: [], c: [], opt });
     b.m.push(matrix); b.c.push(color === undefined ? 0xffffff : color);
   }
+  /* 物の下の影。(x, y, z) は接地面、sx × sz は影の広がり */
+  shadow(mat, x, y, z, sx, sz = sx, ry = 0) {
+    this._sg ||= colorGeo(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), 0xffffff);
+    this.put('shadow', this._sg, mat, mat4(x, y + .008, z, ry, sx, 1, sz), 0xffffff, { receive: false, noReflect: true });
+  }
   build() {
     const root = new THREE.Group(); this.scene.add(root);
     for (const e of this.merge.values()) {
