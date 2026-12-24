@@ -808,8 +808,6 @@ const SETUP = [
   { g: 1.55, trait: 'follower', nick: 'ついていく子', x: -2.0, z: .1, look: [0, 0, .74, 1.16, 0] },
   { g: 1.0, kind: 'marui', trait: 'sleeper', nick: 'ねむたがりの子', x: 2.6, z: -.55, look: [0, 0, .82, 0, 1.0] },
   { g: 2.34, trait: 'wanderer', nick: 'よく歩く子', x: -.4, z: -2.5, look: [1, 1, .91, .86, .40] },
-  { g: 1.86, trait: 'loner', nick: 'ひとりが好きな子', x: 2.5, z: 1.5, look: [1, 1, .82, 1.27, 0] },
-  { g: 3, trait: 'calm', nick: 'おっとりした子', x: -2.6, z: -1.6, look: [1, 1, 1.06, 0, 1.14] },
   { g: 3, kind: 'chief', trait: 'calm', nick: '花の杖の子', x: 1.0, z: -1.5, look: [1, 1, 1.14, 0, 1.22] },
 ];
 function moundGeo() {
@@ -910,7 +908,7 @@ function choose(n) {
   if (pick === 'burrow') return goBurrow(n);
   if (pick === 'pond') { setState(n, 'toPond'); const a = Math.atan2(n.z - PUDDLE.z, n.x - PUDDLE.x); n.tx = PUDDLE.x + Math.cos(a) * (PUDDLE.r * 1.12); n.tz = PUDDLE.z + Math.sin(a) * (PUDDLE.r * 1.0); return; }
   if (pick === 'approach' || pick === 'follow') {
-    const chief = NCHOS[8];
+    const chief = NCHOS.find(o => o.kind === 'chief');
     let m = null;
     if (pick === 'follow') m = nearest(n, o => o.state === 'walk' || o.state === 'hop');
     else if (st >= 3) m = nearest(n, o => o.g < 1.5 && !o.kind);              // 大きい子は小さい子のそばへ
@@ -1077,7 +1075,7 @@ function runEvent(name) {
   if (name === 'allHop') a.forEach(n => { n.later = null; setState(n, 'hop', { hops: 3, to: [n.x + rand(-.3, .3), n.z + rand(-.3, .3)] }); n.wait = rand(.1, .3); });
   if (name === 'chainHop') a.forEach((n, i) => after(i * .55, () => { n.later = null; setState(n, 'hop', { hops: i ? 2 : 3 }); }));
   if (name === 'snuggle' && a.length > 1) a.slice(1, 4).forEach(n => { n.later = null; setState(n, 'approach', { mate: a[0], dur: 20 }); }), setState(a[0], 'idle', { dur: 24 });
-  if (name === 'gather') { const big = NCHOS[8]; if (a.includes(big)) { setState(big, 'idle', { dur: 30 }); a.filter(n => n.g < 2 && n !== big).forEach(n => { n.later = null; setState(n, 'approach', { mate: big, dur: 22 }); }); } }
+  if (name === 'gather') { const big = NCHOS.find(o => o.kind === 'chief'); if (a.includes(big)) { setState(big, 'idle', { dur: 30 }); a.filter(n => n.g < 2 && n !== big).forEach(n => { n.later = null; setState(n, 'approach', { mate: big, dur: 22 }); }); } }
   if (name === 'sproutRow') { const cand = a.filter(n => n.g < 2.2 && !n.kind).slice(0, 3); cand.forEach((n, i) => goBurrow(n, { to: [-1.0 + i * .95, 2.9 - i * .12], deep: true, stay: 26 })); }
   if (name === 'sameDir') { const yaw = rand(-1.3, 1.3); a.forEach(n => { n.later = null; setState(n, 'idle', { dur: rand(7, 9) }); n.yawT = yaw; }); }
   if (name === 'still' && a.length) { setState(a[0], 'idle', { dur: rand(40, 60) }); a[0].later = null; }
