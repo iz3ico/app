@@ -1,6 +1,15 @@
 /* ================= シマエナガの形と羽毛。模型も模様もすべて式でつくる ================= */
-const BH = .70;                                   // 体の中心の高さ（足もとが 0）
-const BR = [.66, .62, .63];                       // まんまるの体の半径
+const BH = .66;                                   // 体の中心の高さ（足もとが 0）
+const BR = [.69, .612, .655];                      // まんまるの体の半径（横・縦の半分・奥ゆき）
+/* 原画の輪郭を測った横顔の線：[太さ, 高さ]（高さ 0 が底、1 がてっぺん） */
+const PROF = [[0, 0], [.36, .006], [.60, .032], [.73, .078], [.82, .125], [.895, .18], [.95, .24], [.99, .31], [1, .39], [.985, .47], [.94, .56], [.865, .65], [.765, .735], [.635, .82], [.47, .90], [.27, .965], [0, 1]];
+function rAt(h) { let k = 1; while (k < PROF.length - 1 && PROF[k][1] < h) k++; const a = PROF[k - 1], b = PROF[k]; return lerp(a[0], b[0], clamp((h - a[1]) / (b[1] - a[1]), 0, 1)); }
+/* 体の中心からの位置 v を、高さはそのままに、体の表面へのせる */
+function onBody(v) {
+  const r = Math.max(.05, rAt(v.y / (2 * BR[1]) + .5)), q = Math.hypot(v.x / (BR[0] * r), v.z / (BR[2] * r));
+  if (q > 1e-4) { v.x /= q; v.z /= q; }
+  return v;
+}
 function paint(g, lcFn) {
   const p = g.attributes.position, lc = new Float32Array(p.count * 3), v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); lcFn(v).toArray(lc, i * 3); }
@@ -8,11 +17,13 @@ function paint(g, lcFn) {
 }
 const unit = (w, h) => new THREE.SphereGeometry(1, w, h);
 function bodyGeometry() {
-  const g = unit(96, 72), p = g.attributes.position;
+  const g = unit(96, 80), p = g.attributes.position;
+  const line = new THREE.SplineCurve(PROF.map(a => new THREE.Vector2(a[0], a[1]))), q = new THREE.Vector2();
   for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const low = smooth(0, -1, y);
-    p.setXYZ(i, x * BR[0] * (1 + .045 * low), y * BR[1] * (y < 0 ? .95 : 1), z * BR[2] * (1 + .02 * low));
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rho = Math.hypot(x, z);
+    line.getPointAt(clamp(Math.asin(clamp(y, -1, 1)) / Math.PI + .5, 0, 1), q);
+    const r = rho > 1e-5 ? Math.max(0, q.x) / rho : 0;
+    p.setXYZ(i, x * r * BR[0], (q.y - .5) * 2 * BR[1], z * r * BR[2]);
   }
   g.computeVertexNormals(); fixSeam(g);
   return paint(g, v => v.set(v.x / BR[0], v.y / BR[1], v.z / BR[2]));
@@ -23,29 +34,32 @@ function fixSeam(g) {
   for (let i = 0; i < p.count; i++) { const key = k(i), a = m.get(key) || [0, 0, 0]; a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); m.set(key, a); }
   for (let i = 0; i < p.count; i++) { const a = m.get(k(i)), l = Math.hypot(...a) || 1; n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
 }
-/* つばさ：付け根が原点、-z へのびる平たいしずく形 */
-function wingGeometry(s) {             // s: 右 +1、左 -1。たたんだとき体の丸みに沿うように曲げる
-  const g = unit(40, 28), p = g.attributes.position, L = .98;   // hug：体に沿う曲がり（ひろげると 0）
+/* つばさ：付け根が原点、-z へのびる、ぷっくりした丸いひれ形 */
+function wingGeometry(s) {             // s: 右 +1、左 -1。たたんだとき体に沿い、先だけ少し外へ出る
+  const g = unit(40, 28), p = g.attributes.position, L = .71;   // hug：体に沿う曲がり（ひろげると 0）
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (1 - z) / 2;    // t: 0 付け根 → 1 先
-    const w = .30 * (1 - .5 * t * t) * (.75 + .25 * smooth(0, .25, t));
-    p.setXYZ(i, x * .085 * (1 - .5 * t), y * w - .05 * t * t, -t * L);
+    const w = .215 * (1 - .28 * t * t) * (.7 + .3 * smooth(0, .3, t));
+    p.setXYZ(i, x * .092 * (1 - .22 * t), y * w - .035 * t * t, -t * L);
   }
   g.computeVertexNormals(); fixSeam(g);
   const raw = unit(40, 28).attributes.position, hugA = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) { const bz = .20 + p.getZ(i); hugA[i] = s * (Math.max(.17, BR[0] * Math.sqrt(Math.max(0, 1 - (bz / .67) ** 2)) + .068) - .70); }
+  for (let i = 0; i < p.count; i++) {
+    const t = -p.getZ(i) / L, bz = .17 + p.getZ(i), surf = .675 * Math.sqrt(Math.max(0, 1 - (bz / .64) ** 2));
+    hugA[i] = s * (Math.max(.2, lerp(surf + .035, .772, smooth(.22, .9, t))) - .70);
+  }
   g.setAttribute('hug', new THREE.BufferAttribute(hugA, 1));
-  let k = 0; return paint(g, v => { const i = k++; return v.set(raw.getX(i), v.y / .30, -v.z / L); });
+  let k = 0; return paint(g, v => { const i = k++; return v.set(raw.getX(i), v.y / .215, -v.z / L); });
 }
-/* 尾：体の半分より長い、細くて先の丸い板 */
+/* 尾：短くて太い、先の丸いしっぽ。上がこげ茶、下が白 */
 function tailGeometry() {
-  const g = unit(24, 40), p = g.attributes.position, L = 1.34, lc = [];
+  const g = unit(32, 40), p = g.attributes.position, L = 1.12, lc = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (1 - z) / 2;
     const r = Math.sqrt(x * x + y * y), k = r > 1e-4 ? 1 / r : 0;           // 断面の丸みを保ったまま、幅をそろえる
-    const prof = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), 8)), .5);
-    const w = (.115 + .05 * t) * prof;
-    p.setXYZ(i, x * k * w, y * k * .034 * prof, -t * L);
+    const prof = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), 6)), .5);
+    const w = (.102 + .026 * t) * prof;
+    p.setXYZ(i, x * k * w, y * k * w * .9, -t * L);
     lc.push(x * k, y * k, t);
   }
   g.computeVertexNormals(); fixSeam(g);
@@ -75,8 +89,8 @@ function hairGeometry(surf, count, part) {
       f.set(p.x * .3, -.8, -.55);
       const dn = Math.hypot(p.x, p.y, p.z - BR[2]), k = 1 - smooth(.12, .55, dn);
       if (k > 0) f.normalize().lerp(d.set(p.x, p.y, p.z - BR[2]).normalize(), k);
-      len = .095 * lerp(.42, 1, smooth(.08, .5, dn)) * (p.y < -.1 ? 1.2 : 1); lift = .95;
-    } else { f.set(0, part === 1 ? -.12 : 0, -1); len = part === 1 ? .07 : .085; lift = 1.22; }
+      len = .064 * lerp(.5, 1, smooth(.08, .5, dn)) * (p.y < -.25 ? 1.15 : 1); lift = .8;
+    } else { f.set(0, part === 1 ? -.12 : 0, -1); len = part === 1 ? .036 : .045; lift = 1.05; }
     f.addScaledVector(n, -f.dot(n)); if (f.lengthSq() < 1e-6) f.set(1, 0, 0); f.normalize();
     r.set(srand() - .5, srand() - .5, srand() - .5); f.addScaledVector(r, part ? .28 : .6); f.addScaledVector(n, -f.dot(n)).normalize();
     lift *= part ? .9 + .2 * srand() : .6 + .75 * srand();

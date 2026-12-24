@@ -38,7 +38,7 @@ let Q = QUALITY[qname];
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
 let pixelRatio = Math.min(devicePixelRatio || 1, Q.ratio);
 renderer.setPixelRatio(pixelRatio);
-renderer.setClearColor(new THREE.Color().setRGB(.918, .937, .965, THREE.LinearSRGBColorSpace), 1);
+renderer.setClearColor(new THREE.Color().setRGB(.984, .978, .975, THREE.LinearSRGBColorSpace), 1);
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(18, 1, .4, 400);

@@ -1,16 +1,16 @@
 /* ================= シマエナガたち ================= */
 const DEFS = [
   { id: 'b1', name: 'しらゆき', nature: 'おっとり。カメラをじっと見る', size: 1.0, voice: 1.0, friends: ['b4'], per: { energy: 1.0, sleepy: 1.0, social: 1.0, talk: 1.0 } },
-  { id: 'b2', name: 'だいふく', nature: 'いちばん大きい。よくねむる', size: 1.13, voice: .9, friends: ['b6'], per: { energy: .65, sleepy: 2.0, social: 1.1, talk: .6 } },
+  { id: 'b2', tail: 1, name: 'だいふく', nature: 'いちばん大きい。よくねむる', size: 1.13, voice: .9, friends: ['b6'], per: { energy: .65, sleepy: 2.0, social: 1.1, talk: .6 } },
   { id: 'b3', name: 'こゆき', nature: 'げんきもの。飛ぶのが好き', size: .9, voice: 1.12, friends: ['b5'], per: { energy: 1.7, sleepy: .5, social: 1.0, talk: 1.2 } },
   { id: 'b4', name: 'もなか', nature: 'くっつきたがり', size: .98, tone: .9, voice: 1.04, friends: ['b1'], per: { energy: 1.0, sleepy: 1.1, social: 2.4, talk: 1.0 } },
-  { id: 'b5', name: 'すず', nature: 'おしゃべり。いい声', size: .94, voice: 1.08, friends: ['b3'], per: { energy: 1.1, sleepy: .7, social: 1.2, talk: 2.6 } },
+  { id: 'b5', tail: 1, name: 'すず', nature: 'おしゃべり。いい声', size: .94, voice: 1.08, friends: ['b3'], per: { energy: 1.1, sleepy: .7, social: 1.2, talk: 2.6 } },
   { id: 'b6', name: 'まる', nature: 'まんまる。雪あそびが好き', size: 1.06, tone: 1.06, voice: .95, friends: ['b2'], per: { energy: 1.2, sleepy: 1.0, social: 1.2, talk: .9 } },
-  { id: 'b7', name: 'ちび', nature: 'こども。茶色の帯は今だけ', size: .76, juv: 1, eye: 1.14, voice: 1.24, friends: ['b4', 'b2'], per: { energy: 1.4, sleepy: 1.1, social: 1.8, talk: 1.3 } },
-  { id: 'b8', name: 'そら', nature: 'ひとりで高いところにいる', size: .97, tone: .84, voice: 1.0, friends: [], per: { energy: 1.1, sleepy: .9, social: .35, talk: .7 } },
+  { id: 'b7', tail: 1, name: 'ちび', nature: 'こども。茶色の帯は今だけ', size: .76, juv: 1, eye: 1.14, voice: 1.24, friends: ['b4', 'b2'], per: { energy: 1.4, sleepy: 1.1, social: 1.8, talk: 1.3 } },
+  { id: 'b8', tail: 1, name: 'そら', nature: 'ひとりで高いところにいる', size: .97, tone: .84, voice: 1.0, friends: [], per: { energy: 1.1, sleepy: .9, social: .35, talk: .7 } },
 ];
 /* はじめの居場所：地面に 4 羽、枝に 4 羽 */
-const START = [[0, 1.6], [-2.5, .5], [2.6, .8], [1.2, -.1], -2.6, -1.35, 1.6, 4.0];
+const START = [[0, 1.6], [-3.3, .3], [3.4, .4], [1.7, -1.1], -2.6, -1.35, 1.6, 4.0];
 
 const _v = new THREE.Vector3();
 function voice(s, kind, k = 1) {
@@ -27,7 +27,7 @@ function spawn() {
     else { s.where = 'branch'; s.branch = 0; s.bx = at; const p = perchAt(0, at); s.x = p.x; s.y = p.y; s.z = p.z; s.branchThick = p.thick / s.size; }
     flock.push(s);
     begin(s, 'idle'); s.st.dur = i ? rand(1, 4) + i * .5 : 9;
-    if (!i) { s.m.face = 0; }
+    if (!i) { s.yaw = -.2; s.m.face = -.2; s.m.look = .15; s.m.lookT = 8; s.m.nod = 0; s.m.tl = -.1; }
     s.onSing = s => voice(s, 'sing');
     s.onStep = s => voice(s, 'step', .7);
     s.onPeck = s => voice(s, 'peck', .8);
@@ -55,7 +55,7 @@ function updateCamera(dt) {
   if (cam.focus) {
     const s = cam.focus;
     _goal.copy(s.sphere.c);
-    const want = Math.max(1.55 / tanH, 1.25 / (tanH * asp)) * s.size;
+    const want = Math.max(1.34 / tanH, 1.12 / (tanH * asp)) * s.size;
     cam.baseD = damp(cam.baseD, want, 2.2 * sm, dt);
     cam.look.lerp(_goal, 1 - Math.exp(-dt * (s.st.name === 'fly' ? 6 : 3) * sm));
   } else {

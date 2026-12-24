@@ -28,7 +28,7 @@ const barkMat = new THREE.ShaderMaterial({
       vec3 bark = mix(vec3(.30, .235, .215), vec3(.56, .47, .42), g);
       bark = mix(bark, vec3(.72, .72, .72), smoothstep(.62, .8, vn(vW * 7.)) * .35);
       float cov = smoothstep(.22, .55, vS + (vn(vW * 14.) - .5) * .35);
-      vec3 col = light(mix(bark, vec3(.985, .99, 1.), cov), normalize(mix(n, vec3(0., 1., 0.), cov * .45)), vW);
+      vec3 col = light(mix(bark, vec3(.992, .984, .980), cov), normalize(mix(n, vec3(0., 1., 0.), cov * .45)), vW);
       col += cov * step(.985, h3(floor(vW * 60.))) * .08;
       gl_FragColor = vec4(haze(col, vW), 1.); }`,
 });
@@ -81,11 +81,11 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.Shader
       vis *= 1. - .30 * exp(-pow(length(p - vec2(7.05, -5.15)) / .45, 2.));
       float r = length(p), far = 1. - smoothstep(20., 60., r);
       float bump = vn(p * .33) * .65 + vn(p * .9 + 7.) * .35;
-      float a = 1. - vis * (1. - smoothstep(.42, .9, bump) * .10 * far);
+      float a = 1. - vis * (1. - smoothstep(.42, .9, bump) * .028 * far);
       float spark = step(.993, h(floor(p * 17.))) * far * (1. - smoothstep(.0, .5, length(fract(p * 17.) - .5)));
       if (spark > .1) { gl_FragColor = vec4(1., 1., 1., spark); return; }
       if (a < .002) discard;
-      gl_FragColor = vec4(.47, .56, .72, a);
+      gl_FragColor = vec4(.56, .45, .42, a);
     }`,
 }));
 floor.rotation.x = -Math.PI / 2; floor.renderOrder = -2; floor.frustumCulled = false; scene.add(floor);
@@ -105,7 +105,7 @@ const flakes = (() => {
   const U = { uH: { value: 800 } };
   const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
     vertexShader: `attribute float aS, aA; uniform float uH; varying float vA; void main(){ vec4 mv = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = min(18., aS * uH * projectionMatrix[1][1] * .5 / -mv.z); vA = aA * smoothstep(1.5, 4., -mv.z); }`,
-    fragmentShader: `varying float vA; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; vec3 c = mix(vec3(1.), vec3(.80, .855, .94), smoothstep(.35, 1., r)); gl_FragColor = vec4(c, vA * smoothstep(1., .6, r)); }` }));
+    fragmentShader: `varying float vA; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; vec3 c = mix(vec3(1.), vec3(.875, .845, .845), smoothstep(.35, 1., r)); gl_FragColor = vec4(c, vA * smoothstep(1., .6, r)); }` }));
   pts.frustumCulled = false; pts.renderOrder = 12; scene.add(pts);
   let next = 0;
   return {
