@@ -129,7 +129,7 @@ function setQuality(name) {
 /* ================= カメラ ================= */
 const FOCUS_Y = 1.10;
 const cam = { yaw: 0, pitch: 0, dist: 9, yawT: 0, pitchT: 0, zoom: 1, zoomT: 1, focus: null, group: null, top: false, look: new THREE.Vector3(0, FOCUS_Y, 0), baseD: 9, lift: 0, auto: true, ref: false };
-const refDist = () => Math.max(REF.dist * Math.tan(9 * Math.PI / 180) / Math.tan(camera.fov * Math.PI / 360), (camera.aspect < 1 ? 3.45 : 3.02) / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
+const refDist = () => Math.max(REF.dist * Math.tan(9 * Math.PI / 180) / Math.tan(camera.fov * Math.PI / 360), (camera.aspect < 1.6 ? 3.45 : 3.02) / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
 function fitDistance() {
   const asp = innerWidth / innerHeight;
   camera.fov = asp < 1 ? 22 : 18;
