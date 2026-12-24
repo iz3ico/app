@@ -22,7 +22,6 @@ function geos() {
 
 /* ---- 顔の部品の形（全員で共有） ---- */
 const FACE = (() => {
-  const L = .030;
   const at = (px, py, lift) => headSurface(pixToHead(px, py), lift);
   const curve = (pts, r, lift) => {
     const c = new THREE.CatmullRomCurve3(pts.map(p => at(p[0], p[1], lift)));
@@ -46,7 +45,6 @@ const FACE = (() => {
     eyes, nose, noseP, noseN: nn, mouthP, mouthN: mn,
     mouth: [...curve([[858, 752], [858, 778], [858, 801]], .0095, .040), ...curve([[858, 801], [838, 822], [806, 829], [778, 818], [761, 798]], .0095, .040), ...curve([[858, 801], [880, 823], [912, 831], [942, 821], [961, 803]], .0095, .040)],
     whisk: [...curve([[478, 773], [520, 768], [566, 779]], .0062, .055), ...curve([[481, 846], [518, 822], [562, 812]], .0062, .055), ...curve([[1196, 798], [1246, 790], [1297, 803]], .0062, .055), ...curve([[1192, 830], [1232, 843], [1276, 867]], .0062, .055)],
-    brows: [...curve([[674, 537], [690, 525], [708, 531]], .0075, L), ...curve([[1071, 547], [1087, 536], [1104, 541]], .0075, L)],
   };
 })();
 
@@ -72,7 +70,7 @@ const STONE_GEO = (() => {
   }
   g.computeVertexNormals(); return g;
 })();
-const lidMat = softMaterial([66, 44, 36], 0), lipMat = softMaterial([112, 80, 64], .02), whiskMat = softMaterial([150, 112, 90], 0), noseMat = softMaterial([96, 70, 62], .16), browMat = softMaterial([190, 162, 144], 0), hingeMat = softMaterial([249, 214, 190], .08);
+const lidMat = softMaterial([66, 44, 36], 0), lipMat = softMaterial([112, 80, 64], .02), whiskMat = softMaterial([150, 112, 90], 0), noseMat = softMaterial([96, 70, 62], 0), hingeMat = softMaterial([249, 214, 190], .08);
 const mouthMat = softMaterial([132, 66, 62], .02), tongueMat = softMaterial([232, 134, 138], .08), meatMat = softMaterial([250, 176, 140], .3), pearlMat = softMaterial([250, 244, 250], .7);
 const NOSE_Z = V(0, 0, 1);
 
@@ -140,7 +138,7 @@ class Otter {
     });
     this.nose = new THREE.Mesh(FACE.nose, noseMat); this.nose.position.copy(FACE.noseP); this.nose.quaternion.setFromUnitVectors(NOSE_Z, FACE.noseN); this.head.add(this.nose);
     U.uNose.value.copy(FACE.noseP).sub(headOff); U.uMouth.value.copy(FACE.mouthP).sub(headOff).add(V(0, .02, 0));
-    for (const [list, mat] of [[FACE.mouth, lipMat], [FACE.whisk, whiskMat], [FACE.brows, browMat]]) for (const g of list) this.head.add(new THREE.Mesh(g, mat));
+    for (const [list, mat] of [[FACE.mouth, lipMat], [FACE.whisk, whiskMat]]) for (const g of list) this.head.add(new THREE.Mesh(g, mat));
     this.mouthO = new THREE.Group();
     const hole = new THREE.Mesh(new THREE.SphereGeometry(.062, 20, 14), mouthMat); hole.scale.set(1, .8, .34);
     this.tongue = new THREE.Mesh(new THREE.SphereGeometry(.042, 20, 14), tongueMat); this.tongue.scale.set(1, 1, .42); this.tongue.position.set(0, -.026, .018);

@@ -202,12 +202,7 @@ function glossMaterial(body, extra = {}, side) {
   if (side) m.side = side;
   return m;
 }
-const eyeMat = glossMaterial(`vec3 r = reflect(-v, n);
-  col = vec3(.155, .108, .090);
-  col += .11 * smoothstep(.1, .95, dot(r, normalize(vec3(.3, .75, .55)))) * vec3(1., .95, .9);
-  col += .12 * smoothstep(.0, -.85, r.y) * vec3(1., .8, .66);
-  col += .78 * smoothstep(.945, .975, dot(r, normalize(vec3(.42, .50, .76))));
-  col += .35 * smoothstep(.985, .995, dot(r, normalize(vec3(-.30, -.34, .89))));`);
+const eyeMat = glossMaterial(`col = vec3(.155, .108, .090);`);
 const softMaterial = (c, gloss = .12, side) => glossMaterial(`
   float l = .86 + .12 * n.y + .09 * n.z; col = cc * l + ${gloss.toFixed(2)} * pow(max(dot(n, normalize(vec3(.25, .75, .6))), 0.), 10.);`,
   { cc: { value: V(c[0] / 255, c[1] / 255, c[2] / 255) } }, side);
