@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>WORLD WITHOUT END</title>
+<meta name="description" content="人がひとりもいないのに、街は動き続ける。信号、車、電車、店の灯りが生きている大都市を歩く。">
+<meta name="theme-color" content="#0b1726">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b1726;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas#c{position:fixed;inset:0;display:block;touch-action:none;cursor:grab}
+canvas#c:active{cursor:grabbing}
+button{font:inherit;color:#fff;background:rgba(12,24,40,.5);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:0 15px;height:38px;white-space:nowrap;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);touch-action:manipulation;-webkit-tap-highlight-color:transparent;font-size:13px;letter-spacing:.04em}
+button.on{background:rgba(255,255,255,.92);color:#10233a;border-color:transparent}
+#dock{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none;transition:opacity .5s,transform .5s;opacity:0}
+#dock>div{display:flex;gap:7px;overflow-x:auto;max-width:100%;padding:2px 12px;pointer-events:auto;scrollbar-width:none}
+#dock>div::-webkit-scrollbar{display:none}
+body.run #dock{opacity:1}
+body.run.idle #dock,body.run.idle #name{opacity:0;transform:translateY(8px);pointer-events:none}
+body.run.idle #dock>div{pointer-events:none}
+#pop{position:fixed;left:12px;right:12px;bottom:calc(62px + env(safe-area-inset-bottom));display:none;flex-wrap:wrap;gap:7px;justify-content:center}
+#pop.show{display:flex}
+#name{position:fixed;left:16px;top:calc(12px + env(safe-area-inset-top));color:#fff;letter-spacing:.34em;font-size:11px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.55);transition:opacity .5s,transform .5s;opacity:0;pointer-events:none}
+body.run #name{opacity:.9}
+#back{position:fixed;right:12px;top:calc(8px + env(safe-area-inset-top));height:30px;line-height:28px;font-size:12px;text-decoration:none;color:#fff;background:rgba(12,24,40,.4);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:0 12px;display:none}
+body.run:not(.idle) #back{display:block}
+#hud{position:fixed;left:0;right:0;top:calc(44px + env(safe-area-inset-top));text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 6px rgba(0,0,0,.7);pointer-events:none;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);color:#fff;background:rgba(10,20,34,.55);border-radius:999px;padding:8px 18px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1}
+#stick{position:fixed;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.08);display:none;pointer-events:none}
+#knob{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.55)}
+#lift{position:fixed;right:14px;bottom:calc(72px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px}
+#lift button{width:52px;height:52px;padding:0;touch-action:none}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#eaf2fb;background:linear-gradient(#0b1726,#14304f 70%,#2a5378);transition:opacity .9s;text-align:center;padding:24px}
+#loading.ready{background:linear-gradient(rgba(6,14,26,.18),rgba(6,14,26,.62))}
+#loading.gone{opacity:0;pointer-events:none}
+h1{font-size:clamp(24px,6.4vw,54px);font-weight:300;letter-spacing:.3em;margin-right:-.3em;text-shadow:0 2px 24px rgba(0,0,0,.45)}
+#sub{font-size:13px;letter-spacing:.2em;opacity:.92;text-shadow:0 1px 10px rgba(0,0,0,.6)}
+#prog{width:min(280px,70vw);height:2px;background:rgba(255,255,255,.18)}
+#bar{height:100%;width:0;background:#fff;transition:width .3s}
+#stage{font-size:11px;opacity:.7;height:16px}
+#start{height:46px;padding:0 44px;font-size:15px;letter-spacing:.3em;background:rgba(255,255,255,.94);color:#10233a;border:none}
+#start:disabled{visibility:hidden}
+.ready #prog,.ready #stage{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="name">WORLD WITHOUT END</div>
+<a id="back" href="../">扉へ戻る</a>
+<div id="hud"></div>
+<div id="toast"></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="lift"><button id="up" aria-label="上昇">▲</button><button id="down" aria-label="下降">▼</button></div>
+<div id="pop"></div>
+<div id="dock"><div>
+<button id="b-view">視点</button><button id="b-walk">歩く</button><button id="b-drone">飛ぶ</button><button id="b-ride">乗る</button><button id="b-tour">おまかせ</button><button id="b-time">時間</button><button id="b-sound">音 オン</button>
+</div></div>
+<div id="loading">
+<h1>WORLD WITHOUT END</h1>
+<div id="sub">ひとりもいない。街は、動き続ける。</div>
+<div id="prog"><div id="bar"></div></div>
+<div id="stage"></div>
+<button id="start" disabled>はじめる</button>
+</div>
+<script src="app.js?v=cb6ec1ad"></script>
+</body>
+</html>
