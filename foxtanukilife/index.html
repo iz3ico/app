@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>FOX TANUKI LIFE</title>
+<meta name="description" content="まんまるでふわふわの狐とたぬきを、ただ眺めるだけの3D観察ゲーム。目的もスコアもない。">
+<style>
+  * { -webkit-tap-highlight-color: transparent; }
+  html{color-scheme:light}
+  html,body{margin:0;height:100%;overflow:hidden;background:#fefefe;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c",system-ui,sans-serif;color:#938983;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab}
+  canvas.drag{cursor:grabbing}
+  #title,#bar,#cap,#load,#guide,.sheet{z-index:2}
+  #title{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);text-align:center;pointer-events:none;transition:opacity 1.6s}
+  #title h1{margin:0;font-weight:300;font-size:clamp(18px,4.6vw,26px);letter-spacing:.42em;text-indent:.42em;color:#776d68}
+  #title p{margin:.3em 0 0;font-size:10px;letter-spacing:.24em}
+  button{font:inherit;font-size:12px;color:#857b75;background:rgba(255,255,255,.72);border:1px solid rgba(130,112,104,.16);border-radius:999px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+  button.on{background:#fff;color:#574e49;border-color:rgba(130,112,104,.38)}
+  #bar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;transition:opacity .8s}
+  #bar button{padding:8px 13px;min-height:38px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #cap{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 58px);text-align:center;pointer-events:none;opacity:0;transition:opacity .6s}
+  #cap b{display:block;font-size:15px;font-weight:500;color:#665d58;letter-spacing:.2em;text-indent:.2em}
+  #cap small{display:block;font-size:10px;letter-spacing:.08em;margin:1px 0 2px;color:#aaa09a}
+  #cap span{font-size:11px;letter-spacing:.14em}
+  @media (max-width:420px){ #cap{bottom:calc(env(safe-area-inset-bottom) + 102px)} }
+  #guide{position:fixed;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 70px);font-size:10px;line-height:1.9;text-align:right;color:#b3aaa4;pointer-events:none;transition:opacity 1.2s;letter-spacing:.06em}
+  .sheet{position:fixed;left:50%;transform:translate(-50%,8px);bottom:calc(env(safe-area-inset-bottom) + 58px);width:min(360px,calc(100vw - 20px));max-height:min(62vh,520px);overflow-y:auto;box-sizing:border-box;background:rgba(255,255,255,.93);border:1px solid rgba(130,112,104,.16);border-radius:18px;padding:8px;box-shadow:0 10px 34px rgba(110,90,80,.10);opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s;-webkit-overflow-scrolling:touch}
+  .sheet.open{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  @media (max-width:420px){ .sheet{bottom:calc(env(safe-area-inset-bottom) + 102px)} }
+  #list button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:12px;background:transparent;padding:7px 8px;text-align:left;min-height:46px}
+  #list button.on{background:#f4f1ee}
+  #list i{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(130,112,104,.18) inset}
+  #list span{flex:1;min-width:0;white-space:normal} #list b{display:block;font-weight:500;font-size:13px;color:#665d58;letter-spacing:.1em} #list small{display:block;font-size:10px;color:#a89e98}
+  #list em{font-style:normal;font-size:10px;color:#a0958f;flex:none;max-width:9.5em;text-align:right;white-space:normal}
+  #set{padding:12px 16px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;font-size:12px}
+  .row input[type=range]{width:190px;max-width:55vw;accent-color:#b6a89e}
+  .row input[type=checkbox]{width:18px;height:18px;accent-color:#b6a89e}
+  .seg{display:flex;gap:5px}.seg button{padding:6px 12px;min-height:32px}
+  body.idle #bar{opacity:.18} body.idle #guide{opacity:0}
+  body.noui #bar,body.noui #cap,body.noui #title,body.noui #guide,body.noui .sheet{opacity:0;pointer-events:none}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.3em;pointer-events:none;transition:opacity .8s}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="load">ふわふわに しています</div>
+<div id="title"><h1>FOX &amp; TANUKI LIFE</h1><p>ふわふわが、ただ くらしている。</p></div>
+<div id="guide">ドラッグ：まわる<br>ピンチ・ホイール：近づく<br>タップ：その子を見る</div>
+<div id="cap"><b></b><small></small><span></span></div>
+<div id="list" class="sheet"></div>
+<div id="set" class="sheet">
+  <div class="row"><span>おんがく</span><input id="vBgm" type="range" min="0" max="100" aria-label="おんがくの音量"></div>
+  <div class="row"><span>こえ・足音</span><input id="vSe" type="range" min="0" max="100" aria-label="こえと足音の音量"></div>
+  <div class="row"><span>画質</span><span class="seg"><button data-q="high">きれい</button><button data-q="mid">ふつう</button><button data-q="low">軽い</button></span></div>
+  <div class="row"><span>観察モード</span><span class="seg"><button id="mFree" class="on">じぶんで</button><button id="mAuto">おまかせ</button></span></div>
+  <div class="row"><label for="vSpin">ゆっくり まわる</label><input id="vSpin" type="checkbox"></div>
+</div>
+<div id="bar">
+  <button id="bAll">ぜんたい</button>
+  <button id="bTop">うえから</button>
+  <button id="bNext">つぎの子</button>
+  <button id="bList">みんな</button>
+  <button id="bAuto">おまかせ</button>
+  <button id="bSet">設定</button>
+  <button id="bSound" class="on">音</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+const DEV = location.hash.includes('dev');
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const LITE = TOUCH && Math.min(screen.width, screen.height) < 700;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const pick = arr => arr[Math.random() * arr.length | 0];
+
+/* 2次のばね。頭や体の動きに、ほんの少し行きすぎてもどる重さを出す */
+class Spring {
+  constructor(v = 0, f = 2, z = .8) { this.x = v; this.v = 0; this.t = v; this.f = f; this.z = z; }
+  step(dt) {
+    const w = this.f * Math.PI * 2, n = Math.max(1, Math.ceil(dt * w / .5)), h = dt / n;
+    for (let i = 0; i < n; i++) { this.v += ((this.t - this.x) * w * w - this.v * 2 * this.z * w) * h; this.x += this.v * h; }
+    return this.x;
+  }
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(devicePixelRatio || 1, LITE ? 1.7 : 2);
+renderer.setPixelRatio(pixelRatio);
+renderer.setClearColor(0xfefefe, 1);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+/* 毛の層は画面の透明度まで書きかえるので、描いたあとに透明度だけ 1 にもどす */
+function draw() {
+  renderer.render(scene, camera);
+  const gl = renderer.getContext();
+  gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  renderer.state.reset();
+}
+scene.background = new THREE.Color(0xfefefe);
+const camera = new THREE.PerspectiveCamera(18, 1, .1, 400);
+
+/* ================= 狐とたぬきの形（原画の輪郭に合わせた寸法） ================= */
+const BODY = { c: [0, .92, 0], r: [1.128, 1.085, 1.02], rb: .86, p: [2.08, 2.45], seg: [112, 80] };
+/* 耳：たぬきは丸く、狐は先がとがる */
+const EARS = {
+  t: s => ({ c: [s * .585, 1.80, .17], r: [.285, .300, .14], rb: .30, p: [2, 2], rot: [-.08, s * .12, -s * .42], seg: [36, 40] }),
+  f: s => ({ c: [s * .555, 1.79, .12], r: [.338, .530, .16], rb: .34, p: [1.66, 2], rot: [-.08, s * .12, -s * .36], taper: .40, seg: [36, 44] }),
+};
+const PAW = s => ({ c: [s * .50, .118, .52], r: [.142, .108, .18], rb: .108, p: [2, 2.2], seg: [32, 24] });
+const HIND = s => ({ c: [s * .50, .135, -.45], r: [.165, .135, .22], rb: .135, p: [2, 2.2], seg: [28, 20] });
+/* 大きなしっぽ：たぬきは向かって左、狐は右に見える */
+const TAILS = {
+  t: { c: [-1.17, 1.05, -.62], r: [.585, .735, .55], rb: .70, p: [2.05, 2.05], rot: [0, 0, .50], seg: [56, 44] },
+  f: { c: [1.24, 1.02, -.62], r: [.615, .800, .55], rb: .72, p: [2, 2], rot: [0, 0, -.55], seg: [56, 44] },
+};
+/* 原画（1672×941）を写したカメラと、原画の二匹の立ち位置 */
+const REF = { W: 1672, H: 941, F: 2970.6, dist: 10.61, camY: 1.171, yaw: 0, t: { x: -1.262, yaw: .25 }, f: { x: 1.060, yaw: -.25 } };
+
+/* 超楕円体の面の上の点。t は緯度、th は経度（0 が正面）。taper は下ほど太く */
+function surfPoint(S, t, th, out) {
+  const st = Math.sin(t), ct = Math.cos(t), up = st >= 0, b = up ? S.r[1] : S.rb, p = up ? S.p[0] : S.p[1];
+  const h = Math.pow(Math.abs(ct), 2 / p), y = b * Math.sign(st) * Math.pow(Math.abs(st), 2 / p);
+  const k = 1 - (S.taper || 0) * y / S.r[1];
+  return out.set(S.r[0] * h * k * Math.sin(th), y, S.r[2] * h * k * Math.cos(th));
+}
+/* 中心からの位置で「内側なら 1 より小さい」値 */
+function shapeVal(S, x, y, z) {
+  const up = y >= 0, b = up ? S.r[1] : S.rb, p = up ? S.p[0] : S.p[1], k = 1 - (S.taper || 0) * clamp(y / S.r[1], -1, 1);
+  const h = Math.hypot(x / (S.r[0] * k), z / (S.r[2] * k));
+  return Math.pow(Math.pow(h, p) + Math.pow(Math.abs(y / b), p), 1 / p);
+}
+function surfNormal(S, v, out) {
+  const e = 1e-4;
+  out.set(shapeVal(S, v.x + e, v.y, v.z) - shapeVal(S, v.x - e, v.y, v.z), shapeVal(S, v.x, v.y + e, v.z) - shapeVal(S, v.x, v.y - e, v.z), shapeVal(S, v.x, v.y, v.z + e) - shapeVal(S, v.x, v.y, v.z - e));
+  if (out.lengthSq() < 1e-16) out.set(0, v.y >= 0 ? 1 : -1, 0);
+  return out.normalize();
+}
+function partMatrix(S) {
+  const r = S.rot || [0, 0, 0];
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r[0], r[1], r[2], 'YZX'));
+  return m.setPosition(S.c[0], S.c[1], S.c[2]);
+}
+const _sd = new THREE.Vector3();
+function sdPart(S, inv, x, y, z) {
+  const v = _sd.set(x, y, z).applyMatrix4(inv);
+  return (shapeVal(S, v.x, v.y, v.z) - 1) * Math.min(S.r[0], S.r[2], (S.r[1] + S.rb) / 2);
+}
+
+/* 休んでいる姿のときの「くっつきの陰」を頂点に焼く */
+const RESTS = {};
+for (const sp of ['t', 'f']) {
+  RESTS[sp] = [BODY, EARS[sp](-1), EARS[sp](1), PAW(-1), PAW(1), HIND(-1), HIND(1), TAILS[sp]].map(S => ({ S, m: partMatrix(S) }));
+  RESTS[sp].forEach(o => o.inv = o.m.clone().invert());
+}
+function partGeometry(S, lite, k = 1, sp = 't') {
+  const REST = RESTS[sp];
+  const W = Math.round(S.seg[0] * (lite ? .66 : 1) * k), H = Math.round(S.seg[1] * (lite ? .66 : 1) * k);
+  const pos = [], nor = [], lc = [], occ = [], shade = [], idx = [];
+  const v = new THREE.Vector3(), n = new THREE.Vector3(), w = new THREE.Vector3(), wn = new THREE.Vector3();
+  const self = REST.findIndex(o => o.S.c.join() === S.c.join() || (Math.sign(o.S.c[0]) === Math.sign(S.c[0]) && Math.hypot(o.S.c[0] - S.c[0], o.S.c[1] - S.c[1], o.S.c[2] - S.c[2]) < .1));
+  const m = partMatrix(S), nm = new THREE.Matrix3().getNormalMatrix(m);
+  for (let j = 0; j <= H; j++) {
+    const t = -Math.PI / 2 + Math.PI * j / H;
+    for (let i = 0; i <= W; i++) {
+      const th = -Math.PI + Math.PI * 2 * i / W;
+      surfPoint(S, t, th, v); surfNormal(S, v, n);
+      pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z);
+      lc.push(v.x / S.r[0], v.y / (v.y >= 0 ? S.r[1] : S.rb), v.z / S.r[2]);
+      w.copy(v).applyMatrix4(m); wn.copy(n).applyMatrix3(nm).normalize();
+      let o = 0;
+      for (const [d, wt] of [[.05, .45], [.13, .35], [.3, .2]]) {
+        const x = w.x + wn.x * d, y = w.y + wn.y * d, z = w.z + wn.z * d;
+        let all = Math.min(9, y);
+        REST.forEach((q, k) => { if (k !== self) all = Math.min(all, sdPart(q.S, q.inv, x, y, z) + (S === BODY && (k === 1 || k === 2) ? d * .55 : 0)); });
+        o += wt * clamp((d - all) / d, 0, 1);
+      }
+      occ.push(o);
+      let sh = 0;                                   // 耳のすぐ下の体に落ちる、やわらかい影
+      if (S === BODY) for (let k = 1; k <= 2; k++) sh = Math.max(sh, Math.pow(clamp(1 - sdPart(REST[k].S, REST[k].inv, w.x, w.y + .035, w.z) / .075, 0, 1), 1.2));
+      shade.push(sh);
+    }
+  }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const a = j * (W + 1) + i, b = a + 1, c = a + W + 1, d = c + 1;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('lc', new THREE.Float32BufferAttribute(lc, 3));
+  g.setAttribute('occ', new THREE.Float32BufferAttribute(occ, 1));
+  g.setAttribute('shade', new THREE.Float32BufferAttribute(shade, 1));
+  g.setIndex(idx);
+  return g;
+}
+/* 一本一本の毛：面積に合わせて根元をばらまき、2 節の細い三角形にする。
+   並びは無作為なので、先頭から何本かだけ描けば遠くの子は軽くなる */
+function hairGeometry(base, count) {
+  const P = base.attributes.position, N = base.attributes.normal, L = base.attributes.lc, O = base.attributes.occ, H = base.attributes.shade, I = base.index.array;
+  const nt = I.length / 3, area = new Float32Array(nt);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  let sum = 0;
+  for (let t = 0; t < nt; t++) {
+    a.fromBufferAttribute(P, I[t * 3]); b.fromBufferAttribute(P, I[t * 3 + 1]); c.fromBufferAttribute(P, I[t * 3 + 2]);
+    sum += e1.subVectors(b, a).cross(e2.subVectors(c, a)).length(); area[t] = sum;
+  }
+  const corners = [[0, -1], [0, 1], [.55, -.6], [.55, .6], [1, 0]];
+  const pos = new Float32Array(count * 15), nor = new Float32Array(count * 15), lc = new Float32Array(count * 15), occ = new Float32Array(count * 5), shade = new Float32Array(count * 5), sd = new Float32Array(count * 20);
+  const idx = new Uint32Array(count * 9);
+  for (let h = 0; h < count; h++) {
+    const r = Math.random() * sum; let lo = 0, hi = nt - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (area[m] < r) lo = m + 1; else hi = m; }
+    let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const i0 = I[lo * 3], i1 = I[lo * 3 + 1], i2 = I[lo * 3 + 2], w = 1 - u - v;
+    const mix = (A, k) => A.array[i0 * A.itemSize + k] * w + A.array[i1 * A.itemSize + k] * u + A.array[i2 * A.itemSize + k] * v;
+    const p = [mix(P, 0), mix(P, 1), mix(P, 2)], n = [mix(N, 0), mix(N, 1), mix(N, 2)], l = [mix(L, 0), mix(L, 1), mix(L, 2)], o = mix(O, 0), sh = mix(H, 0);
+    const r1 = Math.random(), r2 = Math.random();
+    for (let k = 0; k < 5; k++) {
+      const q = h * 5 + k;
+      pos.set(p, q * 3); nor.set(n, q * 3); lc.set(l, q * 3); occ[q] = o; shade[q] = sh; sd.set([corners[k][0], corners[k][1], r1, r2], q * 4);
+    }
+    const q = h * 5; idx.set([q, q + 1, q + 2, q + 1, q + 3, q + 2, q + 2, q + 3, q + 4], h * 9);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('lc', new THREE.BufferAttribute(lc, 3));
+  g.setAttribute('occ', new THREE.BufferAttribute(occ, 1));
+  g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
+  g.setAttribute('sd', new THREE.BufferAttribute(sd, 4));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+/* 原画の画素を通る視線が、体の表面に当たる位置（体の中の座標） */
+function pixToBody(sp, px, py) {
+  const R = REF[sp], c = Math.cos(R.yaw), s = Math.sin(R.yaw);
+  for (let z = 1.3; z > -.2; z -= .002) {
+    const w = REF.dist - z, x = (px - REF.W / 2) / REF.F * w - R.x, y = REF.camY - (py - REF.H / 2) / REF.F * w;
+    const lx = c * x - s * z, lz = s * x + c * z;
+    if (shapeVal(BODY, lx, y - BODY.c[1], lz) <= 1) return [lx, y];
+  }
+  return [0, 1.3];
+}
+function faceOf(sp, eyeL, eyeR, nose, mouth) {
+  const a = pixToBody(sp, ...eyeL), b = pixToBody(sp, ...eyeR), n = pixToBody(sp, ...nose), m = pixToBody(sp, ...mouth);
+  return { eyeX: (b[0] - a[0]) / 2, eyeY: (a[1] + b[1]) / 2, noseY: n[1], mouthY: m[1] };
+}
+const FACE = {
+  t: faceOf('t', [429, 416], [625, 402], [542, 415], [542, 444]),
+  f: faceOf('f', [982, 411], [1185, 427], [1067, 427], [1065, 453]),
+};
+
+/* ================= 毛の材質：層（シェル）と一本一本の毛。ぷるぷる・床のつぶれ・仲間とのへこみ・原画の光 ================= */
+/* 光の係数（原画の画素に最小二乗で当てはめた値。fit/fit_light.py） */
+const LIGHT = /*LIGHT*/[[0.942, 0.858, 0.8468], [0.0269, 0.0435, 0.0637], [0.0701, 0.1015, 0.1093], [0.0872, 0.155, 0.1781], [0.0126, 0.025, 0.0387], [-0.0742, -0.1156, -0.1279], [0.0149, 0.0177, 0.0039], [0.0164, 0.0318, 0.0429], [-0.0211, -0.0349, -0.0437], [0.0379, 0.0528, 0.0454], [-0.1551, -0.1447, -0.1166], [-0.1215, -0.1834, -0.2469], [0.0146, 0.0595, 0.0954], [0.002, 0.0072, 0.0077], [0.0012, 0.0001, -0.001], [0.0015, 0.0016, 0.0013]]/*END*/;
+const coefU = { value: LIGHT.map(v => new THREE.Vector3(...v)) };
+const debugU = { value: 0 };
+const VERT = `
+attribute vec3 lc; attribute float occ, shade; varying float vShade;
+#ifdef HAIR
+attribute vec4 sd; varying float vT; varying float vRnd; uniform float uWidth;
+#endif
+uniform mat4 uLocal; uniform vec4 uBody; uniform vec3 uJig; uniform float uShell, uFur, uSize, uPart, uTime, uRuffle;
+uniform vec3 uCenter; uniform vec4 uDentP[4], uDentS[4];
+uniform vec3 uEye0, uEye1, uNose, uMouth;
+varying vec3 vRest, vLc, vN, vW; varying float vOcc, vH, vNb, vFur, vLen;
+/* 場所ごとの毛の長さ：顔まわりは短く、ほおとおなかは長く */
+float lenMap(vec3 q){
+  if (uPart > 3.5) return 1.45;          // しっぽ
+  if (uPart > 2.5) return .55;          // 足
+  if (uPart > .5 && uPart < 2.5) return .48;   // 耳
+  float face = exp(-(pow(q.x / .62, 2.) + pow((q.y - 1.40) / .34, 2.))) * smoothstep(.3, .8, q.z);
+  float belly = smoothstep(1.35, .7, q.y);
+  return (1. + belly * .25) * (1. - face * .55);
+}
+void main(){
+  vec3 q = (uLocal * vec4(position, 1.)).xyz;
+  vec3 n = normalize(mat3(uLocal) * normal);
+  vRest = q;                                   // 模様と顔は、体の中の位置で決める
+  float len = uFur * lenMap(q);
+  vLen = len; vFur = 0.;
+  float tipK = uShell;
+#ifdef HAIR
+  float t = sd.x;
+  /* 毛の流れ：おでこから後ろ下へ。ひとところずつ向きがちがう */
+  float r3 = fract(sd.z * 17.31 + sd.w * 41.7), r4 = fract(sd.z * 53.9 + sd.w * 11.3);
+  vec3 flow = vec3(0., -.35, -.15) + (vec3(sd.z, r3, sd.w) - .5) * 2.4;
+  flow -= n * dot(flow, n);
+  vec3 dir = normalize(n * (.55 + .5 * sd.w) + normalize(flow + 1e-4) * (.6 + .5 * r4));
+  float hl = len * (.8 + 1.0 * sd.z * sd.z) * (uPart > 3.5 ? .8 : 1.);
+  vec3 sway = vec3(sin(uTime * 7. + q.x * 9. + q.y * 7.), sin(uTime * 8. + q.z * 8.) * .4, cos(uTime * 6. + q.y * 9.)) * uRuffle * .4;
+  vec3 curl = normalize(cross(n, vec3(r3, r4, sd.w) - .5) + 1e-4);
+  q += n * len * .28 + (dir + sway * t) * hl * t + curl * hl * .45 * sin(t * 3.14159) + vec3(0., -.18, 0.) * hl * t * t;
+  vT = t; vRnd = sd.w; tipK = t;
+  /* 目・鼻・口の上には生やさない */
+  float clr = 1.;
+  if (uPart < .5) {
+    vec3 r0 = vRest;
+    clr = step(.11, min(distance(r0, uEye0), distance(r0, uEye1))) * step(.095, distance(r0, uNose)) * step(.14, distance(r0, uMouth));
+  }
+  float edge = 1. - abs(dot(normalize(mat3(modelMatrix) * n), normalize(cameraPosition - (modelMatrix * vec4(q, 1.)).xyz)));
+  float wd = uWidth * (1. - t * .82) * (1. + edge * edge * .5) * clr * (uPart > .5 && uPart < 2.5 ? .8 : 1.);
+#else
+  if (uShell > 0.) q += normalize(n + vec3(0., -.5, -.12) * uShell) * len * uShell * .72 * (1. + uRuffle * .25 * sin(uTime * 9. + q.y * 11. + q.x * 8.));
+#endif
+  /* 呼吸 */
+  float br = uBody.x * exp(-pow((q.y - .8) / .9, 2.));
+  q.x *= 1. + br * .7; q.z *= 1. + br; q.y += br * .25 * q.y;
+  /* ぷるぷる（体ぜんたいを同じ式でゆらすので、耳や手足ははなれない） */
+  float amp = uBody.y;
+  q.x *= 1. + amp * .06 * sin(uBody.z - q.y * 3.2);
+  q.z *= 1. + amp * .05 * sin(uBody.z * 1.13 - q.y * 2.7 + 1.4);
+  q.y *= 1. + amp * .035 * sin(uBody.z * 1.21 + q.x * 2.4);
+  /* 遅れてついてくるおなか */
+  q += uJig * (1. - smoothstep(.55, 2.0, q.y)) * smoothstep(0., .45, q.y);
+
+  vec4 wp = modelMatrix * vec4(q, 1.);
+  vec3 wn = normalize(mat3(modelMatrix) * n);
+  vNb = 0.;
+  for (int i = 0; i < 4; i++) {
+    if (uDentS[i].w <= 0.) continue;
+    float near = 1. - smoothstep(.9, 1.2, distance(wp.xyz, uDentS[i].xyz) / uDentS[i].w);
+    float over = dot(wp.xyz, uDentP[i].xyz) - uDentP[i].w;
+    if (over > 0.) wp.xyz -= uDentP[i].xyz * over * near;
+    vec3 to = uDentS[i].xyz - wp.xyz; float d = length(to);
+    vNb += clamp(dot(wn, to / d), 0., 1.) * clamp(uDentS[i].w * uDentS[i].w / (d * d), 0., 1.);
+  }
+  /* 床：重みで平たくなって、毛も床に広がる */
+  float fs = .03 * uSize;
+  vec2 od = wp.xz - uCenter.xz; float ol = length(od); od /= max(ol, .001);
+  if (wp.y < fs) { float pen = fs - wp.y; wp.xz += od * min(pen, .45 * uSize) * (.12 + .5 * tipK); wp.y = fs * exp(-pen / fs) + .002; }
+#ifdef HAIR
+  /* 毛は画面の方を向いた細い帯にする */
+  vec3 along = normalize(mat3(modelMatrix) * (dir + vec3(0., -.7 * t, 0.)));
+  vec3 side = normalize(cross(along, normalize(cameraPosition - wp.xyz)) + 1e-5);
+  wp.xyz += side * sd.y * wd * uSize;
+#endif
+  vH = max(wp.y / uSize, 0.); vShade = shade; vOcc = occ; vN = wn; vW = wp.xyz; vLc = lc;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+const FRAG = `
+uniform vec3 uCoef[16]; uniform float uShell, uSeed, uDensity, uPart, uFogA, uFogB, uDbg, uDark;
+uniform vec3 cTop, cWhite, cEar, cEarIn, cTail, cTailB, cPatch, cPaw, uEye0, uEye1, uNose, uMouth; uniform float uSp; uniform sampler2D uMap; uniform vec4 uRef, uMapBox;
+varying vec3 vRest, vLc, vN, vW; varying float vOcc, vH, vNb, vFur, vLen, vShade;
+#ifdef HAIR
+varying float vT; varying float vRnd;
+#endif
+float h3(vec3 p){ p = fract(p * .3183099 + vec3(.71,.113,.419)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x), mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x), f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x), mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x), f.y), f.z); }
+/* 画素より細かい模様はちらつくので消す */
+float grain(vec3 p, vec3 f){ vec3 g = p * f; return (vn(g) - .5) * (1. - smoothstep(.5, 1.4, length(fwidth(g)))); }
+/* 体の模様は「原画の画面で描いた地図」を、原画のカメラから体へ写す */
+vec2 coatMap(vec3 q){
+  vec3 w = vec3(uRef.z * q.x + uRef.y * q.z + uRef.x, q.y, -uRef.y * q.x + uRef.z * q.z);
+  float d = 10.61 - w.z;
+  vec2 px = vec2(836. + 2970.6 * w.x / d, 470.5 - 2970.6 * (w.y - 1.171) / d);
+  px += (vec2(vn(q * 17.), vn(q * 17. + 5.2)) - .5) * 9.;
+  vec2 uv = (px - uMapBox.xy) / uMapBox.zw;
+  return texture2D(uMap, vec2(uv.x, 1. - uv.y)).rg;
+}
+/* 毛の地色。cream には「白っぽさ」を返す（仕上げの明るさに使う） */
+vec3 coat(vec3 q, out float cream){
+  cream = 0.;
+  float j = (vn(q * 9.) - .5) * .09 + grain(q, vec3(36.)) * .07;
+  if (uPart > 3.5) {   // しっぽ：たぬきはしま、狐は先が白
+    if (uSp < .5) {
+      float s = vLc.y + j * 1.0;
+      float dark = smoothstep(.50, .62, s) + smoothstep(-.10, .02, s) * (1. - smoothstep(.24, .36, s)) + smoothstep(-.74, -.62, s) * (1. - smoothstep(-.46, -.34, s));
+      return mix(cTail, cTailB, clamp(dark, 0., 1.));
+    }
+    cream = smoothstep(.40, .58, vLc.y + vLc.x * .06 + j * 1.6);
+    return mix(cTail, cTailB, cream);
+  }
+  if (uPart > 2.5) return cPaw;
+  if (uPart > .5) {
+    float front = smoothstep(.05, .45, vLc.z);
+    if (uSp < .5) {    // 丸い耳：こげ茶のふちと、生成りの内側
+      float e = length(vec2(vLc.x / .66, (vLc.y + .22) / .68));
+      float k = (1. - smoothstep(.86, 1.06, e + j * 1.4)) * front;
+      cream = k;
+      return mix(cEar, cEarIn, k);
+    }
+    float wid = .64 * (1. - .50 * clamp(vLc.y, 0., 1.));
+    float e = max(abs(vLc.x) / wid, abs(vLc.y + .06) / .70);
+    float k = (1. - smoothstep(.86, 1.08, e + j * 1.4)) * front;
+    cream = k;
+    vec3 outer = mix(cTop, cEar, smoothstep(.02, .50, vLc.y + j * 1.5));
+    vec3 inner = mix(cEarIn, cEarIn * vec3(1., .91, .90), (1. - smoothstep(-.2, .35, vLc.y)) * .9);
+    return mix(outer, inner, k);
+  }
+  vec2 m = coatMap(q);
+  float front = smoothstep(-.20, .22, q.z);
+  float back = smoothstep(1.15, .35, q.y) * .28;
+  cream = mix(back, m.r, front);
+  vec3 c = mix(cTop, cWhite, cream);
+  return mix(c, cPatch, m.g * front);
+}
+void main(){
+  vec3 q = vRest;
+  float alpha = 1.;
+#ifdef HAIR
+  alpha = (1. - smoothstep(.6, 1., vT) * .6) * .9;
+#else
+  if (uShell > 0.) {
+    vec3 gp = (q + vec3(0., uShell * vLen * .7, 0.)) * vec3(1., .72, 1.) * uDensity;
+    vec3 cell = floor(gp), fr = fract(gp) - .5 - (vec3(h3(cell+3.1), h3(cell+7.7), h3(cell+1.3)) - .5) * .5;
+    float ln = .45 + .75 * h3(cell), rad = .84 * (1. - uShell / ln);
+    float fw = length(fwidth(gp)), aa = clamp(fw * .7, .08, .9);
+    alpha = smoothstep(-aa, aa, rad - length(fr)) * (1. - smoothstep(1.2, 2.6, fw) * .6);
+    if (uPart < .5) {   // 目と鼻と口には毛をかぶせない
+      float e = min(distance(q, uEye0), distance(q, uEye1));
+      alpha *= smoothstep(.072, .102, e) * smoothstep(.055, .095, distance(q, uNose)) * smoothstep(.09, .15, length((q - uMouth) * vec3(1., 2.2, 1.)));
+    }
+    if (alpha < .04) discard;
+  }
+#endif
+  float white;
+  vec3 alb = coat(q, white);
+  float lum = dot(alb, vec3(.3, .55, .15));
+  float dk = clamp((.82 - lum) * 1.7, 0., 1.);   // 濃い毛の子ほど、筋と毛先の明るさを足す
+  alb *= 1. + grain(q, vec3(74., 34., 74.)) * (.035 + .09 * dk) + grain(q + 3.7, vec3(160., 62., 160.)) * (.052 + .09 * dk)
+       + grain(q + 9.1, vec3(28., 15., 28.)) * (.018 + .05 * dk);
+
+  vec3 N = normalize(vN);
+  vec3 n = mat3(viewMatrix) * N; n.z = max(n.z, -.05);
+  vec3 V = normalize(cameraPosition - vW);
+  float nv = clamp(dot(N, V), 0., 1.);
+  float low = exp(-vH / .16), low2 = exp(-vH / .55), rim = (1. - nv) * (1. - nv);
+  if (uDbg > .5) {
+    if (uDbg < 1.5) gl_FragColor = vec4(n * .5 + .5, 1.);
+    else if (uDbg < 2.5) gl_FragColor = vec4(vOcc, clamp(vH / 2.5, 0., 1.), rim, 1.);
+    else if (uDbg < 3.5) gl_FragColor = vec4(alb, 1.);
+    else gl_FragColor = vec4((uPart + 1.) / 8., white, 0., 1.);
+    return;
+  }
+  vec3 L = uCoef[0] + uCoef[1] * n.x + uCoef[2] * n.y + uCoef[3] * n.z + uCoef[4] * n.x * n.y + uCoef[5] * n.y * n.z
+         + uCoef[6] * n.x * n.z + uCoef[7] * (n.x * n.x - n.y * n.y) + uCoef[8] * (3. * n.z * n.z - 1.) + uCoef[9] * vOcc
+         + uCoef[10] * low + uCoef[11] * low2 + uCoef[12] * rim;
+  if (uPart > .5 && uPart < 2.5) L += uCoef[13];
+  if (uPart > 3.5) L += uCoef[14];
+  if (uPart > 2.5 && uPart < 3.5) L += uCoef[15];
+  L = clamp(L, vec3(.2), vec3(1.12));
+  vec3 col = L * alb * (1. - clamp(vNb * .2, 0., .24)) * mix(vec3(1.), vec3(.935, .89, .855), vShade);
+#ifdef HAIR
+  col *= 1. + (vRnd - .5) * (.11 + .16 * dk) + (vT - .42) * .06;
+  col = mix(col, vec3(1., .965, .925), vT * vT * (.09 + dk * .08));
+#else
+  if (uShell > 0.) col *= .975 + .045 * uShell + (h3(floor(q * vec3(1., .72, 1.) * uDensity) + 11.) - .5) * .03;
+#endif
+  col = mix(col, vec3(1., .95, .88), dk * rim * .26);   // 濃い毛は、後ろの白い光で輪郭が見える
+  /* 遠くは、白い空気にうすく溶ける */
+  col = mix(col, vec3(.962, .960, .958), smoothstep(uFogA, uFogB, length(cameraPosition - vW)) * .8);
+  gl_FragColor = vec4(min(col, 1.) + (h3(vec3(gl_FragCoord.xy, 1.)) - .5) / 255., alpha);
+}
+`;
+const fogU = { uFogA: { value: 30 }, uFogB: { value: 90 } };
+const timeU = { value: 0 };
+function furMaterial(U, P, shell, hair) {
+  const uniforms = Object.assign({}, U, P, fogU, { uCoef: coefU, uDbg: debugU, uTime: timeU, uShell: { value: shell } });
+  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: hair ? { HAIR: 1 } : {}, side: hair ? THREE.DoubleSide : THREE.FrontSide });
+  if (shell > 0 || hair) m.alphaToCoverage = true;
+  return m;
+}
+/* 目：つやのある黒に近いこげ茶。右上に小さな映りこみ */
+const GLOSS_VERT = `varying vec3 vN, vP; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vP = mv.xyz; gl_Position = projectionMatrix * mv; }`;
+const eyeMat = new THREE.ShaderMaterial({
+  vertexShader: GLOSS_VERT,
+  fragmentShader: `varying vec3 vN, vP;
+    void main(){ vec3 n = normalize(vN), v = normalize(-vP), r = reflect(-v, n);
+      vec3 col = vec3(.135, .105, .092);
+      col += .10 * smoothstep(.1, .95, dot(r, normalize(vec3(.3, .75, .55)))) * vec3(1., .96, .92);
+      col += .11 * smoothstep(.0, -.85, r.y) * vec3(1., .82, .7);
+      col += .13 * smoothstep(.955, .995, dot(r, normalize(vec3(.50, .62, .60))));
+      col += .06 * smoothstep(.975, .997, dot(r, normalize(vec3(-.35, -.3, .88))));
+      col += .08 * pow(1. - clamp(dot(n, v), 0., 1.), 2.);
+      gl_FragColor = vec4(col, 1.);
+    }` });
+/* 鼻と口：やわらかいつや */
+function softMaterial(c, gloss = .12) {
+  return new THREE.ShaderMaterial({
+    uniforms: { c: { value: new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.LinearSRGBColorSpace) } }, vertexShader: GLOSS_VERT,
+    fragmentShader: `uniform vec3 c; varying vec3 vN, vP; void main(){ vec3 n = normalize(vN);
+      float l = .88 + .12 * n.y + .08 * n.z; vec3 col = c * l + ${gloss.toFixed(2)} * pow(max(dot(n, normalize(vec3(.3, .75, .6))), 0.), 12.);
+      gl_FragColor = vec4(col, 1.); }` });
+}
+
+/* ================= 体の模様の地図（原画の画素の上に描く）。赤＝生成り／白の量、緑＝目のまわりのこげ茶 ================= */
+function coatTexture(box, shapes) {
+  const [x0, y0, w, h] = box, sc = .5, W = Math.round(w * sc), H = Math.round(h * sc);
+  const out = new Uint8Array(W * H * 4);
+  for (const ch of [0, 1]) {
+    const acc = new Float32Array(W * H);
+    for (const S of shapes.filter(s => s.ch === ch)) {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.scale(sc, sc); g.translate(-x0, -y0); g.fillStyle = '#fff'; g.beginPath();
+      if (S.ell) g.ellipse(...S.ell, 0, 0, Math.PI * 2);
+      else {                                   // 点と点を丸くつなぐ
+        const P = S.pts, n = P.length, mid = i => [(P[i][0] + P[(i + 1) % n][0]) / 2, (P[i][1] + P[(i + 1) % n][1]) / 2];
+        g.moveTo(...mid(n - 1));
+        for (let i = 0; i < n; i++) g.quadraticCurveTo(...P[i], ...mid(i));
+      }
+      g.fill();
+      const d = g.getImageData(0, 0, W, H).data;
+      let a = new Float32Array(W * H), b = new Float32Array(W * H);
+      for (let i = 0; i < W * H; i++) a[i] = d[i * 4 + 3] / 255;
+      const r = Math.max(1, Math.round(S.blur * sc / 2));
+      for (let pass = 0; pass < 2; pass++) {
+        for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x < W; x++) { if (x + r < W) s += a[y * W + x + r]; if (x - r - 1 >= 0) s -= a[y * W + x - r - 1]; if (x >= 0) b[y * W + x] = s / (2 * r + 1); } }
+        for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y < H; y++) { if (y + r < H) s += b[(y + r) * W + x]; if (y - r - 1 >= 0) s -= b[(y - r - 1) * W + x]; if (y >= 0) a[y * W + x] = s / (2 * r + 1); } }
+      }
+      for (let i = 0; i < W * H; i++) acc[i] = Math.max(acc[i], a[i] * S.w);
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[((H - 1 - y) * W + x) * 4 + ch] = Math.round(acc[y * W + x] * 255);
+  }
+  const tex = new THREE.DataTexture(out, W, H, THREE.RGBAFormat);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  return tex;
+}
+const MAPBOX = { t: [120, 170, 720, 660], f: [772, 170, 720, 660] };
+const MAPS = {
+  t: coatTexture(MAPBOX.t, [
+    { ch: 0, w: .74, blur: 100, ell: [505, 610, 270, 210] },
+    { ch: 0, w: 1.0, blur: 22, pts: [[512, 368], [545, 364], [568, 392], [600, 424], [632, 458], [596, 505], [520, 524], [442, 516], [428, 492], [466, 455], [486, 408]] },
+    { ch: 1, w: 1, blur: 15, pts: [[286, 468], [300, 425], [340, 388], [392, 358], [448, 340], [492, 348], [505, 368], [484, 414], [452, 454], [412, 482], [352, 496], [300, 490]] },
+    { ch: 1, w: 1, blur: 15, pts: [[546, 352], [588, 332], [648, 340], [700, 370], [738, 414], [746, 448], [712, 466], [664, 464], [622, 442], [592, 412], [566, 378]] },
+    { ch: 1, w: .55, blur: 30, pts: [[470, 342], [560, 338], [566, 368], [522, 360], [490, 368]] },
+  ]),
+  f: coatTexture(MAPBOX.f, [
+    { ch: 0, w: 1, blur: 20, pts: [[786, 540], [808, 500], [858, 452], [915, 428], [966, 424], [1012, 424], [1036, 398], [1066, 388], [1100, 396], [1130, 424], [1164, 458], [1228, 474], [1292, 498], [1334, 532], [1344, 570], [1322, 625], [1282, 690], [1248, 750], [1200, 800], [1090, 830], [950, 826], [850, 790], [796, 680]] },
+  ]),
+};
+
+/* ================= 一匹ずつの体・顔・耳・手足・しっぽと、その動き ================= */
+const SHELLS = LITE ? 5 : 9;
+const HAIRS = LITE ? { body: 6500, ear: 700, paw: 160, hind: 160, tail: 1800 } : { body: 30000, ear: 3200, paw: 600, hind: 420, tail: 9000 };
+const GEO = {};
+function geos(sp) {
+  if (GEO[sp]) return GEO[sp];
+  const make = (S, nh) => { const g = partGeometry(S, LITE, 1, sp); g.userData.lo = partGeometry(S, LITE, .55, sp); g.userData.hair = hairGeometry(g.userData.lo, nh); return g; };
+  const G = GEO[sp] = {};
+  G.body = make(BODY, HAIRS.body);
+  G.ear = [-1, 1].map(s => make(EARS[sp](s), HAIRS.ear));
+  G.paw = [-1, 1].map(s => make(PAW(s), HAIRS.paw));
+  G.hind = [-1, 1].map(s => make(HIND(s), HAIRS.hind));
+  G.tail = make(TAILS[sp], HAIRS.tail);
+  return G;
+}
+/* 体の正面で、(x, y) にある点の緯度・経度 */
+function faceAngles(x, y) {
+  const up = y >= BODY.c[1], u = (y - BODY.c[1]) / (up ? BODY.r[1] : BODY.rb), p = up ? BODY.p[0] : BODY.p[1];
+  const st = Math.sign(u) * Math.pow(Math.min(.999, Math.abs(u)), p / 2), t = Math.asin(st);
+  const h = Math.pow(Math.cos(t), 2 / p);
+  return [t, Math.asin(clamp(x / (BODY.r[0] * h), -.99, .99))];
+}
+const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
+function facePoint(x, y, lift, hy = 0, hp = 0, outP = new THREE.Vector3(), outN = new THREE.Vector3()) {
+  const [t, th] = faceAngles(x, y);
+  surfPoint(BODY, clamp(t - hp * .55, -1.3, 1.45), th + hy, outP); surfNormal(BODY, outP, outN);
+  outP.y += BODY.c[1]; return outP.addScaledVector(outN, lift);
+}
+
+const FUR = .047;          // 毛の基本の長さ
+const FOOT_GAP = .06;      // 足の分だけ、おなかは床から浮く
+const lidMat = softMaterial([59, 39, 32], 0);
+const tongueMat = softMaterial([226, 132, 134], .08), mouthMat = softMaterial([128, 66, 62], .02);
+const V3 = a => ({ value: new THREE.Vector3(a[0], a[1], a[2]) });
+
+function tube(points, r, mat) {
+  const c = new THREE.CatmullRomCurve3(points), g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 20, r, 8, false), mat));
+  for (const p of [points[0], points[points.length - 1]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat); s.position.copy(p); g.add(s); }
+  return g;
+}
+
+class Animal {
+  constructor(def) {
+    this.def = def; this.name = def.name; this.size = def.size; this.per = def.per; this.sp_ = def.sp;
+    const sp = def.sp, F = this.face = FACE[sp], G = geos(sp), R = REF[sp];
+    const U = this.U = {
+      uBody: { value: new THREE.Vector4() }, uJig: { value: new THREE.Vector3() }, uFur: { value: FUR * (def.fur || 1) }, uSize: { value: def.size },
+      uCenter: { value: new THREE.Vector3() }, uSeed: { value: rand(30) }, uDensity: { value: LITE ? 54 : 78 }, uRuffle: { value: 0 }, uWidth: { value: LITE ? .0052 : .0038 },
+      uDentP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDentS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
+      cTop: V3(def.top), cWhite: V3(def.white), cEar: V3(def.ear), cEarIn: V3(def.earIn), cTail: V3(def.tail), cTailB: V3(def.tailB), cPatch: V3(def.mask || def.ear), cPaw: V3(def.paw),
+      uSp: { value: sp === 'f' ? 1 : 0 }, uMap: { value: MAPS[sp] }, uMapBox: { value: new THREE.Vector4(...MAPBOX[sp]) },
+      uRef: { value: new THREE.Vector4(R.x, Math.sin(R.yaw), Math.cos(R.yaw), 0) },
+      uEye0: { value: new THREE.Vector3() }, uEye1: { value: new THREE.Vector3() }, uNose: { value: new THREE.Vector3() }, uMouth: { value: new THREE.Vector3() },
+    };
+    this.root = new THREE.Group(); this.rollG = new THREE.Group(); this.pitchG = new THREE.Group(); this.body = new THREE.Group();
+    this.root.add(this.rollG); this.rollG.add(this.pitchG); this.pitchG.add(this.body);
+    this.body.position.y = -BODY.c[1];
+
+    this.shells = []; this.hairs = [];
+    const part = (geo, kind) => {
+      const local = { value: new THREE.Matrix4() }, P = { uLocal: local, uPart: { value: kind } };
+      const list = [];
+      for (let i = 0; i <= SHELLS; i++) { const m = new THREE.Mesh(i ? geo.userData.lo : geo, furMaterial(U, P, i / SHELLS)); m.frustumCulled = false; this.body.add(m); list.push(m); }
+      this.shells.push(list);
+      const h = new THREE.Mesh(geo.userData.hair, furMaterial(U, P, 0, true)); h.frustumCulled = false; this.body.add(h);
+      /* 共有の形なので、本数は描く直前に切りかえる */
+      const total = geo.userData.hair.index.count;
+      h.onBeforeRender = () => h.geometry.setDrawRange(0, Math.floor(total / 9 * this.hairK) * 9);
+      this.hairs.push(h);
+      return local.value;
+    };
+    this.hairK = 1;
+    part(G.body, 0).copy(partMatrix(BODY));
+    const es = def.earSize || [1, 1];
+    this.ears = [-1, 1].map((s, i) => {
+      const S = EARS[sp](s);
+      const m4 = partMatrix(S), pivot = new THREE.Vector3(0, -S.r[1] * .6, 0).applyMatrix4(m4);
+      return { s, pivot, rest: m4, len: es[0], wid: es[1], lean: def.earLean ? def.earLean[i] : 0, m: part(G.ear[i], 1), back: new Spring(0, 2.2, .32), out: new Spring(0, 2.0, .34) };
+    });
+    this.paws = [-1, 1].map((s, i) => ({ s, S: PAW(s), m: part(G.paw[i], 3) }));
+    this.hinds = [-1, 1].map((s, i) => ({ s, S: HIND(s), m: part(G.hind[i], 3) }));
+    this.tail = { m: part(G.tail, 4), side: sp === 'f' ? 1 : -1, rest: partMatrix(TAILS[sp]), base: def.tailBase ?? 0, k: def.tailSize || 1, ang: new Spring(0, 1.7, .25), lift: new Spring(0, 2, .35), ph: rand(6), amp: 0, f: 6 };
+
+    /* 顔 */
+    const er = (sp === 'f' ? .0765 : .083) * (def.eye || 1);
+    this.eyeX = F.eyeX;
+    this.eyes = [-1, 1].map(s => {
+      const g = new THREE.Group(), open = new THREE.Mesh(new THREE.SphereGeometry(er, 32, 24), eyeMat);
+      open.scale.set(1, 1.0, .66);
+      const lid = new THREE.Mesh(new THREE.TorusGeometry(er * .92, er * .15, 8, 24, Math.PI * .76), def.lid ? softMaterial(def.lid, .02) : lidMat);
+      lid.rotation.z = Math.PI * 1.12; lid.position.set(0, er * .48, er * .56); lid.scale.y = .62; lid.visible = false;
+      g.add(open, lid); this.body.add(g);
+      return { s, g, open, lid };
+    });
+    {
+      const g = new THREE.SphereGeometry(.051, 32, 24), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / .051; p.setXYZ(i, p.getX(i) * (.95 + .28 * y - .05 * y * y), p.getY(i) * (y > 0 ? .56 : .66), p.getZ(i) * .52); }
+      g.computeVertexNormals();
+      this.nose = new THREE.Mesh(g, softMaterial(def.noseColor || [112, 82, 70], .10)); this.body.add(this.nose);
+    }
+    {   // 口：鼻の下のすじと、両わきへ丸く上がる線
+      const lip = softMaterial(def.lipColor || [116, 86, 72], .02), my = F.mouthY, ny = F.noseY - .03;
+      const base = facePoint(0, my, U.uFur.value * .42, 0, 0, new THREE.Vector3(), _n), inv = new THREE.Quaternion().setFromUnitVectors(_Z, _n).invert();
+      const on = (x, y) => facePoint(x, y, U.uFur.value * .42).sub(base).applyQuaternion(inv);
+      this.lips = new THREE.Group();
+      this.lips.add(tube([on(0, ny), on(0, (ny + my) / 2), on(0, my)], .0092, lip));
+      for (const s of [-1, 1]) this.lips.add(tube([on(0, my), on(s * .026, my - .021), on(s * .060, my - .030), on(s * .096, my - .021), on(s * .116, my + .002)], .0092, lip));
+      this.body.add(this.lips);
+      this.mouthO = new THREE.Group();
+      const hole = new THREE.Mesh(new THREE.SphereGeometry(.05, 20, 14), mouthMat); hole.scale.set(1, .8, .34);
+      this.tongue = new THREE.Mesh(new THREE.SphereGeometry(.035, 20, 14), tongueMat); this.tongue.scale.set(1, 1.1, .4); this.tongue.position.set(0, -.026, .016);
+      this.mouthO.add(hole, this.tongue); this.mouthO.visible = false; this.body.add(this.mouthO);
+    }
+    scene.add(this.root);
+
+    this.x = 0; this.z = 0; this.yaw = 0; this.vx = 0; this.vz = 0; this.yawV = 0; this.walk = 0; this.gait = 0; this.gaitAmp = 0;
+    this.roll = 0; this.rollV = 0; this.rollDrive = 0; this.rollGoal = 0; this.lift = 0; this.perchY = 0; this.jmp = null; this.runK = 0;
+    this.sp = { hy: new Spring(0, 1.5, .75), hp: new Spring(0, 1.6, .7), hr: new Spring(0, 1.3, .6), pitch: new Spring(0, 1.3, .65),
+      sy: new Spring(1, 3.1, .26), mouth: new Spring(0, 4, .8), eye: new Spring(1, 7, 1), reach: new Spring(0, 1.2, .85), pawL: new Spring(0, 3, .7), pawR: new Spring(0, 3, .7) };
+    this.jig = new THREE.Vector3(); this.jigV = new THREE.Vector3(); this.pvx = 0; this.pvz = 0;
+    this.wob = 0; this.wobPh = rand(6); this.breath = rand(6); this.breathRate = 1.9 / Math.sqrt(def.size) * rand(.9, 1.1);
+    this.blinkT = rand(1, 4); this.blink = 0; this.t = rand(100); this.noseT = rand(2); this.flickT = rand(1, 5);
+    this.sphere = { c: new THREE.Vector3(), r: 0 }; this.ready = {}; this.clock = 0; this.last = ''; this.before = '';
+    this.tempo = rand(.9, 1.1);
+  }
+
+  kick(a, dir) {
+    this.wob = Math.min(1.2, this.wob + a);
+    if (dir) { this.jigV.x += dir.x * a * 1.1; this.jigV.z += dir.z * a * 1.1; } else this.jigV.y -= a * 1.2;
+  }
+  /* ぴょん：ちょっとしゃがんで、弧をえがいて、ぷるんと着地 */
+  hop(h, dist = 0, air = 0, to = null) {
+    if (this.jmp) return false;
+    this.jmp = { t: 0, wait: .15, air: air || .3 + Math.sqrt(h) * .34, h, dist, to, from: null, up: false };
+    return true;
+  }
+
+  animate(dt, o) {
+    this.t += dt;
+    const S = this.sp;
+    S.hy.t = clamp(o.hy, -.75, .75); S.hp.t = clamp(o.hp, -.45, .5); S.hr.t = o.hr; S.pitch.t = o.pitch;
+    S.sy.t = o.sy; S.mouth.t = o.mouth; S.eye.t = o.eye; S.reach.t = o.reach; S.pawL.t = o.pawL; S.pawR.t = o.pawR;
+
+    /* ジャンプ */
+    let stretch = 0;
+    const J = this.jmp;
+    if (J) {
+      J.t += dt;
+      if (J.t < J.wait) S.sy.t = .8;
+      else {
+        if (!J.up) { J.up = true; J.from = { x: this.x, z: this.z, y: this.perchY }; S.sy.v += 2.2; }
+        const u = clamp((J.t - J.wait) / J.air, 0, 1);
+        if (J.to) {
+          const t = J.to; const ux = smooth(0, 1, u);
+          this.x = lerp(J.from.x, t.x, ux); this.z = lerp(J.from.z, t.z, ux); this.perchY = lerp(J.from.y, t.y, u);
+        } else {
+          const d = J.dist * dt / J.air * (J.t - dt < J.wait ? 0 : 1);
+          this.x += Math.sin(this.yaw) * d; this.z += Math.cos(this.yaw) * d;
+        }
+        this.lift = 4 * J.h * u * (1 - u);
+        stretch = (Math.abs(u - .5) * 2) * .06;
+        if (u >= 1) { this.lift = 0; this.jmp = null; S.sy.v -= 2.6 + J.h * 1.6; this.kick(.3 + J.h * .5); this.onLand?.(this, J.h); }
+      }
+    }
+
+    /* とことこ歩き（run が大きいほど、体ごと弾む走りになる） */
+    this.runK = damp(this.runK, o.run, 6, dt);
+    this.gaitAmp = damp(this.gaitAmp, this.walk > .02 && !this.jmp ? 1 : 0, 7, dt);
+    const prev = this.gait;
+    if (this.gaitAmp > .03) this.gait += dt * (6 + this.walk * 3.2) * this.tempo / Math.sqrt(this.size);
+    const gs = Math.sin(this.gait), R = this.runK;
+    const adv = this.walk * (.7 + .6 * Math.abs(gs)) * dt;
+    this.x += Math.sin(this.yaw) * adv; this.z += Math.cos(this.yaw) * adv;
+    if (this.gaitAmp > .5 && Math.floor(prev / Math.PI) !== Math.floor(this.gait / Math.PI)) { this.kick(.07 + R * .16); this.onStep?.(this); }
+    const bounce = Math.abs(Math.sin(this.gait)) * this.gaitAmp * (.04 + R * .2);
+
+    /* ころん：起き上がりこぼし */
+    const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n, before = this.roll;
+    for (let i = 0; i < n; i++) {
+      let acc;
+      if (this.rollDrive) acc = (this.rollDrive - this.rollV) * 4.2 - Math.sin(this.roll) * 3.2;
+      else { const d = wrapA(this.roll - this.rollGoal); acc = -Math.sin(d) * 9 - this.rollV * (1.5 + 1.8 * Math.max(0, Math.cos(d))); }
+      this.rollV += acc * h; this.roll += this.rollV * h;
+    }
+    const dr = this.roll - before;
+    this.x -= Math.cos(this.yaw) * dr * .9 * this.size; this.z += Math.sin(this.yaw) * dr * .9 * this.size;
+    if (Math.abs(this.rollV) > .6) this.wob = Math.max(this.wob, Math.min(.55, Math.abs(this.rollV) * .14));
+    if (Math.abs(before) < 1.25 && Math.abs(this.roll) >= 1.25) { this.kick(.35); this.onThud?.(this); }
+
+    this.x += this.vx * dt; this.z += this.vz * dt;
+    const fr = Math.exp(-dt * 4.5); this.vx *= fr; this.vz *= fr;
+    this.yaw = wrapA(this.yaw + this.yawV * dt);
+    for (const k in S) S[k].step(dt);
+
+    /* おなかのばね */
+    const vx = Math.sin(this.yaw) * adv / Math.max(dt, 1e-3) - Math.cos(this.yaw) * this.rollV * .5, vz = Math.cos(this.yaw) * adv / Math.max(dt, 1e-3) + Math.sin(this.yaw) * this.rollV * .5;
+    const ax = clamp((vx - this.pvx) / dt, -12, 12), az = clamp((vz - this.pvz) / dt, -12, 12); this.pvx = vx; this.pvz = vz;
+    const c = Math.cos(this.yaw), sn = Math.sin(this.yaw), lx = ax * c - az * sn, lz = ax * sn + az * c;
+    for (let i = 0; i < n; i++) {
+      const j = this.jig, v = this.jigV;
+      v.x += (-j.x * 120 - v.x * 5 - lx * .22) * h; v.y += (-j.y * 140 - v.y * 5.5) * h; v.z += (-j.z * 120 - v.z * 5 - lz * .22) * h;
+      j.addScaledVector(v, h); j.clampLength(0, .12);
+    }
+    this.wob *= Math.exp(-dt * 2.3);
+    this.wobPh += dt * 15 / Math.sqrt(this.size);
+    this.breath += dt * this.breathRate * o.breathK;
+
+    /* 体ぶるぶる */
+    const shake = o.shake * Math.sin(this.t * 27);
+
+    /* 目とまばたき */
+    this.blinkT -= dt;
+    if (this.blinkT <= 0) { this.blink = .16; this.blinkT = rand(1.8, 6); if (Math.random() < .18) this.blinkT = .3; }
+    this.blink = Math.max(0, this.blink - dt);
+    let open = clamp(S.eye.x, 0, 1.12);
+    if (this.blink > 0) open *= Math.abs(this.blink - .08) / .08;
+
+    /* 耳：片耳ぴくっ、ときどき */
+    this.flickT -= dt;
+    if (this.flickT <= 0) { this.flickT = rand(1.5, 7); const e = pick(this.ears); e.out.v += rand(1.6, 3.6); if (Math.random() < .35) e.back.v -= 2.5; }
+
+    /* 姿勢 */
+    const r = this.roll, cr = Math.cos(r), sr = Math.sin(r);
+    const sup = Math.hypot(BODY.r[0] * sr, (cr > 0 ? BODY.rb : BODY.r[1]) * cr) + FOOT_GAP * Math.max(0, cr);
+    const wad = Math.sin(this.gait) * this.gaitAmp;
+    this.rollG.position.y = sup + bounce - Math.max(0, S.pitch.x) * .12;
+    this.rollG.rotation.z = r + wad * .055 * (1 - R);
+    this.pitchG.rotation.x = S.pitch.x + this.gaitAmp * (.03 + R * .1 * Math.sin(this.gait * 2)) - (J && J.up ? .1 * (1 - 2 * clamp((J.t - J.wait) / J.air, 0, 1)) : 0);
+    this.body.rotation.set(0, S.hy.x * .34 + wad * .035 + shake * .22, S.hr.x * .55 + shake * .06, 'YZX');
+    const sy = clamp(S.sy.x + stretch, .72, 1.22), sx = 1 / Math.sqrt(sy);
+    this.root.scale.set(this.size * sx, this.size * sy, this.size * sx);
+    this.root.position.set(this.x, (this.lift + this.perchY), this.z); this.root.rotation.y = this.yaw;
+
+    const U = this.U;
+    const br = Math.sin(this.breath) * .011 * (o.breathK < .7 ? 2.2 : 1);
+    U.uBody.value.set(br, this.wob + o.shake * .35, this.wobPh, 0);
+    U.uJig.value.copy(this.jig);
+    U.uCenter.value.set(this.x, 0, this.z);
+    U.uRuffle.value = clamp(Math.max(this.wob * .5, this.gaitAmp * (.15 + R * .6), o.shake, this.lift), 0, 1);
+
+    /* 耳 */
+    const rollK = clamp(Math.abs(sr) + (cr < 0 ? 1 : 0), 0, 1);
+    const airK = J && J.up ? clamp(1 - 2 * (J.t - J.wait) / J.air, -1, 1) : 0;
+    for (const e of this.ears) {
+      const E = e.s < 0 ? o.earL : o.earR;
+      e.back.t = (E ? E[0] : 0) + airK * .35 + this.gaitAmp * (.1 + R * .65) * (.8 + .35 * Math.abs(gs)) - rollK * .1;
+      e.out.t = (E ? E[1] : 0) + e.lean + this.gaitAmp * (.06 + R * .2) * Math.abs(gs) - airK * .45 * Math.sign(airK) + rollK * .25 + shake * .7 * e.s + Math.sin(this.t * .7 + e.s) * .012;
+      e.back.step(dt); e.out.step(dt);
+      const t = new THREE.Matrix4().makeTranslation(-e.pivot.x, -e.pivot.y, -e.pivot.z);
+      e.m.makeRotationFromEuler(new THREE.Euler(clamp(e.back.x * .45, -.3, .42), 0, -e.s * clamp(e.out.x * .38, -.14, .40), 'XZY'));
+      e.m.multiply(new THREE.Matrix4().makeScale(e.wid, e.len, e.wid)).multiply(t).multiply(e.rest);
+      e.m.premultiply(t.makeTranslation(e.pivot.x, e.pivot.y, e.pivot.z));
+    }
+    /* しっぽ：振る速さと大きさ、急に止まると少し行きすぎる */
+    const T = this.tail;
+    T.amp = damp(T.amp, o.wag, 5, dt); T.f = damp(T.f, o.wagF, 4, dt);
+    T.ph += dt * T.f * this.tempo;
+    T.ang.t = 0; T.ang.v += (lx * .55 - this.yawV * .9) * dt * 3; T.ang.step(dt);
+    T.lift.t = o.tailUp; T.lift.v += (-lz * .25) * dt * 3; T.lift.step(dt);
+    const wagA = T.base * T.side + Math.sin(T.ph) * T.amp * .30 + clamp(T.ang.x * .6, -.45, .45);
+    T.m.makeTranslation(0, .9, -.1)
+      .multiply(new THREE.Matrix4().makeRotationY(wagA))
+      .multiply(new THREE.Matrix4().makeRotationAxis(_p.set(0, 0, T.side), clamp(T.lift.x * .7, -.3, .4)))
+      .multiply(new THREE.Matrix4().makeScale(T.k, T.k, T.k))
+      .multiply(new THREE.Matrix4().makeTranslation(0, -.9, .1))
+      .multiply(T.rest);
+    /* 前足：ふだんは床。伸びでは前へ、ちょんと上げるとき、足をばたばた */
+    const reach = clamp(S.reach.x, 0, 1.1);
+    for (const a of this.paws) {
+      const up = clamp((a.s < 0 ? S.pawL.x : S.pawR.x), -.2, 1.1);
+      const ph = this.gait + (a.s > 0 ? Math.PI : 0), step = Math.max(0, Math.sin(ph)) * this.gaitAmp;
+      const wig = o.kickFeet * Math.sin(this.t * 10 + a.s * 1.3);
+      const x = a.S.c[0] * (1 - .25 * up), z = a.S.c[2] + up * .55 + reach * .5 + Math.cos(ph) * (.14 + R * .1) * this.gaitAmp + wig * .08;
+      const y = a.S.c[1] + up * .46 + step * (.09 + R * .06) + reach * .02 + Math.max(0, wig) * .1 + Math.sin(Math.max(0, S.pitch.x)) * z * .92;   // 前かがみでも床にもぐらない
+      a.m.makeRotationX(-up * .8 - step * .35 - S.pitch.x * reach + wig * .35).scale(_p.set(1, 1, 1 + reach * .9)).setPosition(x, y, z);
+    }
+    /* 後ろ足 */
+    for (const f of this.hinds) {
+      const ph = this.gait + (f.s > 0 ? 0 : Math.PI), up = Math.max(0, Math.sin(ph)) * this.gaitAmp;
+      const air = J && J.up ? Math.sin(Math.PI * clamp((J.t - J.wait) / J.air, 0, 1)) : 0;
+      const wig = o.kickFeet * Math.sin(this.t * 11 + f.s * 1.6 + 2);
+      f.m.makeRotationX(-up * .35 + air * .5 + wig * .4).setPosition(f.S.c[0], f.S.c[1] + up * (.1 + R * .08) - air * .02 + Math.max(0, wig) * .1, f.S.c[2] + Math.cos(ph) * (.13 + R * .1) * this.gaitAmp - air * .12);
+    }
+
+    /* 顔：顔を向けるぶんだけ、体の表面をすべる */
+    const hy = S.hy.x * .5, hp = S.hp.x, fur = U.uFur.value;
+    const deform = p => {
+      const b = br * Math.exp(-(((p.y - .8) / .9) ** 2)); p.x *= 1 + b * .7; p.z *= 1 + b; p.y += b * .25 * p.y;
+      const a = U.uBody.value.y, ph = this.wobPh;
+      p.x *= 1 + a * .06 * Math.sin(ph - p.y * 3.2); p.z *= 1 + a * .05 * Math.sin(ph * 1.13 - p.y * 2.7 + 1.4); p.y *= 1 + a * .035 * Math.sin(ph * 1.21 + p.x * 2.4);
+      return p.addScaledVector(this.jig, (1 - smooth(.55, 2.0, p.y)) * smooth(0, .45, p.y));
+    };
+    const sn2 = o.sniff > 0 ? o.sniff : (() => { this.noseT -= dt; if (this.noseT < -.7) this.noseT = rand(1.2, 5); return this.noseT < 0 ? .7 : 0; })();
+    const twitch = sn2 * Math.sin(this.t * 24);
+    for (const e of this.eyes) {
+      facePoint(e.s * this.eyeX, this.face.eyeY, fur * .34, hy, hp, e.g.position, _n);
+      _n.x *= .6; _n.y *= .6; e.g.quaternion.setFromUnitVectors(_Z, _n.normalize()); deform(e.g.position);
+      (e.s < 0 ? U.uEye0 : U.uEye1).value.copy(e.g.position); if (open <= .16) (e.s < 0 ? U.uEye0 : U.uEye1).value.y = -9;   // 閉じた目の上は、毛でうめる
+      e.open.visible = open > .16; e.lid.visible = open <= .16; e.open.scale.y = clamp(open, .16, 1.12);
+    }
+    facePoint(0, this.face.noseY + twitch * .007, fur * .6, hy, hp, this.nose.position, _n);
+    this.nose.quaternion.setFromUnitVectors(_Z, _n); deform(this.nose.position); U.uNose.value.copy(this.nose.position);
+    this.nose.scale.set(1 + twitch * .07, 1 - twitch * .1, 1);
+    facePoint(0, this.face.mouthY, fur * .42, hy, hp, this.lips.position, _n);
+    this.lips.quaternion.setFromUnitVectors(_Z, _n); deform(this.lips.position); U.uMouth.value.copy(this.lips.position);
+    const mo = clamp(S.mouth.x, 0, 1.2);
+    this.mouthO.visible = mo > .08;
+    if (this.mouthO.visible) {
+      facePoint(0, this.face.mouthY - .046 - mo * .012, fur * .65, hy, hp, this.mouthO.position, _n); this.mouthO.quaternion.setFromUnitVectors(_Z, _n); deform(this.mouthO.position);
+      this.mouthO.scale.set(.5 + mo * .6, mo, 1); this.tongue.visible = mo > .25;
+    }
+
+    this.root.updateMatrixWorld(true);
+    this.sphere.c.set(0, .92, 0).applyMatrix4(this.body.matrixWorld); this.sphere.r = 1.10 * this.size;
+  }
+  /* 遠いほど毛の層と本数を減らす（px は画面上の体の高さ） */
+  lod(px, q) {
+    const ppu = px / (this.size * 2.3);       // 世界の長さ1が、画面で何画素か
+    const max = Math.max(2, Math.round(SHELLS * q.shell));
+    const keep = px > 420 ? max : px > 180 ? Math.ceil(max * .7) : px > 70 ? 3 : 1;
+    this.hairK = q.hair * (px > 700 ? 1 : px > 420 ? .75 : px > 250 ? .5 : px > 120 ? .3 : .12);
+    this.U.uWidth.value = Math.max((LITE ? .0052 : .0038) * clamp(1 / Math.sqrt(Math.max(.12, this.hairK)), 1, 2.2), .45 / Math.max(20, ppu) / this.size);
+    for (const h of this.hairs) h.visible = this.hairK > 0;
+    if (keep === this.keep) return; this.keep = keep;
+    for (const list of this.shells) for (let i = 1; i <= SHELLS; i++) {
+      const k = Math.round(i * keep / SHELLS);
+      list[i].visible = k !== Math.round((i - 1) * keep / SHELLS);
+    }
+  }
+}
+
+/* ================= 床：影とかすかな起伏の陰だけを描く。背景と同じ白なので、地平線ができない ================= */
+const NB = 8;
+const floorU = { uFoot: { value: new Array(NB).fill(1) }, uB: { value: Array.from({ length: NB }, () => new THREE.Vector4()) }, uY: { value: new Array(NB).fill(0) }, uYaw: { value: 0 } };
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShaderMaterial({
+  uniforms: floorU, transparent: true, depthWrite: false,
+  vertexShader: `varying vec3 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `
+    uniform vec4 uB[${NB}]; uniform float uY[${NB}], uFoot[${NB}], uYaw; varying vec3 vP;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+    void main(){
+      vec2 p = vP.xz;
+      float vis = 1.;
+      vec2 away = vec2(-cos(uYaw) * .55 - sin(uYaw) * .45, sin(uYaw) * .55 - cos(uYaw) * .45);   // 右上の光の反対がわ
+      for (int i = 0; i < ${NB}; i++) {
+        float s = uB[i].z; if (s <= 0.) continue;
+        vec2 d = (p - uB[i].xy) / s;
+        if (dot(d, d) > 14.) continue;
+        float up = uB[i].w, fade = 1. / (1. + up * 2.2), spread = 1. + up * .35;
+        float rho = length(d / vec2(1.08, .96)) / spread;
+        vis *= 1. - fade * .24 * exp(-max(rho - .48, 0.) * 6.);
+        vis *= 1. - fade * fade * .10 * exp(-rho * rho * 4.);
+        vec2 ft = vec2(cos(uY[i]), -sin(uY[i])), fw = vec2(sin(uY[i]), cos(uY[i]));
+        for (int k = -1; k <= 1; k += 2) { vec2 e = d - (ft * float(k) * .56 + fw * .40); vis *= 1. - fade * fade * uFoot[i] * .16 * exp(-dot(e, e) * 28.); }
+        vis *= 1. - fade * .09 * (1. - smoothstep(.35, 1.8, length(d - away) / spread));
+      }
+      /* ゆるい起伏の陰（遠くの方だけ、ごくうすく） */
+      float r = length(p), far = smoothstep(4., 11., r) * (1. - smoothstep(30., 80., r));
+      float bump = smoothstep(.45, .85, vn(p * .15) * .7 + vn(p * .41 + 7.) * .3);
+      float a = 1. - vis * (1. - bump * far * .02);
+      if (a < .002) discard;
+      gl_FragColor = vec4(.50, .43, .41, a);
+    }`,
+}));
+floor.rotation.x = -Math.PI / 2; floor.renderOrder = -2; floor.frustumCulled = false; scene.add(floor);
+function updateFloor(flock) {
+  flock.forEach((s, i) => { floorU.uB.value[i].set(s.x, s.z, s.size, s.lift + s.perchY); floorU.uY.value[i] = s.yaw; floorU.uFoot.value[i] = Math.max(0, 1 - Math.abs(Math.sin(s.roll / 2)) * 4); });
+}
+
+/* ================= 背景：白から、上の方だけ淡いグレーへ。はじめの構図ではまっ白 ================= */
+const skyU = { uK: { value: 0 } };
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: skyU, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vU; void main(){ vU = position.xy; gl_Position = vec4(position.xy, 1., 1.); }`,
+  fragmentShader: `uniform float uK; varying vec2 vU; void main(){
+    float g = smoothstep(-.15, 1.0, vU.y) * .9 + smoothstep(.55, 1.5, length(vU * vec2(.9, 1.))) * .45;
+    vec3 c = mix(vec3(.996), vec3(.905, .908, .914), clamp(g, 0., 1.) * uK);
+    gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.98, 78.23))) * 43758.5) - .5) / 255., 1.); }`,
+}));
+sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+
+/* ================= 行動：一匹ずつ、重みつきの気まぐれ ================= */
+const HOME_R = innerWidth < innerHeight ? 5.8 : 7.6;   // 縦長の画面では、少しだけ近くで暮らす
+const LABEL = { rest: 'おすわり', stare: 'じーっ', look: 'きょろきょろ', walk: 'とことこ', hop: 'ぴょんぴょん', run: 'いっしょうけんめい はしる', sniff: 'くんくん', wag: 'しっぽ ぱたぱた',
+  tilt: 'こてん？', stretch: 'のびー', shake: 'ぶるぶる', sleep: 'すやすや', roll: 'ごろん', visit: 'あいに いく', nose: 'はなで ごあいさつ', greeted: 'ごあいさつ',
+  paw: 'ちょん', pawed: 'ちょんされた', beside: 'となりに すわる', cuddle: 'ぴったり', follow: 'ついていく', chase: 'おいかけっこ', flee: 'にげろー', copy: 'まねっこ',
+  alone: 'ひとりで のんびり', sway: 'つられて ゆらゆら', climb: 'よりかかり', under: 'まくら', dash: 'とつぜん ダッシュ', gaze: 'みんなで おなじほう', meet: 'はなと はなを ぴとっ', dango: 'もふもふだんご', drum: 'はらつづみ ぽんぽこ', pounce: 'ぴょーんと ダイブ', ring: 'ぐるぐる', statue: 'うごかない' };
+const flock = [];
+const neighbors = (s, r) => flock.filter(o => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < r);
+const angTo = (s, x, z) => wrapA(Math.atan2(x - s.x, z - s.z) - s.yaw);
+const distTo = (s, o) => Math.hypot(o.x - s.x, o.z - s.z);
+const reachOf = (a, b) => (a.size + b.size) * 1.1;
+const AWAKE = ['rest', 'look', 'walk', 'hop', 'sniff', 'wag', 'tilt', 'stare', 'alone'];
+/* 2匹の相性（0〜1.6）。組ごとに決まっていて、仲良しはよく寄る */
+const BONDS = {};
+const bond = (a, b) => BONDS[a.def.id + ':' + b.def.id] ?? BONDS[b.def.id + ':' + a.def.id] ?? .5;
+const asleep = s => s.st.name === 'sleep' || ((s.st.name === 'cuddle' || s.st.name === 'dango') && s.m.down);
+function turnTo(s, d, max = 2.2) { s.yawV = clamp(d * 2.2, -max, max); }
+function pickTarget(s, r = HOME_R * .8) {
+  for (let i = 0; i < 12; i++) {
+    const a = rand(Math.PI * 2), d = Math.sqrt(Math.random()) * r, x = Math.sin(a) * d, z = Math.cos(a) * d;
+    if (flock.every(o => o === s || Math.hypot(o.x - x, o.z - z) > 2.3)) return { x, z };
+  }
+  return { x: rand(-3, 3), z: rand(-3, 3) };
+}
+/* 相性の重みで相手をえらぶ */
+function friendOf(s, list) {
+  let sum = 0; const w = list.map(o => { const v = bond(s, o) ** 2 + .02; sum += v; return v; });
+  let r = Math.random() * sum;
+  for (let i = 0; i < list.length; i++) if ((r -= w[i]) <= 0) return list[i];
+  return list[0];
+}
+/* 行き先へ歩く。着いたら true */
+function walkTo(s, o, x, z, speed, near = .6) {
+  const d = angTo(s, x, z), dist = Math.hypot(x - s.x, z - s.z);
+  if (dist < near) return true;
+  turnTo(s, d, speed > 1.5 ? 3.6 : 2); s.walk = Math.abs(d) < .9 ? speed : speed * .25; o.hy = clamp(d * .6, -.5, .5);
+  o.wag = Math.max(o.wag, .35); o.wagF = 8;
+  return false;
+}
+const finish = (s, extra = 0) => { s.st.dur = Math.min(s.st.dur, s.st.t + extra); };
+const sideOf = (s, t) => Math.cos(s.yaw) * (t.x - s.x) - Math.sin(s.yaw) * (t.z - s.z) > 0 ? 1 : -1;
+
+/* 目を閉じて眠るときの共通の姿 */
+function sleepy(s, o, k, t) {
+  o.eye = 1 - smooth(.4, 1.6, t); o.breathK = .46; o.sniff = .0001; o.wag = 0;
+  o.earL = o.earR = [-.12 * k, .1 * k];
+  s.m.tw = (s.m.tw ?? rand(3, 8)) - 1 / 60;
+  if (s.m.tw <= 0 && t > 3) { s.m.tw = rand(4, 11); const r = Math.random(); if (r < .4) pick(s.ears).out.v += 3; else if (r < .7) s.tail.ang.v += rand(-1.5, 1.5); else s.kick(.12); }
+}
+
+/* 重み w(s)、長さ dur、休み時間 cd */
+const ACT = {
+  rest:   { w: () => 1.8, dur: [4, 9], cd: 2,
+            enter(s) { s.m.k = rand(6); },
+            run(s, o) { const t = s.st.t; if (s.m.still) return; const k = smooth(0, 1, t); o.pitch = -.09 * k; o.sy = 1 - .02 * k; o.pawL = o.pawR = .08 * k;
+              o.hy = Math.sin(t * .5 + s.m.k) * .12; o.wag = .2 + .25 * smooth(.2, .8, Math.sin(t * .7 + s.m.k)); o.wagF = 5; } },
+  stare:  { w: s => .7 * s.per.calm, dur: [4, 9], cd: 14,
+            enter(s) { s.m.y = rand(-.6, .6); s.m.p = rand(-.25, .05); },
+            run(s, o) { const t = s.st.t; o.hy = s.m.y * smooth(0, .8, t); o.hp = s.m.p; o.eye = 1.08; o.pitch = -.08; o.earL = o.earR = [0, .14 * smooth(.3, .9, t)]; if (t > s.st.dur - 1.6) o.hr = .35; } },
+  look:   { w: s => 1.6 * s.per.curious, dur: [4, 8], cd: 6,
+            enter(s) { s.m.next = 0; },
+            run(s, o, dt) { const m = s.m; m.next -= dt; if (m.next <= 0) { m.next = rand(.6, 1.9); m.hy = rand(-.75, .75); m.hp = rand(-.22, .18); m.hr = rand(-.14, .14); m.ear = Math.random(); }
+              o.hy = m.hy || 0; o.hp = m.hp || 0; o.hr = m.hr || 0; o.wag = .25;
+              if (m.ear < .25) o.earL = [0, .22]; else if (m.ear < .5) o.earR = [0, .22]; else if (m.ear < .7) { o.earL = o.earR = [-.15, .2]; o.sy = 1.04; } } },
+  walk:   { w: s => 1.9 * s.per.energy * (Math.hypot(s.x, s.z) > HOME_R ? 2.5 : 1), dur: [6, 13], cd: 4,
+            enter(s) { s.m.p = pickTarget(s); s.m.pause = rand(1.8, 4); s.m.stop = 0; s.m.v = rand(.55, .85) * s.per.energy; },
+            run(s, o, dt) { const m = s.m; if (m.stop > 0) { m.stop -= dt; o.hy = m.ly; o.hr = m.lr; if (m.stop <= 0 && Math.random() < .4) m.p = pickTarget(s); return; }   // 立ち止まって、気が変わる
+              m.pause -= dt; if (m.pause <= 0) { m.pause = rand(2, 4.5); m.stop = rand(.7, 1.7); m.ly = rand(-.6, .6); m.lr = Math.random() < .25 ? rand(-.3, .3) : 0; }
+              if (walkTo(s, o, m.p.x, m.p.z, m.v)) finish(s); } },
+  hop:    { w: s => .9 * s.per.energy * s.per.bouncy, dur: [4, 8], cd: 9,
+            enter(s, a) { s.m.wait = a?.wait ?? .2; s.m.n = 2 + (Math.random() * 4 | 0); s.m.fwd = Math.random() < .55 ? rand(.35, .8) : 0; s.m.h = rand(.22, .5); if (!a?.chain) spread(s); },
+            run(s, o, dt) { const m = s.m; m.wait -= dt; o.wag = .9; o.wagF = 13;
+              if (!s.jmp && m.wait <= 0) { if (m.n > 0) { if (m.fwd && Math.hypot(s.x, s.z) > HOME_R) s.yaw = Math.atan2(-s.x, -s.z); s.hop(m.h * (Math.random() * .4 + .8), m.fwd); m.n--; m.wait = .06; } else finish(s, .8); }
+              if (s.jmp) { o.mouth = .5; } } },
+  run:    { w: s => .75 * s.per.energy * s.per.energy, dur: [9, 12], cd: 16,
+            enter(s, a) { s.m.p = pickTarget(s); s.m.n = a?.n ?? (1 + (Math.random() * 2.4 | 0)); s.m.stop = -1; },
+            run(s, o) { const m = s.m;
+              if (m.stop < 0) { o.run = 1; o.mouth = .75; o.wag = .5; o.wagF = 12; o.tailUp = .3;
+                if (walkTo(s, o, m.p.x, m.p.z, 2.4 * Math.sqrt(s.per.energy), .9) || s.st.t > s.st.dur - 3) { if (--m.n > 0 && s.st.t < s.st.dur - 4) m.p = pickTarget(s); else { m.stop = s.st.t; s.onSkid?.(s); s.vx += Math.sin(s.yaw) * 1.6; s.vz += Math.cos(s.yaw) * 1.6; s.kick(.5); } } }
+              else { const t = s.st.t - m.stop; o.pitch = t < .45 ? -.3 : -.09; o.sy = t < .45 ? .9 : .98; o.mouth = t > .7 && t < 2.4 ? .45 + Math.sin(t * 11) * .12 : 0; o.pawL = o.pawR = .08; o.hy = t > 1.6 ? .35 * Math.sin((t - 1.6) * 1.4) : 0;   // 何事もなかったように座る
+                if (t > 3.6) finish(s); } } },
+  sniff:  { w: s => 1.3 * s.per.curious, dur: [5, 9], cd: 9,
+            enter(s) { s.m.p = pickTarget(s, HOME_R * .5); s.m.spot = 0; },
+            run(s, o, dt) { const t = s.st.t, stop = (t % 3.6) < 2.0; o.pitch = stop ? .27 : .14; o.hp = stop ? .42 + Math.sin(t * 9) * .035 : .26; o.sniff = 1; o.sy = .96; o.earL = o.earR = [.3, .06]; o.wag = .55; o.wagF = 9; o.tailUp = .25;
+              if (stop) { o.hy = Math.sin(t * 2.3) * .22; if (Math.floor(t * 1.7) !== s.m.n) { s.m.n = Math.floor(t * 1.7); s.onSniff?.(s); } }
+              else if (walkTo(s, o, s.m.p.x, s.m.p.z, .35)) s.m.p = pickTarget(s, HOME_R * .5); } },
+  wag:    { w: s => .8 * s.per.social, dur: [3, 6], cd: 10,
+            enter(s) { s.m.o = neighbors(s, 5)[0]; },
+            run(s, o) { const t = s.st.t; o.wag = 1.2; o.wagF = 15; o.mouth = .5 + Math.sin(t * 10) * .08; o.tailUp = .25; o.sy = 1 + Math.sin(t * 7.5) * .025; o.pitch = -.06;
+              if (s.m.o) { const d = angTo(s, s.m.o.x, s.m.o.z); turnTo(s, d, 1.4); o.hy = clamp(d, -.6, .6); } } },
+  tilt:   { w: s => 1.0 * s.per.curious, dur: [4.2, 5.4], cd: 11,
+            enter(s, a) { s.m.d = pick([-1, 1]); s.m.wait = a?.wait ?? 0; },
+            run(s, o) { const t = s.st.t - s.m.wait; if (t < 0) return; const d = s.m.d;
+              o.hr = t < 1.7 ? d * .48 : t < 2.3 ? 0 : t < 4 ? -d * .48 : 0; o.eye = 1.1; o.pitch = -.07; o.earL = d > 0 ? [0, .28] : [0, 0]; o.earR = d > 0 ? [0, 0] : [0, .28]; o.wag = .15; } },
+  stretch:{ w: s => .55 * (s.last === 'sleep' || s.last === 'cuddle' || s.last === 'dango' ? 6 : 1), dur: [4.6, 5.6], cd: 18,
+            run(s, o) { const t = s.st.t, k = smooth(0, 1.3, t) * (1 - smooth(s.st.dur - 1.6, s.st.dur - .2, t));
+              o.reach = k; o.pitch = .34 * k; o.hp = -.3 * k; o.sy = 1 - .05 * k; o.eye = t > .8 && t < s.st.dur - 1.6 ? .05 : 1; o.tailUp = .5 * k; o.wag = .35; o.wagF = 4;
+              o.mouth = t > 1.3 && t < 2.8 ? .9 * smooth(1.3, 1.8, t) * (1 - smooth(2.4, 2.8, t)) : 0; o.earL = o.earR = [.5 * k, .1];
+              if (t > 1.4 && !s.m.y) { s.m.y = 1; s.onYawn?.(s); } } },
+  shake:  { w: s => .45 * (s.last === 'sleep' || s.last === 'roll' ? 4 : 1), dur: [2.2, 2.8], cd: 20,
+            run(s, o) { const t = s.st.t; o.shake = smooth(.15, .5, t) * (1 - smooth(1.2, 1.8, t)); o.eye = t < 1.7 ? .05 : 1; o.sy = .98;
+              if (t > .2 && !s.m.y) { s.m.y = 1; s.onShake?.(s); } } },
+  sleep:  { w: s => .8 * s.per.sleepy * (neighbors(s, 3.2).some(asleep) ? 2.2 : 1), dur: [18, 45], cd: 20,
+            enter(s, a) { const r = Math.random(); s.m.pose = a?.pose || (r < .45 ? 'curl' : r < .77 ? 'side' : 'belly'); s.m.d = a?.d || pick([-1, 1]); s.m.down = true; },
+            run(s, o, dt) { const t = s.st.t, k = smooth(0, 2.2, t), m = s.m; sleepy(s, o, k, t);
+              if (m.pose === 'curl') { o.sy = 1 - .13 * k; o.pitch = .12 * k; o.hp = .2 * k; o.hr = .14 * m.d * k; }
+              else if (m.pose === 'side') { if (t > 1) s.rollGoal = m.d * 1.34; o.sy = 1 - .06 * k; o.pawL = o.pawR = .15 * k; }
+              else { if (t > 1 && !m.tipped) { s.rollDrive = m.d * 3.0; if (m.d * s.roll > 2.0) m.tipped = true; } else { s.rollDrive = 0; if (m.tipped) s.rollGoal = m.d * 2.62; }
+                o.pawL = .42 * k + .06 * Math.sin(t * 1.3); o.pawR = .36 * k; o.mouth = .25 * k; if ((t % 9) > 7.6) o.kickFeet = .5; }
+              if (t > s.st.dur - 1.8) { s.rollDrive = 0; s.rollGoal = 0; o.eye = smooth(s.st.dur - 1.2, s.st.dur - .4, t) * .6; } },
+            exit(s) { s.rollDrive = 0; s.rollGoal = 0; s.sp.sy.v += 1.2; } },
+  roll:   { w: s => .7 * s.per.rolly, dur: [8, 15], cd: 22,
+            enter(s, a) { s.m.d = a?.d || pick([-1, 1]); s.m.up = rand(3.5, 7); s.m.over = a?.over ?? Math.random() < .35; },
+            run(s, o) { const t = s.st.t, d = s.m.d, m = s.m;
+              if (t < .8) { s.rollGoal = -d * .28; o.hy = d * .3; }
+              else if (t < m.up) {
+                o.mouth = .55; o.wag = .8; o.wagF = 11;
+                if (m.over) s.rollDrive = d * 2.7;          // そのまま、ころころ転がる
+                else if (!m.tipped) { s.rollDrive = d * 3.1; if (d * s.roll > 2.1) m.tipped = true; }
+                else { s.rollDrive = 0; s.rollGoal = d * 2.55; o.kickFeet = (t % 2.2) < 1.3 ? 1 : 0; o.pawL = .35 + Math.sin(t * 7) * .25; o.pawR = .35 - Math.sin(t * 7) * .25; o.eye = (t % 3) > 2 ? .05 : 1.1; }
+                if (Math.hypot(s.x, s.z) > HOME_R + .5) m.over = false; }
+              else { s.rollDrive = 0; const w = Math.atan2(Math.sin(s.roll), Math.cos(s.roll)); s.rollGoal = 0; if (Math.abs(w) < .18 && Math.abs(s.rollV) < .5) finish(s, .6); else if (Math.abs(w) > 1) o.kickFeet = 1; } },
+            exit(s) { s.rollDrive = 0; s.rollGoal = 0; } },
+  visit:  { w: s => neighbors(s, 10).length ? 1.6 * s.per.social : 0, dur: [8, 14], cd: 9,
+            enter(s) { const n = neighbors(s, 10).filter(o => !o.perch); s.m.o = n.length ? friendOf(s, n) : null; },
+            run(s, o) { const t = s.m.o; if (!t || t.perch) return finish(s);
+              const r = reachOf(s, t);
+              if (asleep(t) && distTo(s, t) < r + .5) return begin(s, 'cuddle', { o: t });
+              if (distTo(s, t) > r + .25) { walkTo(s, o, t.x, t.z, .8 * s.per.energy, r); o.sniff = distTo(s, t) < r + 1.2 ? 1 : 0; o.wag = .8; o.wagF = 12; return; }
+              const d = angTo(s, t.x, t.z); turnTo(s, d); o.wag = 1; o.wagF = 14;
+              if (Math.abs(d) < .25) {
+                const x = Math.random(), up = AWAKE.includes(t.st.name);
+                if (x < .24 && up) { begin(t, 'greeted', { o: s }); begin(s, 'nose', { o: t }); }
+                else if (x < .42 && up) { begin(t, 'pawed', { o: s }); begin(s, 'paw', { o: t }); }
+                else if (x < .60) begin(s, 'beside', { o: t });
+                else if (x < .72) begin(s, 'cuddle', { o: t });
+                else if (x < .88 && up) { begin(t, 'flee', { o: s }); begin(s, 'chase', { o: t }); }
+                else begin(s, 'follow', { o: t });
+              } } },
+  nose:   { w: () => 0, dur: [3, 4.5], cd: 0,
+            enter(s, a) { s.m.o = a.o; },
+            run(s, o) { const t = s.m.o, d = angTo(s, t.x, t.z), k = smooth(0, 1, s.st.t); turnTo(s, d); o.pitch = .12 * k; o.hp = .04 + Math.sin(s.st.t * 5.5) * .06; o.sniff = 1; o.hr = Math.sin(s.st.t * 2.4) * .14; o.wag = 1.1; o.wagF = 14; o.earL = o.earR = [-.1, .08]; if (distTo(s, t) > reachOf(s, t) * .94) s.walk = .2; } },
+  greeted:{ w: () => 0, dur: [3, 4.5], cd: 0,
+            enter(s, a) { s.m.o = a.o; },
+            run(s, o) { const t = s.m.o, d = angTo(s, t.x, t.z); turnTo(s, d, 1.8); o.hy = clamp(d, -.6, .6); o.sniff = smooth(.5, 1.2, s.st.t); o.hp = .03 - Math.sin(s.st.t * 4.3) * .05; o.eye = s.st.t > 2.2 ? .05 : 1.08; o.pitch = .1; o.wag = .9; o.wagF = 12; } },
+  paw:    { w: () => 0, dur: [3.2, 4.2], cd: 0,
+            enter(s, a) { s.m.o = a.o; s.m.side = pick([-1, 1]); },
+            run(s, o) { const t = s.m.o, d = angTo(s, t.x, t.z); turnTo(s, d, 2.5); const tap = s.st.t > .7 && s.st.t < 2.6 ? Math.max(0, Math.sin((s.st.t - .7) * 6.6)) : 0;
+              o[s.m.side < 0 ? 'pawL' : 'pawR'] = tap; o.pitch = -.05 + tap * .08; o.wag = 1; o.wagF = 13; o.mouth = .4; if (distTo(s, t) > reachOf(s, t) * .93) s.walk = .2;
+              if (tap > .9 && !s.m.hit) { s.m.hit = 1; const u = .25; t.kick(.4); t.vx += Math.sin(s.yaw) * u; t.vz += Math.cos(s.yaw) * u; s.onBump?.(s, .5); } if (tap < .2) s.m.hit = 0; } },
+  pawed:  { w: () => 0, dur: [3.4, 4.4], cd: 0,
+            enter(s, a) { s.m.o = a.o; },
+            run(s, o) { const t = s.m.o, d = angTo(s, t.x, t.z); turnTo(s, d, 1.8); o.hy = clamp(d, -.6, .6); const k = s.st.t; o.hr = k > 1.4 ? .3 : 0; o.wag = .8; o.wagF = 11;
+              if (k > 2.4) { o.pawR = Math.max(0, Math.sin((k - 2.4) * 6)) * .9; o.mouth = .45; } } },
+  beside: { w: () => 0, dur: [8, 16], cd: 0,
+            enter(s, a) { s.m.o = a.o; s.m.side = angTo(a.o, s.x, s.z) > 0 ? 1 : -1; },
+            run(s, o) { const t = s.m.o, r = reachOf(s, t) * .91, side = s.m.side;
+              const x = t.x + Math.cos(t.yaw) * side * r, z = t.z - Math.sin(t.yaw) * side * r;
+              if (!s.m.there) { if (walkTo(s, o, x, z, .7, .45) || s.st.t > 6) s.m.there = true; return; }
+              turnTo(s, wrapA(t.yaw - s.yaw), 1.8); o.pitch = -.08; o.sy = .98; o.hy = -side * .34 * smooth(.3, .6, Math.sin(s.st.t * .7)); o.hr = side * .12; o.wag = .5; o.wagF = 6; } },
+  cuddle: { w: () => 0, dur: [14, 34], cd: 0,
+            enter(s, a) { s.m.o = a.o; s.m.lean = a.lean || .4; },
+            run(s, o, dt) { const t = s.m.o, r = reachOf(s, t) * .86, dist = distTo(s, t), m = s.m;
+              if (!m.down) { if (dist > r + .12 && s.st.t < 8) { walkTo(s, o, t.x, t.z, .5, r); return; } m.down = true; m.at = s.st.t; m.d = sideOf(s, t); return; }
+              const tt = s.st.t - m.at, k = smooth(0, 2.2, tt);
+              if (tt > .8) s.rollGoal = -m.d * m.lean;
+              o.sy = 1 - .08 * k; o.hp = .1 * k; o.pitch = .05 * k; sleepy(s, o, k, tt - 1);
+              if (dist > 3.6) finish(s); },
+            exit(s) { s.rollGoal = 0; } },
+  follow: { w: () => 0, dur: [9, 16], cd: 0,
+            enter(s, a) { s.m.o = a.o; },
+            run(s, o) { const t = s.m.o, r = reachOf(s, t) * 1.03; if (t.perch || asleep(t)) return finish(s);
+              if (distTo(s, t) > r) { walkTo(s, o, t.x, t.z, (distTo(s, t) > r + 2 ? 1.6 : .9) * s.per.energy, r); if (distTo(s, t) > r + 2) o.run = .7; }
+              else { turnTo(s, angTo(s, t.x, t.z), 1.4); o.hp = -.06; o.sniff = 1; o.wag = .7; o.wagF = 10; } } },
+  chase:  { w: () => 0, dur: [8, 12], cd: 6,
+            enter(s, a) { s.m.o = a.o; },
+            run(s, o) { const t = s.m.o, r = reachOf(s, t); o.wag = .8; o.wagF = 13; o.mouth = .6;
+              if (s.st.t < .5) return;
+              if (distTo(s, t) > r) { o.run = 1; walkTo(s, o, t.x, t.z, 2.2 * Math.sqrt(s.per.energy), r); }
+              else { turnTo(s, angTo(s, t.x, t.z), 2); o.sy = .96; }
+              if (t.st.name !== 'flee' && s.st.t > 2) finish(s); } },
+  flee:   { w: () => 0, dur: [7, 10], cd: 6,
+            enter(s, a) { s.m.o = a.o; s.m.p = awayFrom(s, a.o); },
+            run(s, o) { o.run = 1; o.mouth = .6; o.wag = .7; o.wagF = 13; o.tailUp = .3;
+              if (walkTo(s, o, s.m.p.x, s.m.p.z, 2.3 * Math.sqrt(s.per.energy), 1)) s.m.p = awayFrom(s, s.m.o);
+              if (s.st.t > s.st.dur - .1) { s.onSkid?.(s); begin(s, 'rest'); } } },
+  copy:   { w: s => neighbors(s, 6).some(o => COPYABLE.includes(o.st.name)) ? 3 * s.per.mimic : 0, dur: [3, 5], cd: 8,
+            enter(s) { s.m.o = neighbors(s, 6).find(o => COPYABLE.includes(o.st.name)); },
+            run(s, o) { const t = s.m.o; if (!t) return finish(s); const d = angTo(s, t.x, t.z); turnTo(s, d, 2); o.hy = clamp(d, -.6, .6); o.wag = .4;
+              if (s.st.t > 1.3) { if (COPYABLE.includes(t.st.name)) begin(s, t.st.name, { chain: true }); else finish(s); } } },
+  alone:  { w: s => neighbors(s, 3.4).length ? 3.5 * s.per.loner : 0, dur: [8, 16], cd: 10,
+            enter(s) { let best = null, bd = -1; for (let i = 0; i < 10; i++) { const p = pickTarget(s); const d = Math.min(...flock.filter(o => o !== s).map(o => Math.hypot(o.x - p.x, o.z - p.z))); if (d > bd) { bd = d; best = p; } } s.m.p = best; },
+            run(s, o) { if (!s.m.there) { if (walkTo(s, o, s.m.p.x, s.m.p.z, .6)) s.m.there = true; return; } o.pitch = -.08; o.hy = Math.sin(s.st.t * .4) * .2; o.wag = .12; o.wagF = 3; o.eye = (s.st.t % 7) > 5 ? .05 : 1; } },
+  sway:   { w: () => 0, dur: [2.6, 3.2], cd: 0,
+            enter(s, a) { s.m.d = a.d; s.m.wait = a.wait || .3; },
+            run(s, o) { const t = s.st.t - s.m.wait; if (t < 0) return; if (!s.m.done) { s.m.done = true; s.rollV += s.m.d * 2.4; s.kick(.6); s.onBump?.(s, .6); } o.eye = t < .7 ? 1.12 : 1; o.pawL = o.pawR = t < 1 ? .4 : 0; } },
+};
+/* たぬきのはらつづみ、狐の雪もぐりジャンプ */
+Object.assign(ACT, {
+  drum:   { w: s => s.def.sp === 't' ? 1.1 * s.per.energy : 0, dur: [5, 7], cd: 18,
+            run(s, o) { const t = s.st.t, k = smooth(0, .8, t), on = t > 1 && t < s.st.dur - .9;
+              o.pitch = -.16 * k; o.wag = .5; o.wagF = 6;
+              if (on) { const w = Math.sin((t - 1) * 8.4); o.pawL = Math.max(0, w); o.pawR = Math.max(0, -w); o.eye = (t % 3) > 1.6 ? .05 : 1; o.mouth = .35; o.hr = Math.sin((t - 1) * 4.2) * .14;
+                const n = Math.floor((t - 1) * 8.4 / Math.PI + .5); if (n !== s.m.n) { s.m.n = n; s.kick(.16); s.onPon?.(s); } } } },
+  pounce: { w: s => s.def.sp === 'f' ? 1.0 * s.per.energy * s.per.curious : 0, dur: [5.6, 6.2], cd: 20,
+            run(s, o) { const t = s.st.t, m = s.m;
+              if (t < 1.7) { const k = smooth(0, .8, t); o.pitch = .24 * k; o.sy = 1 - .1 * k; o.hp = .12 * k; o.wag = 1; o.wagF = 9 + t * 4; o.earL = o.earR = [-.2, 0]; o.eye = 1.1; }
+              else if (!m.jumped) { m.jumped = true; if (Math.hypot(s.x, s.z) > HOME_R) s.yaw = Math.atan2(-s.x, -s.z); s.hop(1.05, 1.3, .66); }
+              else if (s.jmp) { o.mouth = .5; o.pitch = s.lift > .3 ? .2 : 0; }
+              else { m.at ??= t; const u = t - m.at; if (u < 1.2) { o.pitch = .34; o.hp = .42; o.sniff = 1; o.sy = .93; o.wag = .9; o.wagF = 12; } else { o.pitch = -.08; o.hr = .3; o.mouth = .3; } } } },
+});
+const COPYABLE = ['hop', 'tilt', 'stretch', 'shake', 'wag'];
+function awayFrom(s, o) {
+  let best = null, bv = -1e9;
+  for (let i = 0; i < 14; i++) { const p = pickTarget(s, HOME_R * .95), v = Math.hypot(p.x - o.x, p.z - o.z) - Math.hypot(p.x - s.x, p.z - s.z) * .35; if (v > bv) { bv = v; best = p; } }
+  return best;
+}
+/* 一匹が跳ねると、まわりの子もつられる（少しずつ遅れて） */
+function spread(s) {
+  for (const o of neighbors(s, 5.5)) if (AWAKE.includes(o.st.name) && !o.jmp && Math.random() < .3 * o.per.social) begin(o, 'hop', { chain: true, wait: rand(.5, 1.6) });
+}
+function begin(s, name, arg) {
+  const prev = s.st?.name;
+  if (prev && ACT[prev].exit) ACT[prev].exit(s);
+  if (prev) { s.ready[prev] = s.clock + ACT[prev].cd * rand(.7, 1.3); s.before = s.last; s.last = prev; }
+  const a = ACT[name];
+  s.st = { name, t: 0, dur: rand(a.dur[0], a.dur[1]) };
+  s.m = {};
+  a.enter?.(s, arg);
+}
+function choose(s) {
+  const list = []; let sum = 0;
+  for (const name in ACT) {
+    if ((s.ready[name] || 0) > s.clock || name === s.st.name) continue;
+    let w = ACT[name].w(s);
+    if (!w) continue;
+    if (name === s.last) w *= .3; else if (name === s.before) w *= .6;
+    const same = flock.filter(o => o !== s && o.st.name === name).length;   // みんな同じことをしない
+    w /= 1 + same * same * .7;
+    list.push([name, w]); sum += w;
+  }
+  let r = Math.random() * sum;
+  for (const [name, w] of list) if ((r -= w) <= 0) return name;
+  return 'rest';
+}
+function think(s, dt) {
+  const o = { hy: 0, hp: 0, hr: 0, pitch: 0, sy: 1, mouth: 0, eye: 1, sniff: 0, breathK: 1, pawL: 0, pawR: 0, reach: 0, kickFeet: 0, earL: null, earR: null, run: 0, wag: .15, wagF: 5, tailUp: 0, shake: 0 };
+  s.clock += dt; s.st.t += dt; s.walk = 0; s.yawV = 0;
+  ACT[s.st.name].run?.(s, o, dt);
+  if (s.st.t >= s.st.dur && !s.jmp && !s.perch) begin(s, choose(s));
+  return o;
+}
+
+/* 体どうし：球で重なりを測って、やわらかく押し返し、接する面でむにゅっとへこませる */
+const _cn = new THREE.Vector3();
+function collide(dt) {
+  for (const s of flock) s.dents = [];
+  for (let i = 0; i < flock.length; i++) for (let j = i + 1; j < flock.length; j++) {
+    const a = flock[i], b = flock[j];
+    if (a.perch || b.perch || Math.hypot(a.x - b.x, a.z - b.z) > (a.size + b.size) * 1.6) continue;
+    if (Math.abs(a.lift - b.lift) > .9) continue;
+    const p = a.sphere, q = b.sphere;
+    _cn.subVectors(q.c, p.c);
+    const d = _cn.length() || .001, over = p.r + q.r - d;
+    if (over < -.05) continue;
+    _cn.divideScalar(d);
+    const mid = _cn.dot(p.c) + (d + p.r - q.r) / 2;
+    a.dents.push({ over, n: [_cn.x, _cn.y, _cn.z, mid], s: [q.c.x, q.c.y, q.c.z, q.r * 1.06] });
+    b.dents.push({ over, n: [-_cn.x, -_cn.y, -_cn.z, -mid], s: [p.c.x, p.c.y, p.c.z, p.r * 1.06] });
+    const deep = over - (asleep(a) || asleep(b) ? .24 : .15) * Math.min(a.size, b.size);
+    if (deep <= 0) continue;
+    const l = Math.hypot(_cn.x, _cn.z) || 1, wx = _cn.x / l, wz = _cn.z / l;
+    const ma = a.size ** 3, mb = b.size ** 3, ka = mb / (ma + mb), kb = ma / (ma + mb), push = deep * (1 - Math.exp(-dt * 12));
+    a.x -= wx * push * ka; a.z -= wz * push * ka; b.x += wx * push * kb; b.z += wz * push * kb;
+    const rv = (a.pvx + a.vx - b.pvx - b.vx) * wx + (a.pvz + a.vz - b.pvz - b.vz) * wz;
+    if (rv > .4 && a.clock - (a.hitAt || -9) > .8) {
+      a.hitAt = a.clock; const imp = Math.min(.8, rv * .4);
+      a.kick(imp * kb, { x: -wx * .1, z: -wz * .1 }); b.kick(imp * ka * 1.4, { x: wx * .1, z: wz * .1 });
+      b.vx += wx * imp * kb; b.vz += wz * imp * kb; a.onBump?.(a, imp);
+    }
+  }
+  for (const s of flock) {
+    s.dents.sort((p, q) => q.over - p.over);
+    for (let i = 0; i < 4; i++) {
+      const d = s.dents[i];
+      if (d) { s.U.uDentP.value[i].fromArray(d.n); s.U.uDentS.value[i].fromArray(d.s); } else s.U.uDentS.value[i].w = 0;
+    }
+    const r = Math.hypot(s.x, s.z);   // 遠くへ行きすぎない
+    if (r > HOME_R + .8) { const k = (r - HOME_R - .8) / r * (1 - Math.exp(-dt * 1.6)); s.x -= s.x * k; s.z -= s.z * k; }
+  }
+}
+
+/* ================= 名物のもふもふだんごと、たまに起きるめずらしい出来事（同じものは続けない） ================= */
+const free = () => flock.filter(s => !s.jmp && !s.perch && !asleep(s) && s.st.name !== 'roll' && s.st.name !== 'dango' && Math.abs(wrapA(s.roll)) < .2);
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+const nearestPair = list => { let best = null, bd = 1e9; for (const a of list) for (const b of list) if (a !== b) { const d = distTo(a, b) - bond(a, b); if (d < bd) { bd = d; best = [a, b]; } } return best; };
+
+/* だんごの寝る場所：まず一匹、そのまわりへ次々にくっつく。毎回ちがう形になる */
+function dangoSlots(dogs, c) {
+  const placed = [];
+  for (const s of dogs) {
+    if (!placed.length) { placed.push({ x: c.x, z: c.z, r: s.size }); continue; }
+    let best = null, bd = 1e9;
+    for (let i = 0; i < 60; i++) {
+      const b = pick(placed), a = rand(Math.PI * 2), d = (b.r + s.size) * .93, x = b.x + Math.sin(a) * d, z = b.z + Math.cos(a) * d;
+      if (placed.some(p => Math.hypot(p.x - x, p.z - z) < (p.r + s.size) * .89)) continue;
+      const v = Math.hypot(x - c.x, z - c.z) + rand(.7); if (v < bd) { bd = v; best = { x, z, r: s.size }; }
+    }
+    placed.push(best || { x: c.x + rand(-4, 4), z: c.z + rand(-4, 4), r: s.size });
+  }
+  return placed;
+}
+
+Object.assign(ACT, {
+  dango:  { w: () => 0, dur: [60, 60], cd: 0,
+            enter(s, a) { s.m.p = a.p; s.m.c = a.c; s.m.wait = a.wait; s.m.total = a.total; s.st.dur = a.total + rand(0, 9); s.m.sleepK = rand(1); },
+            run(s, o, dt) { const m = s.m, t = s.st.t;
+              if (t < m.wait) { o.hy = clamp(angTo(s, m.c.x, m.c.z), -.6, .6); o.wag = .4; return; }
+              if (!m.there) { if (walkTo(s, o, m.p.x, m.p.z, .85 * Math.max(.8, s.per.energy), .3) || t > m.wait + 11) { m.there = true; m.at = t; } return; }
+              const tt = t - m.at, far = Math.hypot(m.c.x - s.x, m.c.z - s.z) > .5;
+              if (!m.down) {   // すわって向きを決めてから、体を寄せて寝る。顔は半分以上こちら向き
+                m.face ??= Math.random() < .65 ? cam.yaw + rand(-.9, .9) : Math.atan2(m.c.x - s.x, m.c.z - s.z) + rand(-1.6, 1.6);
+                turnTo(s, wrapA(m.face - s.yaw), 2.4); o.pitch = -.08; o.wag = .5; o.wagF = 7;
+                if (tt > 2.2) { m.down = true; m.at2 = t; const rel = angTo(s, m.c.x, m.c.z); m.side = far ? -Math.sin(rel) : rand(-.4, .4); m.front = far ? Math.cos(rel) : 0; } return; }
+              const u = t - m.at2, k = smooth(0, 2.4, u);
+              if (u > .6) s.rollGoal = m.side * (.3 + m.sleepK * .4);       // まん中の方へ、もたれる
+              { const dx = m.c.x - s.x, dz = m.c.z - s.z, d = Math.hypot(dx, dz), pull = Math.min(d, .16 * dt) / Math.max(d, .001); s.x += dx * pull; s.z += dz * pull; }   // ぎゅっと寄る
+              o.sy = 1 - .09 * k; o.hp = .08 * k; o.hr = (m.sleepK - .5) * .3 * k; sleepy(s, o, k, u - .6); o.pitch = .11 * m.front * k;
+              if (t > s.st.dur - 1.6) { s.rollGoal = 0; o.eye = .5; } },
+            exit(s) { s.rollGoal = 0; } },
+  climb:  { w: () => 0, dur: [40, 40], cd: 0,
+            enter(s, a) { s.m.o = a.o; s.m.phase = 0; s.m.k = 0; },
+            run(s, o, dt) {
+              const t = s.m.o, m = s.m;
+              if (m.phase === 0) { if (walkTo(s, o, t.x, t.z, .9, reachOf(s, t) * 1.04)) { const d = angTo(s, t.x, t.z); turnTo(s, d, 4); if (Math.abs(d) < .2) m.phase = 1; } if (s.st.t > 9) finish(s); }
+              else if (m.phase === 1) { s.hop(1.0, 0, .62, { x: t.x, z: t.z, y: t.size * 1.66 }); s.perch = t; m.phase = 2; }
+              else if (m.phase === 2) { if (!s.jmp) { m.phase = 3; m.k = 0; t.kick(.9); t.sp.sy.v -= 2.4; } }
+              else if (m.phase === 3) { m.k += dt; s.x = t.x; s.z = t.z; s.perchY = t.size * 1.64 * t.sp.sy.x; o.sy = .9; sleepy(s, o, smooth(0, 2, m.k), m.k); o.hr = .22;
+                if (m.k > 9) { const a = s.yaw + rand(-1.2, 1.2), r = reachOf(s, t) * 1.1; s.yaw = a; m.phase = 4; s.hop(.5, 0, .6, { x: t.x + Math.sin(a) * r, z: t.z + Math.cos(a) * r, y: 0 }); } }
+              else if (!s.jmp) { s.perch = null; s.perchY = 0; finish(s, .5); } },
+            exit(s) { s.perch = null; s.perchY = 0; } },
+  under:  { w: () => 0, dur: [40, 40], cd: 0,
+            enter(s, a) { s.m.o = a.o; },
+            run(s, o) { const t = s.m.o; if (t.st.name !== 'climb' && s.st.t > .5) return finish(s, .2); const on = t.m.phase === 3; o.eye = on ? (s.st.t % 6 > 3 ? .05 : 1.1) : 1; o.sy = on ? .9 : 1; o.earL = o.earR = on ? [-.2, .5] : null; o.hp = on ? .1 : 0; } },
+  gaze:   { w: () => 0, dur: [5.5, 7.5], cd: 0,
+            enter(s, a) { s.m.a = a.a; s.m.wait = rand(0, 1.2); },
+            run(s, o) { if (s.st.t < s.m.wait) return; const d = wrapA(s.m.a - s.yaw); turnTo(s, d, 2.6); o.hy = clamp(d, -.6, .6); if (Math.abs(d) < .2) { o.earL = o.earR = [0, .16]; o.sy = 1.04; o.hp = -.14; o.pitch = -.09; } } },
+  meet:   { w: () => 0, dur: [11, 13], cd: 0,
+            enter(s, a) { s.m.o = a.o; },
+            run(s, o) { const t = s.m.o, r = reachOf(s, t) * .93, d = angTo(s, t.x, t.z); o.wag = .8; o.wagF = 11;
+              if (!s.m.stop) { if (distTo(s, t) > r) walkTo(s, o, t.x, t.z, .6, r); else { turnTo(s, d, 3); if (Math.abs(d) < .15) s.m.stop = s.st.t; } return; }
+              const k = smooth(0, .8, s.st.t - s.m.stop); o.pitch = .16 * k; o.eye = 1 - smooth(.6, 1.2, s.st.t - s.m.stop); o.sniff = k < 1 ? 1 : .0001; if (s.st.t - s.m.stop > 5) finish(s); } },
+  statue: { w: () => 0, dur: [30, 45], cd: 0,
+            run(s, o) { o.pitch = -.1; o.sniff = .0001; o.wag = 0; o.eye = 1.05; o.breathK = .8; if (s.st.t > s.st.dur - 2) { o.hr = .4; } } },
+  ring:   { w: () => 0, dur: [16, 20], cd: 0,
+            enter(s, a) { s.m.c = a.c; s.m.a = a.a; s.m.r = a.r; },
+            run(s, o, dt) { const m = s.m, x = m.c.x + Math.sin(m.a) * m.r, z = m.c.z + Math.cos(m.a) * m.r;
+              if (Math.hypot(x - s.x, z - s.z) < 1.4) m.a += dt * .42; walkTo(s, o, m.c.x + Math.sin(m.a + .45) * m.r, m.c.z + Math.cos(m.a + .45) * m.r, .85, .1); o.hy *= .3; } },
+});
+
+const EVENTS = {
+  dango: (count) => {
+    let l = flock.filter(s => !s.perch && s.st.name !== 'dango'); if (l.length < 3) return false;
+    const r = Math.random(), n = count || (r < .35 ? 2 + (Math.random() * 2 | 0) : r < .65 ? 4 + (Math.random() * 2 | 0) : l.length);
+    const first = pick(l); l = [first, ...l.filter(s => s !== first).sort((a, b) => (bond(first, b) + rand(.5)) - (bond(first, a) + rand(.5)))].slice(0, n);
+    const c = { x: clamp(first.x * .5, -2.5, 2.5) + rand(-.8, .8), z: clamp(first.z * .5, -2.5, 2.5) + rand(-.8, .8) };
+    const slots = dangoSlots(l, c), total = rand(42, 60);
+    l.forEach((s, i) => { s.rollDrive = 0; s.rollGoal = 0; begin(s, 'dango', { p: slots[i], c, wait: i ? i * rand(1.1, 2.0) : 0, total: total + i }); });
+    return l; },
+  allRun: () => { const l = free(); if (l.length < 4) return false; l.forEach(s => begin(s, 'run', { n: 2 })); return l; },
+  lean: () => { const p = nearestPair(free()); if (!p) return false; let [a, b] = p; if (a.size > b.size) [a, b] = [b, a]; begin(b, 'sleep', { pose: 'curl' }); begin(a, 'cuddle', { o: b, lean: .7 }); return [a, b]; },
+  climb: () => { const p = nearestPair(free()); if (!p) return false; let [a, b] = p; if (a.size > b.size) [a, b] = [b, a]; begin(b, 'under', { o: a }); begin(a, 'climb', { o: b }); b.m.o = a; return [a, b]; },
+  statue: () => { const a = pick(free()); if (!a) return false; begin(a, 'statue'); return [a]; },
+  gaze: () => { const l = free(); if (l.length < 4) return false; const a = rand(-.7, .7); l.forEach(s => begin(s, 'gaze', { a })); return l; },
+  roll: () => { const a = pick(free()); if (!a) return false; begin(a, 'roll', { over: true }); return [a]; },
+  tilt: () => { const l = shuffle(free()).slice(0, 5); if (l.length < 3) return false; l.forEach(s => begin(s, 'tilt', { wait: rand(.25) })); return l; },
+  hop: () => { const a = pick(free()); if (!a) return false; begin(a, 'hop'); a.m.n = 6; return [a]; },
+  parade: () => { const l = shuffle(free()).slice(0, 5); if (l.length < 3) return false; begin(l[0], 'walk'); l[0].st.dur = 18; for (let i = 1; i < l.length; i++) { begin(l[i], 'follow', { o: l[i - 1] }); l[i].st.dur = 17; } return l; },
+  kiss: () => { const p = nearestPair(free()); if (!p) return false; begin(p[0], 'meet', { o: p[1] }); begin(p[1], 'meet', { o: p[0] }); return p; },
+  domino: () => { const p = nearestPair(free()); if (!p || distTo(p[0], p[1]) > 4) return false; const [a, b] = p;
+    begin(a, 'roll', { d: -sideOf(a, b), over: false }); begin(b, 'sway', { d: sideOf(b, a), wait: 1.5 }); return [a, b]; },
+  ring: () => { const l = shuffle(free()).slice(0, 4); if (l.length < 3) return false; const c = { x: rand(-2, 2), z: rand(-2, 2) }, r = 2.8;
+    l.forEach((s, i) => begin(s, 'ring', { c, r, a: i / l.length * Math.PI * 2 })); return l; },
+};
+const EV = { next: 24, dango: 55, hist: [], last: null };
+function fireEvent(name, arg) { const who = EVENTS[name](arg); if (who) { EV.hist.push(name); if (EV.hist.length > 5) EV.hist.shift(); EV.last = { name, who }; } return who; }
+function updateEvents(dt) {
+  EV.next -= dt; EV.dango -= dt;
+  if (EV.dango <= 0) { if (fireEvent('dango')) { EV.dango = rand(130, 220); EV.next = Math.max(EV.next, 30); return; } EV.dango = 10; }
+  if (EV.next > 0) return;
+  const names = shuffle(Object.keys(EVENTS).filter(n => !EV.hist.includes(n) && n !== 'dango'));
+  for (const n of names) if (fireEvent(n)) { EV.next = rand(30, 65); return; }
+  EV.next = 8;
+}
+
+/* ================= 音：効果音も曲も、すべてその場で合成 ================= */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('foxtanuki_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('foxtanuki_' + k, JSON.stringify(v)); } catch {} },
+};
+const Snd = {
+  on: store.get('sound', true), bgm: store.get('bgm', .7), se: store.get('se', .8),
+  ac: null,
+  start() {
+    if (this.ac) { if (this.ac.state !== 'running') this.ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const a = this.ac = new AC();
+    this.master = a.createGain(); this.master.gain.value = this.on ? .9 : 0; this.master.connect(a.destination);
+    this.seBus = a.createGain(); this.seBus.gain.value = this.se * 1.25; this.seBus.connect(this.master);
+    this.bgmBus = a.createGain(); this.bgmBus.gain.value = this.bgm * 1.4; this.bgmBus.connect(this.master);
+    /* ほんの少しの残響（音楽と鳴き声が、白い空間にひろがる） */
+    const d = a.createDelay(1), fb = a.createGain(), lp = a.createBiquadFilter(), wet = a.createGain();
+    d.delayTime.value = .31; fb.gain.value = .33; lp.type = 'lowpass'; lp.frequency.value = 2200; wet.gain.value = .35;
+    this.echo = a.createGain(); this.echo.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(this.master);
+    const len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), x = buf.getChannelData(0);
+    let b = 0; for (let i = 0; i < len; i++) { b = b * .86 + (Math.random() * 2 - 1) * .14; x[i] = b * 3.2; }
+    this.noise = buf;
+  },
+  apply() {
+    store.set('sound', this.on); store.set('bgm', this.bgm); store.set('se', this.se);
+    if (!this.ac) return; const t = this.ac.currentTime;
+    this.master.gain.setTargetAtTime(this.on ? .9 : 0, t, .1); this.seBus.gain.setTargetAtTime(this.se * 1.25, t, .1); this.bgmBus.gain.setTargetAtTime(this.bgm * 1.4, t, .2);
+  },
+  toggle() { this.on = !this.on; this.start(); this.apply(); },
+  out(pan, bus, send = 0) {
+    const a = this.ac, g = a.createGain(); g.gain.value = 0;
+    let end = g;
+    if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = clamp(pan, -.85, .85); g.connect(p); end = p; }
+    end.connect(bus || this.seBus);
+    if (send) { const s = a.createGain(); s.gain.value = send; end.connect(s); s.connect(this.echo); }
+    return g;
+  },
+  hiss(vol, pan, f0, f1, dur, atk, type = 'lowpass', q = .7, delay = 0) {
+    const a = this.ac, t = a.currentTime + delay, s = a.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = this.out(pan);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    s.connect(f); f.connect(g); s.start(t, Math.random()); s.stop(t + dur + .05);
+  },
+  tone(vol, pan, type, pts, dur, atk, { lp = 0, delay = 0, bus = null, send = 0 } = {}) {
+    const a = this.ac, t = a.currentTime + delay, o = a.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(pts[0], t); pts.slice(1).forEach((v, i) => o.frequency.exponentialRampToValueAtTime(v, t + dur * (i + 1) / (pts.length - 1)));
+    const g = this.out(pan, bus, send);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    let node = o;
+    if (lp) { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(lp * .6, t); f.frequency.linearRampToValueAtTime(lp * 1.3, t + dur * .35); f.frequency.linearRampToValueAtTime(lp * .5, t + dur); o.connect(f); node = f; }
+    node.connect(g); o.start(t); o.stop(t + dur + .05);
+  },
+  recent: [], barkAt: 0,
+  play(kind, v, pan, size = 1) {
+    if (!this.ac || !this.on || this.ac.state !== 'running' || v < .015) return;
+    const now = this.ac.currentTime;                                 // 音が重なりすぎないようにする
+    this.recent = this.recent.filter(t => now - t < .3);
+    if (this.recent.length >= 5) return; this.recent.push(now);
+    const p = 1 / Math.sqrt(size);
+    const voice = kind === 'bark' || kind === 'kon' || kind === 'kuun' || kind === 'yawn';
+    if (voice) { if (now < this.barkAt) return; this.barkAt = now + rand(.9, 1.6); }   // 鳴き声は重ねない
+    if (kind === 'step') { this.hiss(.042 * v, pan, 720 * p, 240 * p, .11, .012); this.hiss(.012 * v, pan, 3200, 1800, .08, .02, 'bandpass', .8); }
+    if (kind === 'land') { this.tone(.13 * v, pan, 'sine', [125 * p, 62 * p], .2, .012); this.hiss(.07 * v, pan, 620, 170, .18, .012); }
+    if (kind === 'thud') { this.tone(.14 * v, pan, 'sine', [105 * p, 50 * p], .28, .014); this.hiss(.07 * v, pan, 520, 130, .24, .014); }
+    if (kind === 'bump') { this.tone(.075 * v, pan, 'sine', [190 * p, 90 * p], .18, .012); this.hiss(.04 * v, pan, 2400, 900, .22, .03, 'bandpass', .7); }
+    if (kind === 'rustle') for (let i = 0; i < 4; i++) this.hiss(.030 * v, pan, 2600 + rand(900), 1300, .09, .02, 'bandpass', .9, i * .085);
+    if (kind === 'swish') this.hiss(.020 * v, pan, 1900, 3200, .16, .07, 'bandpass', .9);
+    if (kind === 'sniff') { this.hiss(.05 * v, pan, 1800 * p, 3000 * p, .09, .02, 'bandpass', 2.2); this.hiss(.042 * v, pan, 2100 * p, 3300 * p, .08, .02, 'bandpass', 2.2, .13); }
+    if (kind === 'bark') {   // たぬきの、ひくい「きゅう」
+      const f = rand(300, 360) * p;
+      this.tone(.07 * v, pan, 'triangle', [f, f * 1.35, f * .86], .24, .03, { lp: 1200, send: .45 }); this.hiss(.02 * v, pan, 800, 500, .12, .02, 'bandpass', 1.2);
+    }
+    if (kind === 'kon') {    // 狐の、小さな「こん」
+      const f = rand(640, 760) * p, n = Math.random() < .4 ? 2 : 1;
+      for (let i = 0; i < n; i++) { this.tone(.048 * v, pan, 'sawtooth', [f * .9, f * 1.32, f * .7], .13, .008, { lp: 2100, delay: i * .19, send: .55 }); this.hiss(.022 * v, pan, 1900, 900, .06, .006, 'bandpass', 1.6, i * .19); }
+    }
+    if (kind === 'pon') {    // はらつづみ
+      this.tone(.15 * v, pan, 'sine', [215 * p, 118 * p, 96 * p], .26, .006, { send: .35 }); this.hiss(.045 * v, pan, 900, 260, .07, .004);
+    }
+    if (kind === 'kuun') { const f = rand(620, 760) * p; this.tone(.036 * v, pan, 'triangle', [f, f * 1.4, f * 1.12, f * .9], .55, .07, { lp: 2000, send: .5 }); }
+    if (kind === 'yawn') { const f = 480 * p; this.tone(.040 * v, pan, 'triangle', [f, f * 1.5, f * .66], 1.0, .25, { lp: 1500, send: .3 }); this.hiss(.022 * v, pan, 700, 500, .9, .3, 'bandpass', 1); }
+    if (kind === 'in') this.hiss(.030 * v, pan, 420 * p, 820 * p, 1.25, .7, 'bandpass', 1.4);
+    if (kind === 'out') this.hiss(.026 * v, pan, 700 * p, 260 * p, 1.4, .25, 'bandpass', 1.3);
+  },
+  /* 静かな曲：オルゴールの短いふしと、やわらかいピアノの和音、うすい空気の音 */
+  musicT: 1.5, beat: 0, mel: 4,
+  music(dt) {
+    if (!this.ac || !this.on || this.ac.state !== 'running' || this.bgm <= 0) return;
+    this.musicT -= dt; if (this.musicT > 0) return;
+    this.musicT = .62;
+    const hz = n => 440 * Math.pow(2, (n - 69) / 12), bus = this.bgmBus;
+    const CH = [[48, 55, 64, 71], [45, 52, 60, 67], [41, 48, 57, 64], [43, 50, 59, 62]];   // Cmaj7 Am7 Fmaj7 G
+    const bar = Math.floor(this.beat / 8) % 4, i = this.beat % 8, ch = CH[bar];
+    if (i === 0) {
+      ch.forEach((n, k) => this.tone(.020, (k - 1.5) * .18, 'triangle', [hz(n), hz(n)], 4.6, .03, { lp: 900, delay: k * .09, bus, send: .2 }));
+      this.tone(.007, -.3, 'sine', [hz(ch[1] + 12), hz(ch[1] + 12)], 5.2, 2.0, { bus }); this.tone(.006, .3, 'sine', [hz(ch[2] + 12) * 1.003, hz(ch[2] + 12)], 5.2, 2.4, { bus });
+    }
+    const PENTA = [72, 74, 76, 79, 81, 84, 86, 88];
+    const rest = Math.floor(this.beat / 32) % 3 === 2 ? .8 : .42;    // ときどき、ふしが休む
+    if (Math.random() > rest && i !== 7) {
+      this.mel = clamp(this.mel + pick([-2, -1, -1, 1, 1, 2]), 0, PENTA.length - 1);
+      let n = PENTA[this.mel];
+      if (i % 4 === 0) n = ch[2 + (Math.random() * 2 | 0)] + 12;
+      const f = hz(n), pan = rand(-.35, .35);
+      this.tone(.022, pan, 'sine', [f, f], 2.6, .006, { bus, send: .6 }); this.tone(.0045, pan, 'sine', [f * 4.02, f * 4.02], .5, .004, { bus });
+    }
+    this.beat++;
+  },
+};
+
+/* ================= 狐4匹・たぬき4匹、カメラ、画面の操作 ================= */
+/* 色は画面に出る色（0〜1）。ぽんた と こん が原画の二匹 */
+const COAT = /*COAT*/{"tTop": [215, 183, 154], "tWhite": [238, 221, 200], "tMask": [154, 121, 103], "tEar": [150, 116, 98], "tEarIn": [224, 196, 174], "tTail": [197, 163, 137], "tTailB": [150, 121, 104], "tPaw": [145, 118, 104], "fTop": [248, 209, 156], "fWhite": [254, 249, 235], "fEar": [132, 96, 72], "fEarIn": [242, 226, 207], "fTail": [247, 202, 146], "fTailB": [253, 242, 227], "fPaw": [182, 146, 125]}/*END*/;
+const k01 = a => a.map(v => v / 255);
+const tint = (a, m) => a.map((v, i) => Math.min(1, v / 255 * m[i]));
+const TAN = (m, over = {}) => Object.assign({ sp: 't', top: tint(COAT.tTop, m), white: tint(COAT.tWhite, m.map(v => Math.pow(v, .4))), mask: tint(COAT.tMask, m), ear: tint(COAT.tEar, m), earIn: tint(COAT.tEarIn, m.map(v => Math.pow(v, .4))), tail: tint(COAT.tTail, m), tailB: tint(COAT.tTailB, m), paw: tint(COAT.tPaw, m) }, over);
+const FOX = (m, over = {}) => Object.assign({ sp: 'f', top: tint(COAT.fTop, m), white: tint(COAT.fWhite, m.map(v => Math.pow(v, .2))), ear: tint(COAT.fEar, m), earIn: k01(COAT.fEarIn), tail: tint(COAT.fTail, m), tailB: tint(COAT.fTailB, m.map(v => Math.pow(v, .2))), paw: tint(COAT.fPaw, m) }, over);
+const DEFS = [
+  { id: 'ponta', name: 'ぽんた', note: 'おっとりした、たぬき。はらつづみが得意', size: 1.0, ...TAN([1, 1, 1]),
+    per: { energy: 1.0, sleepy: 1.2, social: 1.2, curious: 1.0, rolly: 1.3, bouncy: .9, calm: 1.3, loner: 0, mimic: .2 } },
+  { id: 'kon', name: 'こん', note: '知りたがりの、狐。ぴょーんと跳ぶ', size: 1.0, ...FOX([1, 1, 1]),
+    per: { energy: 1.15, sleepy: .9, social: 1.0, curious: 1.6, rolly: .9, bouncy: 1.2, calm: 1.0, loner: 0, mimic: .2 } },
+  { id: 'kuri', name: 'くり', note: 'くり色の、元気なたぬき', size: .9, ...TAN([.86, .76, .68]),
+    per: { energy: 1.55, sleepy: .5, social: 1.1, curious: 1.2, rolly: 1.4, bouncy: 1.6, calm: .5, loner: 0, mimic: .3 } },
+  { id: 'yuki', name: 'ゆき', note: '雪みたいに白い狐。しずかにすわる', size: 1.06, fur: 1.25, ...FOX([1, 1, 1], { top: [.975, .962, .948], white: [1, .995, .988], ear: [.66, .58, .55], tail: [.965, .952, .94], tailB: [1, .996, .99], paw: [.80, .73, .69] }),
+    per: { energy: .8, sleepy: 1.1, social: .8, curious: .9, rolly: .8, bouncy: .8, calm: 1.9, loner: .6, mimic: .1 } },
+  { id: 'sumi', name: 'すみ', note: '炭色のたぬき。のんびり屋', size: 1.1, ...TAN([.74, .75, .77]),
+    per: { energy: .7, sleepy: 1.7, social: .9, curious: .7, rolly: 1.0, bouncy: .6, calm: 1.8, loner: .3, mimic: .1 } },
+  { id: 'beni', name: 'べに', note: '赤毛の狐。追いかけっこが好き', size: .92, ...FOX([.97, .80, .66], { earLean: [.1, .1] }),
+    per: { energy: 1.6, sleepy: .5, social: 1.4, curious: 1.2, rolly: 1.2, bouncy: 1.6, calm: .4, loner: 0, mimic: .3 } },
+  { id: 'monaka', name: 'もなか', note: 'いちばん小さい、まねっこたぬき', size: .76, eye: 1.14, ...TAN([1.08, 1.1, 1.11], { earLean: [.4, 0] }),
+    per: { energy: 1.2, sleepy: 1.0, social: 2.0, curious: 1.3, rolly: 1.3, bouncy: 1.3, calm: .7, loner: 0, mimic: 1.0 } },
+  { id: 'gin', name: 'ぎん', note: '銀色の毛の狐。ひとりの時間も好き', size: 1.02, ...FOX([1, 1, 1], { top: [.70, .70, .73], white: [.95, .95, .955], ear: [.33, .32, .35], tail: [.70, .70, .735], tailB: [.97, .97, .975], paw: [.44, .41, .41] }),
+    per: { energy: .9, sleepy: 1.0, social: .7, curious: 1.0, rolly: .9, bouncy: .9, calm: 1.5, loner: .9, mimic: .1 } },
+];
+/* 仲良し・いっしょに寝る・追いかけっこの組 */
+Object.assign(BONDS, {
+  'ponta:kon': 1.6, 'ponta:monaka': 1.4, 'ponta:sumi': 1.2, 'kon:yuki': 1.2, 'kon:beni': 1.3, 'kuri:beni': 1.6, 'kuri:monaka': 1.1, 'yuki:sumi': 1.0,
+  'gin:yuki': .9, 'gin:beni': .15, 'gin:kuri': .2, 'gin:sumi': .8, 'monaka:kon': 1.0, 'yuki:ponta': .9,
+});
+const START = [[REF.t.x, 0, REF.t.yaw], [REF.f.x, 0, REF.f.yaw], [-8.2, -1.0, .9], [8.2, -1.6, -.9], [-6.6, -5.4, .6], [6.6, -5.6, -.6], [-7.4, 3.8, 1.3], [7.4, 3.4, -1.3]];
+const FIRST = ['rest', 'rest', 'walk', 'stare', 'sleep', 'sniff', 'look', 'tilt'];
+
+/* 音の大きさと左右は、カメラからの位置で */
+const _v = new THREE.Vector3();
+function voice(s, kind, k = 1) {
+  if (!Snd.ac) return;
+  if (kind === 'bark' && s.def.sp === 'f') kind = 'kon';
+  _v.set(s.x, .7, s.z);
+  const d = _v.distanceTo(camera.position), focus = cam.focus === s ? 1.35 : cam.focus ? .55 : 1;
+  _v.project(camera);
+  Snd.play(kind, clamp(10 / (d + 3), 0, 1.15) * k * focus * (Math.abs(_v.x) > 1.3 ? .35 : 1), _v.x * .65, s.size);
+}
+function spawn() {
+  DEFS.forEach((def, i) => {
+    const s = new Animal(def);
+    [s.x, s.z] = START[i]; s.yaw = START[i][2];
+    s.st = { name: 'rest', t: 0, dur: 5 }; s.m = {};
+    begin(s, FIRST[i]); s.last = ''; s.st.dur = i > 1 ? rand(2, 5) + i * .9 : 12;
+    if (i < 2) s.m.still = true;
+    s.onStep = s => voice(s, 'step', .7);
+    s.onLand = (s, h) => voice(s, 'land', clamp(.45 + h, .4, 1.1));
+    s.onThud = s => voice(s, 'thud');
+    s.onBump = (s, v) => voice(s, 'bump', clamp(v * 1.4, .3, 1));
+    s.onSniff = s => voice(s, 'sniff', .9);
+    s.onShake = s => voice(s, 'rustle', 1);
+    s.onYawn = s => voice(s, 'yawn', .9);
+    s.onSkid = s => voice(s, 'thud', .7);
+    s.onPon = s => voice(s, 'pon', 1);
+    flock.push(s);
+  });
+}
+
+/* ================= 画質と後処理（背景をやわらかくぼかす・白い光がにじむ） ================= */
+const QUALITY = {
+  high: { label: 'きれい', shell: 1, hair: 1, post: true, pr: 1.75 },
+  mid:  { label: 'ふつう', shell: 1, hair: .7, post: false, pr: 1.75 },
+  low:  { label: '軽い', shell: .55, hair: .25, post: false, pr: 1.25 },
+};
+let qName = store.get('quality', LITE || TOUCH ? 'mid' : 'high'); if (!QUALITY[qName]) qName = 'mid';
+let q = QUALITY[qName];
+const post = (() => {
+  const quad = new THREE.PlaneGeometry(2, 2), oc = new THREE.Camera(), vs = `varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+  let rt = null, small = null, W = 0, H = 0;
+  const pass = (fs, u) => { const s = new THREE.Scene(), m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: fs, depthTest: false, depthWrite: false }); const me = new THREE.Mesh(quad, m); me.frustumCulled = false; s.add(me); return s; };
+  const du = { tC: { value: null }, uPx: { value: new THREE.Vector2() } };
+  const down = pass(`uniform sampler2D tC; uniform vec2 uPx; varying vec2 vU;
+    void main(){ vec3 c = vec3(0.); for (int i = -1; i <= 2; i += 2) for (int j = -1; j <= 2; j += 2) c += texture2D(tC, vU + uPx * vec2(float(i), float(j))).rgb; gl_FragColor = vec4(c * .25, 1.); }`, du);
+  const u = { tC: { value: null }, tD: { value: null }, tS: { value: null }, uPx: { value: new THREE.Vector2() }, uNear: { value: .1 }, uFar: { value: 400 }, uFocus: { value: 9 }, uAp: { value: 0 }, uMax: { value: 8 } };
+  const comp = pass(`uniform sampler2D tC, tD, tS; uniform vec2 uPx; uniform float uNear, uFar, uFocus, uAp, uMax; varying vec2 vU;
+    float dist(vec2 p){ float d = texture2D(tD, p).x; float z = d * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+    float coc(float z){ float k = abs(z - uFocus) - uFocus * .09; return clamp(k / z * uAp, 0., uMax); }
+    void main(){
+      vec3 c = texture2D(tC, vU).rgb;
+      float z = dist(vU), r = coc(z);
+      vec3 sum = c; float w = 1.;
+      for (int i = 1; i <= 16; i++) {
+        float a = float(i) * 2.39996, rr = sqrt(float(i) / 16.);
+        vec2 p = vU + vec2(cos(a), sin(a)) * rr * uMax * uPx;
+        float zs = dist(p), rs = coc(zs);
+        if (zs > z) rs = min(rs, r * 2.);
+        float k = smoothstep(rr * uMax - 1., rr * uMax + 1., rs);
+        sum += mix(sum / w, texture2D(tC, p).rgb, k); w += 1.;
+      }
+      vec3 col = sum / w;
+      vec3 g = texture2D(tS, vU).rgb;            // 白い背景の光が、毛の輪郭にほんのりにじむ
+      vec2 o = uPx * 12.;
+      g = (g * 2. + texture2D(tS, vU + vec2(o.x, o.y)).rgb + texture2D(tS, vU + vec2(-o.x, o.y)).rgb + texture2D(tS, vU + vec2(o.x, -o.y)).rgb + texture2D(tS, vU - o).rgb) / 6.;
+      col += max(g - col, 0.) * .075;
+      gl_FragColor = vec4(col, 1.);
+    }`, u);
+  return {
+    render() {
+      const s = renderer.getDrawingBufferSize(new THREE.Vector2());
+      if (!rt || W !== s.x || H !== s.y) {
+        W = s.x; H = s.y; rt?.dispose(); small?.dispose();
+        rt = new THREE.WebGLRenderTarget(W, H, { samples: 4, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
+        small = new THREE.WebGLRenderTarget(Math.max(1, W >> 2), Math.max(1, H >> 2), { depthBuffer: false });
+      }
+      renderer.setRenderTarget(rt); renderer.render(scene, camera);
+      du.tC.value = rt.texture; du.uPx.value.set(1 / W, 1 / H);
+      renderer.setRenderTarget(small); renderer.render(down, oc);
+      u.tC.value = rt.texture; u.tD.value = rt.depthTexture; u.tS.value = small.texture; u.uPx.value.set(1 / W, 1 / H);
+      u.uNear.value = camera.near; u.uFar.value = camera.far; u.uFocus.value = cam.dist;
+      u.uMax.value = H / 1000 * 11; u.uAp.value = H / 1000 * (cam.focus ? 34 : 14);
+      renderer.setRenderTarget(null); renderer.render(comp, oc);
+    },
+    drop() { rt?.dispose(); small?.dispose(); rt = small = null; },
+  };
+})();
+function render() { if (q.post) post.render(); else draw(); }
+function setQuality(name) {
+  qName = name; q = QUALITY[name]; store.set('quality', name);
+  if (!q.post) post.drop();
+  pixelRatio = Math.min(devicePixelRatio || 1, LITE ? Math.min(q.pr, 1.7) : q.pr);
+  renderer.setPixelRatio(pixelRatio); fitDistance(); for (const s of flock) s.keep = -1;
+}
+
+/* ================= カメラ ================= */
+const FOCUS_Y = 1.10;
+const cam = { yaw: 0, pitch: 0, dist: 9, yawT: 0, pitchT: 0, zoom: 1, zoomT: 1, focus: null, group: null, top: false, look: new THREE.Vector3(0, FOCUS_Y, 0), baseD: 9, lift: 0, auto: true, ref: false };
+const refDist = () => Math.max(REF.dist * Math.tan(9 * Math.PI / 180) / Math.tan(camera.fov * Math.PI / 360), (camera.aspect < 1 ? 3.45 : 3.02) / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
+function fitDistance() {
+  const asp = innerWidth / innerHeight;
+  camera.fov = asp < 1 ? 22 : 18;
+  camera.aspect = asp; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+}
+const _c = new THREE.Vector3(), _f = new THREE.Vector3();
+/* これより近づくと毛の中に入ってしまう距離（縦長の画面は、横はばで決まる） */
+const closest = () => cam.focus.size * Math.max(3.9, .62 / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
+function updateCamera(dt) {
+  const tanH = Math.tan(camera.fov * Math.PI / 360), asp = camera.aspect;
+  if (cam.ref) {
+    _c.set(0, REF.camY, 0); cam.baseD = refDist();
+  } else if (cam.focus) {
+    const s = cam.focus;
+    _c.set(s.x, FOCUS_Y * s.size + (s.lift + s.perchY) * .7, s.z);
+    const near = smooth(.95, .5, cam.zoom);           // 近づいたら、こちら側の毛の表面を中心にする
+    _c.x += Math.sin(cam.yaw) * .8 * s.size * near; _c.z += Math.cos(cam.yaw) * .8 * s.size * near; _c.y += .1 * s.size * near;
+    /* 原画と同じ大きさ（原画の横幅 1402×1122 で、距離 REF.dist） */
+    cam.baseD = Math.max(1.55 / tanH, 1.95 / (tanH * asp)) * s.size;
+    _c.x += Math.cos(cam.yaw) * (s.def.sp === 'f' ? .34 : -.34) * s.size * (1 - near) * Math.max(0, Math.cos(cam.yaw - s.yaw)); _c.z -= Math.sin(cam.yaw) * (s.def.sp === 'f' ? .34 : -.34) * s.size * (1 - near) * Math.max(0, Math.cos(cam.yaw - s.yaw));
+  } else {
+    const list = cam.group || flock;
+    _c.set(0, 0, 0); for (const s of list) _c.add(s.sphere.c); _c.divideScalar(list.length); _c.y = .7;
+    let rx = 0, rz = 0;                               // 画面の横・奥に、全員が入る距離
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    for (const s of list) { const dx = s.x - _c.x, dz = s.z - _c.z; const pad = (asp < 1 ? 1.2 : 1.55) * s.size; rx = Math.max(rx, Math.abs(dx * cy - dz * sy) + pad); rz = Math.max(rz, Math.abs(dx * sy + dz * cy) + pad); }
+    const sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+    const want = clamp(Math.max(rx / (tanH * asp * .96), (rz * sp + 1.5 * cp) / (tanH * .8) + rz * cp * .55, asp < 1 ? rx / (tanH * asp * .96) + rz * cp * .55 : 0), 10, asp < 1 ? 90 : 62);
+    cam.baseD = damp(cam.baseD, want, .8, dt);
+  }
+  cam.yaw = damp(cam.yaw, cam.yawT, 7, dt); cam.pitch = damp(cam.pitch, cam.pitchT, 6, dt); cam.zoom = damp(cam.zoom, cam.zoomT, 6, dt);
+  cam.look.lerp(_c, 1 - Math.exp(-dt * (cam.focus ? 3 : 1.2)));
+  let need = 0;                                       // 手前に誰かいるときは、少し上から見る
+  if (cam.focus) {
+    const s = cam.focus, sx = Math.sin(cam.yaw), sz = Math.cos(cam.yaw);
+    for (const o of flock) {
+      if (o === s) continue;
+      const dx = o.x - s.x, dz = o.z - s.z, along = dx * sx + dz * sz, side = Math.abs(dx * sz - dz * sx);
+      if (along > .5 && along < cam.dist && side < 1.0 * (o.size + s.size)) need = Math.max(need, Math.atan2(2.3 * o.size - .8 * s.size, Math.max(.8, along - .9 * o.size)));
+    }
+  }
+  cam.lift = damp(cam.lift, clamp(need - cam.pitch, 0, .7), 2, dt);
+  const pit = Math.min(1.45, cam.pitch + cam.lift);
+  cam.dist = damp(cam.dist, Math.max(cam.baseD * cam.zoom, cam.focus ? closest() : 0), 2.6, dt);
+  camera.position.set(Math.sin(cam.yaw) * Math.cos(pit), Math.sin(pit), Math.cos(cam.yaw) * Math.cos(pit)).multiplyScalar(cam.dist).add(cam.look);
+  if (camera.position.y < .25) camera.position.y = .25;
+  camera.lookAt(cam.look);
+  floorU.uYaw.value = cam.yaw;
+  fogU.uFogA.value = cam.dist + 3; fogU.uFogB.value = cam.dist + 48;
+  skyU.uK.value = damp(skyU.uK.value, cam.ref || (cam.focus && pit < .12) ? 0 : .55 + Math.min(.45, pit), 1.5, dt);
+}
+
+const $ = id => document.getElementById(id);
+function marks() {
+  $('bAll').classList.toggle('on', !cam.focus && !cam.top && !cam.group); $('bTop').classList.toggle('on', !cam.focus && cam.top); $('bNext').classList.toggle('on', !!cam.focus);
+  $('cap').style.opacity = cam.focus ? 1 : 0;
+  if (cam.focus) { $('cap').children[0].textContent = cam.focus.name; $('cap').children[1].textContent = cam.focus.def.note; }
+}
+/* 手前をふさがれにくい向きをえらぶ */
+function clearYaw(s, base) {
+  let want = base, best = 1e9;
+  [0, .45, -.45, .95, -.95, 1.5, -1.5].forEach((off, k) => {
+    const a = base + off, sx = Math.sin(a), sz = Math.cos(a); let n = k * .16;
+    for (const o of flock) {
+      if (o === s) continue;
+      const dx = o.x - s.x, dz = o.z - s.z, along = dx * sx + dz * sz, side = Math.abs(dx * sz - dz * sx);
+      if (along > .3 && along < 18 && side < o.size + s.size) n += 3 * o.size / Math.max(1, along * .5);
+    }
+    if (n < best) { best = n; want = a; }
+  });
+  return want;
+}
+function setFocus(s, top = false) {
+  cam.ref = false;
+  if (s !== cam.focus || cam.group) cam.zoomT = 1;
+  cam.focus = s; cam.group = null; cam.top = top; cam.auto = true; lookAim = null; lookT = 1.5;
+  if (s) {                                           // 顔の正面から。手前に誰かいたら、少し横から
+    cam.yawT = cam.yaw + wrapA(clearYaw(s, s.yaw - REF.yaw) - cam.yaw);
+    cam.pitchT = Math.min(cam.pitchT, .06);
+  } else {
+    cam.zoomT = 1;
+    cam.pitchT = top ? 1.22 : innerWidth < innerHeight ? .56 : .27;
+    if (innerWidth < innerHeight && flock.length) {   // 縦長の画面では、横に広がらない向きから
+      let best = cam.yaw, bw = 1e9;
+      for (let k = -8; k <= 8; k++) {
+        const a = cam.yaw + k * .2, c = Math.cos(a), sn = Math.sin(a);
+        let lo = 1e9, hi = -1e9; for (const o of flock) { const u = o.x * c - o.z * sn; lo = Math.min(lo, u - o.size); hi = Math.max(hi, u + o.size); }
+        const w = hi - lo + Math.abs(k) * .14; if (w < bw) { bw = w; best = a; }
+      }
+      cam.yawT = best;
+    }
+  }
+  marks();
+}
+function setGroup(list) { setFocus(null); cam.group = list; cam.pitchT = innerWidth < innerHeight ? .38 : .24; marks(); }
+function nextOne() { setMode('free'); setFocus(flock[(flock.indexOf(cam.focus) + 1) % flock.length]); }
+const ray = new THREE.Raycaster(), _sph = new THREE.Sphere(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
+function pickOne(x, y) {
+  ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, camera);
+  let best = null, bd = 1e9;
+  for (const s of flock) {
+    _sph.set(s.sphere.c, s.sphere.r * 1.08);
+    const hit = ray.ray.intersectSphere(_sph, _f);
+    if (hit) { const d = hit.distanceTo(camera.position); if (d < bd) { bd = d; best = s; } }
+  }
+  return best;
+}
+
+/* 観察モード：自由（自分で見る）／おまかせ（カメラが勝手に見どころをめぐる） */
+let mode = 'free';
+const tour = { t: 0, n: 0, spin: 1, seen: null };
+function setMode(m) {
+  if (m === mode) return;
+  mode = m; tour.t = 0;
+  $('bAuto').classList.toggle('on', m === 'auto');
+  $('mFree').classList.toggle('on', m === 'free'); $('mAuto').classList.toggle('on', m === 'auto');
+}
+function updateTour(dt) {
+  if (mode !== 'auto') return;
+  tour.t -= dt;
+  cam.yawT += dt * .045 * tour.spin;
+  if (EV.last && EV.last !== tour.seen && tour.t < 8) {   // 出来事が起きたら、そちらへ
+    tour.seen = EV.last; const w = EV.last.who;
+    if (w.length === 1) setFocus(w[0]); else setGroup(w);
+    tour.t = EV.last.name === 'dango' ? 30 : 11; return;
+  }
+  if (tour.t > 0) return;
+  tour.n++; tour.spin = Math.random() < .5 ? -1 : 1;
+  const k = tour.n % 4;
+  if (k === 0) { setFocus(null); tour.t = rand(9, 14); }
+  else if (k === 2 && flock.some(s => s.st.name === 'dango')) { setGroup(flock.filter(s => s.st.name === 'dango')); tour.t = 16; }
+  else { const live = flock.filter(s => s !== cam.focus && s.st.name !== 'rest'); const s = pick(live.length ? live : flock); setFocus(s); cam.zoomT = rand(.6, 1.15); tour.t = rand(9, 15); }
+}
+
+/* 指を右へ → 右を向く、上へ → 上を向く */
+let idleAt = performance.now(), touched = false, autoSpin = store.get('spin', false);
+const wake = () => { touched = true; idleAt = performance.now(); document.body.classList.remove('idle'); };
+function orbit(dx, dy) { if (cam.ref) { cam.ref = false; setFocus(null); } setMode('free'); cam.auto = false; cam.yawT -= dx * .0062; cam.pitchT = clamp(cam.pitchT + dy * .0048, 0, 1.4); }
+const zoomBy = k => { cam.ref = false; cam.zoomT = clamp(cam.zoomT * k, cam.focus ? Math.min(1, closest() / cam.baseD) : .3, 2.2); };
+const ptr = new Map(); let downAt = null, pinch = 0;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', e => {
+  Snd.start(); wake(); closeSheets(); el.setPointerCapture(e.pointerId);
+  ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  downAt = ptr.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 } : null;
+  pinch = 0; el.classList.add('drag');
+});
+el.addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; wake();
+  if (ptr.size === 1) { if (downAt) downAt.moved += Math.abs(dx) + Math.abs(dy); if (!downAt || downAt.moved > 6) orbit(dx, dy); }
+  else if (ptr.size === 2) {
+    const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch && d) zoomBy(pinch / d); pinch = d;
+  }
+});
+const up = e => {
+  if (!ptr.delete(e.pointerId)) return; pinch = 0;
+  if (!ptr.size) el.classList.remove('drag');
+  if (downAt && e.type === 'pointerup' && downAt.moved < 10 && performance.now() - downAt.t < 500) {
+    document.body.classList.remove('noui');
+    const s = pickOne(e.clientX, e.clientY);
+    if (s) { setMode('free'); setFocus(s); voice(s, 'bark'); s.sp.sy.v -= 1.2; s.tail.ang.v += 2; }
+  }
+  downAt = null;
+};
+el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+el.addEventListener('wheel', e => { e.preventDefault(); wake(); zoomBy(Math.exp(clamp(e.deltaY, -120, 120) * .0017)); }, { passive: false });
+el.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+
+/* ---- 子の一覧と設定 ---- */
+function closeSheets() { for (const id of ['list', 'set']) $(id).classList.remove('open'); $('bList').classList.remove('on'); $('bSet').classList.remove('on'); }
+function openSheet(id, btn) { const was = $(id).classList.contains('open'); closeSheets(); if (!was) { $(id).classList.add('open'); $(btn).classList.add('on'); if (id === 'list') fillList(); } }
+const rows = [];
+function buildList() {
+  flock.forEach(s => {
+    const b = document.createElement('button'), d = s.def;
+    b.innerHTML = `<i></i><span><b></b><small></small></span><em></em>`;
+    b.querySelector('i').style.background = `radial-gradient(circle at 60% 35%, rgb(${d.white.map(v => v * 255 | 0)}) 0 18%, rgb(${d.top.map(v => v * 255 | 0)}) 70%)`;
+    b.querySelector('b').textContent = d.name; b.querySelector('small').textContent = d.note;
+    b.onclick = () => { setMode('free'); setFocus(s); voice(s, 'kuun'); closeSheets(); };
+    $('list').appendChild(b); rows.push({ s, b, em: b.querySelector('em') });
+  });
+}
+function fillList() { for (const r of rows) { const t = LABEL[r.s.st.name] || ''; if (r.em.textContent !== t) r.em.textContent = t; r.b.classList.toggle('on', cam.focus === r.s); } }
+function soundLabel() { $('bSound').classList.toggle('on', Snd.on); $('bSound').textContent = Snd.on ? '音' : '音 なし'; }
+function initUI() {
+  buildList();
+  $('bAll').onclick = () => { Snd.start(); wake(); closeSheets(); setMode('free'); setFocus(null); };
+  $('bTop').onclick = () => { Snd.start(); wake(); closeSheets(); setMode('free'); setFocus(null, true); };
+  $('bNext').onclick = () => { Snd.start(); wake(); closeSheets(); nextOne(); };
+  $('bList').onclick = () => { Snd.start(); wake(); openSheet('list', 'bList'); };
+  $('bSet').onclick = () => { Snd.start(); wake(); openSheet('set', 'bSet'); };
+  $('bAuto').onclick = $('mAuto').onclick = () => { Snd.start(); wake(); closeSheets(); setMode(mode === 'auto' ? 'free' : 'auto'); };
+  $('mFree').onclick = () => { wake(); setMode('free'); };
+  $('bSound').onclick = () => { wake(); Snd.toggle(); soundLabel(); };
+  for (const [id, k] of [['vBgm', 'bgm'], ['vSe', 'se']]) { $(id).value = Math.round(Snd[k] * 100); $(id).oninput = e => { wake(); Snd.start(); Snd[k] = e.target.value / 100; Snd.apply(); }; }
+  const qb = [...document.querySelectorAll('[data-q]')];
+  const mq = () => qb.forEach(b => b.classList.toggle('on', b.dataset.q === qName));
+  qb.forEach(b => b.onclick = () => { wake(); setQuality(b.dataset.q); mq(); }); mq();
+  $('vSpin').checked = autoSpin; $('vSpin').onchange = e => { wake(); autoSpin = e.target.checked; store.set('spin', autoSpin); };
+  soundLabel();
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  Snd.start(); wake(); const k = e.key;
+  if (k === 'ArrowLeft') orbit(-22, 0); else if (k === 'ArrowRight') orbit(22, 0);
+  else if (k === 'ArrowUp') orbit(0, -18); else if (k === 'ArrowDown') orbit(0, 18);
+  else if (k === '+' || k === '=') zoomBy(.88); else if (k === '-') zoomBy(1.14);
+  else if (k === '0') { setMode('free'); setFocus(null); }
+  else if (k === 'Escape') { closeSheets(); setMode('free'); setFocus(null); }
+  else if (k === 't') setFocus(null, true);
+  else if (k >= '1' && k <= String(flock.length)) { setMode('free'); setFocus(flock[+k - 1]); }
+  else if (k === 'n' || k === ' ') { e.preventDefault(); nextOne(); }
+  else if (k === 'a') $('bAuto').click();
+  else if (k === 'm') $('bSound').click();
+  else if (k === 'h') document.body.classList.toggle('noui');
+});
+addEventListener('resize', fitDistance);
+
+let breathIn = false, chirp = 6, listT = 0, swishT = 0, lookT = 1, lookAim = null;
+function step(dt) {
+  timeU.value += dt;
+  updateEvents(dt);
+  for (const s of flock) { const o = think(s, dt); s.animate(dt, o); }
+  collide(dt);
+  updateFloor(flock);
+  updateTour(dt);
+  if (autoSpin && mode === 'free' && !ptr.size) cam.yawT += dt * .06;
+  else if (cam.focus && cam.auto && mode === 'free') {   // 自分で回していなければ、顔が見えて、手前をふさがれない向きへゆっくり回る
+    const s = cam.focus;
+    if ((lookT -= dt) < 0) {
+      lookT = 1.2;
+      const sx = Math.sin(cam.yaw), sz = Math.cos(cam.yaw);
+      const hidden = flock.some(o => { if (o === s) return false; const dx = o.x - s.x, dz = o.z - s.z, along = dx * sx + dz * sz; return along > .5 && along < cam.dist && Math.abs(dx * sz - dz * sx) < (o.size + s.size) * .7; });
+      const away = Math.abs(wrapA(s.yaw - REF.yaw - cam.yawT)) > 1.0;
+      lookAim = hidden || away ? cam.yawT + wrapA(clearYaw(s, s.yaw - REF.yaw) - cam.yawT) : null;
+    }
+    if (lookAim !== null) cam.yawT += (lookAim - cam.yawT) * Math.min(1, dt * .9);
+  }
+  updateCamera(dt);
+  const tanH = Math.tan(camera.fov * Math.PI / 360), H = renderer.domElement.height;
+  camera.updateMatrixWorld();                          // 画面の外の子は描かない
+  _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const s of flock) { _sph.set(s.sphere.c, s.sphere.r * 1.6); s.root.visible = _fr.intersectsSphere(_sph); }
+  for (const s of flock) s.lod(s.size * 2.3 / (2 * tanH * camera.position.distanceTo(s.sphere.c)) * H, q);
+  const f = cam.focus && asleep(cam.focus) ? cam.focus : flock.find(asleep);   // 寝息
+  if (f) { const inNow = Math.cos(f.breath) > 0; if (inNow !== breathIn) { breathIn = inNow; voice(f, inNow ? 'in' : 'out', cam.focus === f ? 1 : .55); } }
+  if ((chirp -= dt) < 0) { chirp = rand(6, 15); const s = pick(flock); if (!asleep(s)) { voice(s, Math.random() < .55 ? 'bark' : 'kuun', .85); s.sp.mouth.v += 5; } }
+  if ((swishT -= dt) < 0) { swishT = .42; const s = cam.focus || pick(flock); if (s.tail.amp > .8) voice(s, 'swish', .8); }
+  Snd.music(dt);
+  if (cam.focus) { const t = LABEL[cam.focus.st.name] || ''; const c = $('cap').children[2]; if (c.textContent !== t) c.textContent = t; }
+  if ((listT -= dt) < 0) { listT = .5; if ($('list').classList.contains('open')) fillList(); }
+}
+
+let last = 0, paused = false, slow = 0, frames = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = (now - (last || now)) / 1000; last = now;
+  if (paused) return;
+  const dt = clamp(raw, .001, 1 / 20);
+  step(dt);
+  render();
+  if (performance.now() - idleAt > 7000 && !document.querySelector('.sheet.open')) document.body.classList.add('idle');
+  /* 重い端末では、解像度 → 画質の順に下げる */
+  if (raw > 1 / 40 && raw < .5) slow++;
+  if (++frames === 90) {
+    if (slow > 45) {
+      if (pixelRatio > 1.2) { pixelRatio = Math.max(1.2, pixelRatio - .4); renderer.setPixelRatio(pixelRatio); fitDistance(); }
+      else if (qName !== 'low') { const keep = store.get('quality', null); setQuality(qName === 'high' ? 'mid' : 'low'); store.set('quality', keep ?? (LITE || TOUCH ? 'mid' : 'high')); }
+    }
+    frames = slow = 0;
+  }
+}
+
+requestAnimationFrame(() => setTimeout(() => {
+  spawn(); initUI(); setQuality(qName);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  EV.next = 20; EV.dango = 45; EV.last = null;
+  /* はじめは原画と同じ構図（二匹が並ぶ）。しばらくして、ひとりでに全体へひく */
+  for (let i = 0; i < 2; i++) { const s = flock[i]; s.x = START[i][0]; s.z = 0; s.yaw = START[i][2]; s.sp.hy.x = 0; s.st.dur = 12; }
+  for (let i = 0; i < 4; i++) step(1 / 60);
+  cam.ref = true; cam.auto = false; cam.yaw = cam.yawT = 0; cam.pitch = cam.pitchT = 0; cam.lift = 0; cam.zoom = cam.zoomT = 1; skyU.uK.value = 0;
+  cam.look.set(0, REF.camY, 0);
+  for (let i = 0; i < 20; i++) updateCamera(.5);
+  cam.look.set(0, REF.camY, 0); cam.dist = cam.baseD;
+  updateCamera(.0001); skyU.uK.value = 0;
+  $('cap').style.opacity = 0;
+  if (!DEV) setTimeout(() => { if (!touched) setFocus(null); }, 11000);
+  render();
+  $('load').style.opacity = 0;
+  setTimeout(() => { $('title').style.opacity = 0; }, 6500);
+  requestAnimationFrame(frame);
+  if (DEV) window.__dev = { flock, cam, begin, step, setFocus, setGroup, setMode, setQuality, renderer, scene, camera, EV, fireEvent, ACT, debugU, coefU, skyU, floor, sky, Snd, pause: v => { paused = v; }, render, THREE };
+}, 30));
+
+</script>
+</body>
+</html>
