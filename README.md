@@ -84,3 +84,4 @@
 | `pufferlife/` | PUFFER LIFE — 明るい水草の水槽で、まんまるのフグ9匹を眺め、タップするとぷくーっと膨らむ3D観察ゲーム（Three.js、形・膨らみ・動き・音はコードで生成。石と木の質感・せせらぎは CC0 の共有素材。ソースは `pufferlife/src`、`python3 pufferlife/build.py`） |
 | `chicklife/` | CHICK LIFE — 果てのない白い世界で、まんまるふわふわのひよこ8羽をただ眺める3D観察ゲーム。ついばむ・ぴよぴよ鳴く・羽ぱたぱた・ふくらむ・ころがる・ひよこ団子（Three.js、形・毛・音はコードで生成。`python3 chicklife/build.py` で `src/` から組み立て） |
 | `shimaenagalife/` | SHIMAENAGA LIFE — 白い雪の森で、まんまるのシマエナガ8羽をただ眺める3D観察ゲーム。はねる・飛ぶ・雪あび・首かしげ・ぶら下がり・エナガだんご（Three.js、形・羽毛・音はコードで生成。`build.py` で `src/` から組み立て） |
+| `hamsterlife/` | HAMSTER LIFE — 白い世界で、まんまるのハムスター8匹をただ眺める3D観察ゲーム。食べる・ほおぶくろにつめる・顔洗い・たっち・まわしぐるま（Three.js、形・毛・音はコードで生成。`build.py` で `src/` から組み立て） |
