@@ -711,8 +711,12 @@ export function buildWorld(ctx) {
       for (let i = 0; i < 16; i++) { const a = rr(0, TAU), t = rr(.2, .85), cr = t * r, cy = h + (.92 - t * t * .62) * r; A.add(new THREE.SphereGeometry(r * rr(.035, .08), 8, 6).scale(1, .45, 1), i % 4 ? 'soft' : 'glowP', mat4(x + Math.cos(a) * cr, cy, z + Math.sin(a) * cr), i % 4 ? 0xd8b8d8 : 0x9a6a9a); }
     }
     for (let i = 0; i < 26; i++) {
-      const a = i / 26 * TAU, d = rr(150, 175), x = Math.cos(a) * d, z = Math.sin(a) * d - 10;
-      A.add(new THREE.ConeGeometry(rr(14, 26), rr(12, 34), 7), 'matte', mat4(x, 5, z), 0x3a2848);
+      const a = i / 26 * TAU, d = rr(196, 215), x = Math.cos(a) * d, z = Math.sin(a) * d - 10;
+      // なだらかな丘（尖った円すいはピラミッドに見えるので、丸くゆがめる）
+      const g = new THREE.SphereGeometry(1, 28, 8, 0, TAU, 0, Math.PI / 2), p = g.attributes.position, k = rr(0, TAU);
+      for (let v = 0; v < p.count; v++) { const t = Math.atan2(p.getZ(v), p.getX(v)), y = p.getY(v), m = 1 + .2 * Math.sin(3 * t + k) + .11 * Math.sin(7 * t + 2 * k); p.setXYZ(v, p.getX(v) * m, y * y * (1 + .28 * Math.sin(5 * t + k) * (1 - y)) + y * .12, p.getZ(v) * m); }
+      g.computeVertexNormals();
+      A.add(g, 'matte', mat4(x, -1, z, rr(0, TAU), 1).multiply(new THREE.Matrix4().makeScale(rr(22, 34), rr(11, 20), rr(22, 34))), 0x342440);
     }
   }
   return out;
