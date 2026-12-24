@@ -44,7 +44,7 @@ export function makeMats() {
   const china = (o) => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .24, metalness: 0, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.1, ...o });
   M.porcelain = china({ map: T.porcelain() });
   M.saucerP = china({ map: T.saucerPaint() });
-  M.porcelainH = std({ map: T.heartPorcelain(), roughness: .12, envMapIntensity: 1.5 });
+  M.porcelainH = china({ map: T.heartPorcelain() });
   M.porcelainW = china({ color: 0xefe6dc });
   M.core = std({ map: T.foliage(), roughness: .85 });
   M.roof = std({ map: T.roofTiles(), roughness: .55, bumpMap: T.roofTiles(), bumpScale: 1.6 });

@@ -329,15 +329,31 @@ export function saucerPaint() {
   return toTex(c, false);
 }
 
+/* ハートのカップ：大きな深紅のハートを金で縁取り、まわりに小薔薇の花輪と唐草 */
 export function heartPorcelain() {
-  const [c, g] = cv(512, 256);
-  g.fillStyle = '#efe4da'; g.fillRect(0, 0, 512, 256);
-  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const [c, g] = cv(1024, 512), rnd = rng(29);
+  g.fillStyle = '#f2e9de'; g.fillRect(0, 0, 1024, 512);
+  const heart = (x, y, s) => { g.beginPath(); g.moveTo(x, y + s * .9); g.bezierCurveTo(x - s * 1.35, y, x - s * .85, y - s * .95, x, y - s * .34); g.bezierCurveTo(x + s * .85, y - s * .95, x + s * 1.35, y, x, y + s * .9); g.closePath(); };
+  const bloom = (x, y, s) => {
+    for (const a of [rnd() * TAU, rnd() * TAU]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#577c5e'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s, -s * .9, s * 2.3, 0); g.quadraticCurveTo(s, s * .9, 0, 0); g.fill(); g.restore(); }
+    g.fillStyle = '#c0405f'; g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill();
+    g.fillStyle = '#8c1434'; g.beginPath(); g.arc(x + 1, y + 1, s * .55, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(255,218,220,.85)'; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, s * .72, rnd() * 3, rnd() * 3 + 3.6); g.stroke(); g.beginPath(); g.arc(x, y, s * .34, rnd() * 3, rnd() * 3 + 3); g.stroke();
+  };
   for (let i = 0; i < 4; i++) {
-    g.fillStyle = '#93122c'; g.font = '110px Georgia,serif'; g.fillText('♥', 64 + i * 128, 132);
-    g.fillStyle = '#a0203c'; g.font = '24px Georgia,serif'; g.fillText('❦', 128 + i * 128, 60); g.fillText('❦', 128 + i * 128, 200);
+    const x = 128 + i * 256, y = 232;
+    g.fillStyle = '#8f0f2c'; heart(x, y, 68); g.fill();
+    g.strokeStyle = '#b79250'; g.lineWidth = 7; heart(x, y, 68); g.stroke();
+    g.strokeStyle = 'rgba(255,224,200,.65)'; g.lineWidth = 2; heart(x, y + 3, 54); g.stroke();
+    for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + .2; bloom(x + Math.cos(a) * 112 + (rnd() - .5) * 8, y + Math.sin(a) * 104 + (rnd() - .5) * 8, k % 2 ? 9 : 14); }
+    // つなぎの唐草と青い小花
+    g.strokeStyle = '#b79250'; g.lineWidth = 3;
+    for (const d of [-1, 1]) { g.beginPath(); g.moveTo(x + 128, y + d * 20); g.bezierCurveTo(x + 150, y + d * 90, x + 104, y + d * 120, x + 112, y + d * 76); g.moveTo(x + 128, y + d * 20); g.bezierCurveTo(x + 106, y + d * 90, x + 152, y + d * 120, x + 144, y + d * 76); g.stroke(); }
+    g.fillStyle = '#5a6cae'; for (let k = 0; k < 5; k++) { const a = k * TAU / 5; g.beginPath(); g.arc(x + 128 + Math.cos(a) * 9, y + Math.sin(a) * 9, 6, 0, TAU); g.fill(); }
+    g.fillStyle = '#e3bc5e'; g.beginPath(); g.arc(x + 128, y, 5, 0, TAU); g.fill();
   }
-  g.fillStyle = '#b08d4f'; g.fillRect(0, 6, 512, 11); g.fillRect(0, 236, 512, 8);
+  g.fillStyle = '#b79250'; g.fillRect(0, 26, 1024, 22); g.fillRect(0, 60, 1024, 5); g.fillRect(0, 468, 1024, 16);
+  g.fillStyle = '#efdcae'; for (let x = 8; x < 1024; x += 16) { g.beginPath(); g.arc(x, 37, 4, 0, TAU); g.fill(); }
   return toTex(c);
 }
 
