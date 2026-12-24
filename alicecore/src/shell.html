@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#140a18">
+<title>AliceCore ― 6時のまま止まった国</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ivory:#f3e6dc;--gold:#c9a46a;--wine:#5c0f28;--ink:rgba(22,10,24,.82);--mi:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;--en:"Cormorant Garamond","Hiragino Mincho ProN",Georgia,serif}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#140a18;color:var(--ivory);font-family:var(--mi);-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 8px #12000f,0 0 2px #12000f;transition:opacity .6s}
+#whisper{position:absolute;left:calc(22px + env(safe-area-inset-left));top:calc(18px + env(safe-area-inset-top));font-size:clamp(13px,1.5vw,18px);letter-spacing:.12em;max-width:56vw;transition:opacity 1.4s;line-height:1.8}
+#top-r{position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(16px + env(safe-area-inset-top));text-align:right}
+#area{font-size:clamp(12px,1.3vw,16px);letter-spacing:.16em;padding-bottom:7px;border-bottom:1px solid rgba(201,164,106,.6);margin-bottom:9px}
+#area::before{content:"◆ ";color:var(--gold)}
+#map{width:clamp(96px,11vw,150px);height:clamp(96px,11vw,150px);border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 0 4px rgba(30,10,30,.6),0 0 0 5px rgba(201,164,106,.5),0 6px 22px rgba(0,0,0,.5);background:rgba(30,14,34,.62)}
+#bag{position:absolute;left:calc(20px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;font-family:var(--en);font-size:clamp(18px,1.9vw,24px);pointer-events:auto;cursor:pointer;background:none;border:0;color:inherit;text-shadow:inherit}
+#bag i{width:clamp(40px,4vw,52px);aspect-ratio:1;border-radius:50%;border:1.5px solid var(--gold);background:var(--ink);display:grid;place-items:center}
+#bag svg{width:56%;height:56%;fill:none;stroke:var(--ivory);stroke-width:1.5}
+#keys{position:absolute;right:calc(20px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:22px;font-size:13px;letter-spacing:.1em;align-items:center}
+kbd{font-family:var(--en);border:1px solid rgba(243,230,220,.7);border-radius:4px;padding:1px 7px;margin-right:7px;background:rgba(22,10,24,.55)}
+#dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:rgba(255,240,230,.75)}
+#prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);white-space:nowrap;font-size:clamp(14px,1.6vw,18px);letter-spacing:.14em;background:linear-gradient(90deg,transparent,var(--ink) 18%,var(--ink) 82%,transparent);padding:8px 46px}
+#toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);text-align:center;background:var(--ink);border:1px solid var(--gold);outline:1px solid rgba(201,164,106,.4);outline-offset:4px;padding:12px 30px;transition:opacity .8s;white-space:nowrap;letter-spacing:.1em}
+#toast small{display:block;color:var(--gold);font-size:12px;letter-spacing:.3em}
+.panel{background:linear-gradient(180deg,rgba(44,18,42,.94),rgba(20,8,24,.95));border:1px solid var(--gold);box-shadow:0 0 0 4px rgba(20,8,24,.8),0 0 0 5px rgba(201,164,106,.45),0 18px 50px rgba(0,0,0,.6)}
+#dialog{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100% - 28px));padding:20px 30px 22px;cursor:pointer;z-index:5}
+#dname{position:absolute;top:-15px;left:24px;background:var(--wine);border:1px solid var(--gold);padding:2px 18px;font-size:13px;letter-spacing:.2em}
+#dtext{font-size:clamp(15px,1.8vw,18px);line-height:1.9;min-height:3.8em;letter-spacing:.06em;white-space:pre-line}
+#dnext{position:absolute;right:18px;bottom:8px;color:var(--gold);animation:bob 1.2s infinite ease-in-out}
+@keyframes bob{50%{transform:translateY(4px)}}
+#choices{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+button.opt{font:inherit;font-size:15px;color:var(--ivory);background:rgba(120,30,62,.34);border:1px solid rgba(201,164,106,.55);padding:11px 16px;letter-spacing:.1em;cursor:pointer;text-align:left}
+button.opt:hover,button.opt.sel{background:rgba(160,40,80,.72);border-color:var(--gold)}
+button.opt.sel::before{content:"♥ ";color:#ffb4c2}
+.over{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,4,16,.66);z-index:10;padding:16px}
+.box{width:min(820px,100%);max-height:100%;overflow:auto;padding:22px 24px;touch-action:pan-y}
+.box h2{font-family:var(--en);font-weight:600;letter-spacing:.22em;text-align:center;font-size:24px;margin-bottom:14px;color:var(--gold)}
+#grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.cell{aspect-ratio:1;border:1px solid rgba(201,164,106,.4);background:rgba(120,60,100,.16);display:grid;place-items:center;cursor:pointer;font-family:var(--en);font-size:22px;color:rgba(243,230,220,.35);padding:0}
+.cell img{width:100%;height:100%}
+.cell.sel{border-color:var(--gold);background:rgba(160,40,80,.4)}
+#detail{min-height:92px;margin-top:14px;border-top:1px solid rgba(201,164,106,.4);padding-top:12px;line-height:1.8;font-size:14px}
+#detail b{font-size:16px;color:var(--gold);display:block;letter-spacing:.12em}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0;font-size:14px;letter-spacing:.08em}
+.row input[type=range]{flex:1;max-width:260px;accent-color:#a8324f;touch-action:none}
+.seg button{font:inherit;font-size:13px;color:var(--ivory);background:none;border:1px solid rgba(201,164,106,.5);padding:6px 14px;cursor:pointer}
+.seg button.on{background:var(--wine);border-color:var(--gold)}
+.center{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.center button.opt{text-align:center;min-width:170px}
+.help{font-size:12.5px;line-height:2;opacity:.85;margin-top:12px;text-align:center}
+#title{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 16px calc(8vh + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(12,4,16,.32),rgba(12,4,16,0) 32%,rgba(12,4,16,.78));transition:opacity 1s;text-shadow:0 2px 14px #12000f}
+#title h1{font-family:var(--en);font-weight:600;font-size:clamp(52px,10vw,128px);letter-spacing:.08em;line-height:1}
+#title h1 em{font-style:italic;color:#ff9fb4}
+#title p{letter-spacing:.42em;font-size:clamp(12px,1.5vw,16px);margin:10px 0 28px}
+#title .center{margin:0}
+#marks{margin-top:18px;font-size:12px;letter-spacing:.2em;color:var(--gold)}
+#ending{position:fixed;inset:0;z-index:14;background:#0e0512;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;animation:fadein 3s both}
+#ending h2{font-family:var(--en);font-weight:600;font-size:clamp(34px,6vw,62px);letter-spacing:.24em;color:var(--gold)}
+#ending .sub{letter-spacing:.3em;margin:4px 0 26px;font-size:14px}
+#ending p{line-height:2.3;max-width:620px;font-size:clamp(14px,1.7vw,17px);animation:fadein 2.4s both}
+@keyframes fadein{from{opacity:0}}
+#loading{position:fixed;inset:0;z-index:20;background:#140a18;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:var(--en);letter-spacing:.3em;transition:opacity .8s}
+#loading span{font-size:34px;color:var(--gold);animation:spin 2.4s linear infinite;display:block}
+@keyframes spin{to{transform:rotateY(360deg)}}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:3}
+#stick{position:absolute;width:118px;height:118px;border-radius:50%;border:1.5px solid rgba(201,164,106,.65);background:rgba(30,10,30,.3);left:24px;bottom:96px}
+#knob{position:absolute;left:35px;top:35px;width:48px;height:48px;border-radius:50%;background:rgba(243,230,220,.5)}
+.tb{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;border:1.5px solid var(--gold);background:var(--ink);color:var(--ivory);font:600 14px var(--mi);display:grid;place-items:center}
+#tE{right:calc(22px + env(safe-area-inset-right));bottom:96px;width:74px;height:74px}
+#tM{right:calc(22px + env(safe-area-inset-right));bottom:22px;width:56px;height:56px;font-size:11px}
+#tR{right:110px;bottom:40px;font-size:12px}
+body.touch #keys{display:none}
+body.touch #dot{opacity:.5}
+body.touch #prompt{top:64%}
+@media (max-width:640px){#grid{grid-template-columns:repeat(4,1fr)}#keys{display:none}#title p{letter-spacing:.2em}#top-r{right:10px;top:10px}#whisper{left:14px;top:14px}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" class="hide">
+  <div id="whisper"></div>
+  <div id="top-r"><div id="area"></div><canvas id="map" width="300" height="300"></canvas></div>
+  <button id="bag" aria-label="持ち物と収集図鑑を開く"><i><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2M5 12h14"/></svg></i><span id="count">0 / 14</span></button>
+  <div id="keys"><span><kbd>WASD</kbd>歩く</span><span><kbd>Shift</kbd>走る</span><span><kbd>E</kbd>調べる</span><span><kbd>Tab</kbd>図鑑</span><span><kbd>ESC</kbd>MENU</span></div>
+  <div id="dot"></div>
+  <div id="prompt" class="hide"></div>
+  <div id="toast" class="hide"></div>
+</div>
+<div id="touch" class="hide"><div id="stick"><div id="knob"></div></div><button class="tb" id="tE">調べる</button><button class="tb" id="tR">走る</button><button class="tb" id="tM">MENU</button></div>
+<div id="dialog" class="panel hide"><div id="dname"></div><div id="dtext"></div><div id="choices"></div><div id="dnext">▼</div></div>
+<div id="inv" class="over hide"><div class="box panel"><h2>COLLECTION</h2><div id="grid"></div><div id="detail"></div><div class="center"><button class="opt" id="invClose">とじる</button></div></div></div>
+<div id="menu" class="over hide"><div class="box panel" style="width:min(520px,100%)"><h2>MENU</h2>
+  <div class="row"><label for="sens">視点の速さ</label><input id="sens" type="range" min="0.3" max="2.2" step="0.05"></div>
+  <div class="row"><label for="vol">音量</label><input id="vol" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="bright">明るさ</label><input id="bright" type="range" min="0.75" max="1.45" step="0.05"></div>
+  <div class="row"><span>音</span><span class="seg" id="snd"><button data-v="1">あり</button><button data-v="0">なし</button></span></div>
+  <div class="row"><span>画質</span><span class="seg" id="qual"><button data-v="low">軽い</button><button data-v="mid">標準</button><button data-v="high">高精細</button></span></div>
+  <div class="center"><button class="opt" id="resume">つづける</button><button class="opt" id="openInv">収集図鑑</button><button class="opt" id="toStart">庭の入口へ戻る</button><button class="opt" id="reset">最初からやり直す</button></div>
+  <div class="help">WASD 移動／マウス 視点／Shift 走る／E 調べる・話す／Tab 図鑑／ESC メニュー<br>スマートフォンは左で移動、右側をなぞって視点を動かします</div>
+</div></div>
+<div id="title" class="hide"><h1>Alice<em>Core</em></h1><p>6時のまま止まった、不思議の国</p><div class="center"><button class="opt" id="cont">つづきから</button><button class="opt" id="start">はじめから</button></div><div id="marks"></div></div>
+<div id="ending" class="hide"></div>
+<div id="loading"><span>♥</span><div>ALICECORE</div></div>
+<script>/*APP*/</script>
+</body>
+</html>
