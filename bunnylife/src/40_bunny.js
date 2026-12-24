@@ -50,7 +50,7 @@ class Bunny {
       uCenter: { value: new THREE.Vector3() }, uSeed: { value: rand(30) }, uDensity: { value: LITE ? 56 : 84 }, uLiteF: { value: LITE ? 1 : 0 },
       uDentP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDentS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
       cBase: V3(def.base), cBase2: V3(def.base2 || def.base), cPink: V3(def.pink || [1.012, .848, .852]), uPatch: { value: new THREE.Vector4(...(def.patch || [0, 0, 0, 0])) },
-      uEye0: { value: new THREE.Vector3() }, uEye1: { value: new THREE.Vector3() }, uNose: { value: new THREE.Vector3() },
+      uEye0: { value: new THREE.Vector3() }, uEye1: { value: new THREE.Vector3() }, uNose: { value: new THREE.Vector3() }, uMouth: { value: new THREE.Vector3() },
     };
     this.root = new THREE.Group(); this.rollG = new THREE.Group(); this.pitchG = new THREE.Group(); this.body = new THREE.Group();
     this.root.add(this.rollG); this.rollG.add(this.pitchG); this.pitchG.add(this.body);
@@ -91,8 +91,8 @@ class Bunny {
       this.nose = new THREE.Mesh(g, noseMat); this.body.add(this.nose);
     }
     {   // 口：鼻の下のすじと、左右に下がる小さな線
-      const base = facePoint(0, 1.262, fur * .8, 0, 0, new THREE.Vector3(), _n), inv = new THREE.Quaternion().setFromUnitVectors(_Z, _n).invert();
-      const on = (x, y) => facePoint(x, y, fur * .8).sub(base).applyQuaternion(inv);
+      const base = facePoint(0, 1.262, fur * .4, 0, 0, new THREE.Vector3(), _n), inv = new THREE.Quaternion().setFromUnitVectors(_Z, _n).invert();
+      const on = (x, y) => facePoint(x, y, fur * .4).sub(base).applyQuaternion(inv);
       this.lips = new THREE.Group();
       this.lips.add(tube([on(0, 1.292), on(0, 1.272), on(0, 1.248)], .0062, lipMat));
       for (const s of [-1, 1]) this.lips.add(tube([on(0, 1.248), on(s * .022, 1.229), on(s * .048, 1.222)], .0062, lipMat));
@@ -271,11 +271,11 @@ class Bunny {
       (e.s < 0 ? U.uEye0 : U.uEye1).value.copy(e.g.position); if (open <= .16) (e.s < 0 ? U.uEye0 : U.uEye1).value.y = -9;   // 閉じた目の上は、毛でうめる
       e.open.visible = open > .16; e.lid.visible = open <= .16; e.open.scale.y = 1.02 * clamp(open, .16, 1.12);
     }
-    facePoint(0, NOSE_Y + twitch * .006, fur * .9, hy, hp, this.nose.position, _n);
+    facePoint(0, NOSE_Y + twitch * .006, fur * .5, hy, hp, this.nose.position, _n);
     this.nose.quaternion.setFromUnitVectors(_Z, _n); deform(this.nose.position); U.uNose.value.copy(this.nose.position);
     this.nose.scale.set(1 + twitch * .07, 1 - twitch * .1, 1);
-    facePoint(0, 1.262, fur * .8, hy, hp, this.lips.position, _n);
-    this.lips.quaternion.setFromUnitVectors(_Z, _n); deform(this.lips.position);
+    facePoint(0, 1.262, fur * .4, hy, hp, this.lips.position, _n);
+    this.lips.quaternion.setFromUnitVectors(_Z, _n); deform(this.lips.position); U.uMouth.value.copy(this.lips.position);
     const chew = o.munch * Math.sin(this.t * 13);
     this.lips.scale.set(1 + chew * .12, 1 + chew * .22 + o.munch * .05, 1);
     const mo = clamp(S.mouth.x, 0, 1);

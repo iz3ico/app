@@ -43,7 +43,7 @@ void main(){
 `;
 const FRAG = `
 uniform vec3 uCoef[15]; uniform float uShell, uSeed, uSide, uDensity, uLiteF, uFogA, uFogB;
-uniform vec3 cBase, cBase2, cPink, uEye0, uEye1, uNose; uniform vec4 uPatch; uniform float uPart;
+uniform vec3 cBase, cBase2, cPink, uEye0, uEye1, uNose, uMouth; uniform vec4 uPatch; uniform float uPart;
 varying vec3 vRest, vLc, vN, vW; varying float vOcc, vH, vNb, vSelf;
 float h3(vec3 p){ p = fract(p * .3183099 + vec3(.71,.113,.419)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -62,7 +62,7 @@ void main(){
     alpha = smoothstep(-aa, aa, rad - length(fr)) * (1. - smoothstep(1.2, 2.6, fw) * .6);
     if (uPart < .5) {   // 目と鼻には毛をかぶせない
       float e = min(distance(q, uEye0), distance(q, uEye1));
-      alpha *= smoothstep(.068, .095, e) * smoothstep(.04, .085, distance(q, uNose));
+      alpha *= smoothstep(.068, .095, e) * smoothstep(.04, .085, distance(q, uNose)) * smoothstep(.035, .065, distance(q, uMouth));
     }
     if (alpha < .04) discard;
   }
