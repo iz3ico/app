@@ -306,7 +306,7 @@ class Puffer {
   }
 }
 
-/* 8匹。最初の場所は原画の画素（中心 u,v と奥行き d）。原画の7匹＋オレンジの子
+/* 9匹。最初の場所は原画の画素（中心 u,v と奥行き d）。原画の7匹＋奥にオレンジとクリームの子
    top: 背の色, back: いちばん上の濃い色, bel: おなか, dot: 模様, ring: 目のふち */
 const DEFS = [
   { name: 'こはく', kind: 'イエロー', note: '白いおなかの、まんまるな子', size: 1.06, pix: [1090, 556, 8.5], yaw: -.14, pose: 'puffed',
@@ -321,11 +321,11 @@ const DEFS = [
     top: [208, 164, 96], back: [156, 112, 66], bel: [252, 238, 208], dot: [104, 70, 42], dots: .95, dotS: 4.8, ring: [224, 192, 126], finCol: [248, 226, 180], shape: [1, .96, 1.03],
     tall: [-1.15, 3.75, -0.4],
     per: { swim: 1.9, rest: .4, sleep: .3, social: 1.1, curious: 1.4, loner: 0, speed: 1.35, gape: .9 } },
-  { name: 'まぶる', kind: 'マーブル', note: '灰色のまだら模様、マイペース', size: .80, pix: [662, 386, 12.5], yaw: .92, pose: 'float',
-    top: [224, 208, 172], back: [176, 160, 132], bel: [250, 244, 226], dot: [112, 100, 82], marble: .9, dots: .5, dotS: 5.2, ring: [190, 174, 134], finCol: [238, 232, 208], fin: 1.04,
+  { name: 'まぶる', kind: 'マーブル', note: '黄色と白のまだら模様、マイペース', size: .80, pix: [662, 386, 12.5], yaw: .92, pose: 'float',
+    top: [244, 237, 218], back: [228, 214, 180], bel: [252, 248, 234], dot: [226, 172, 74], marble: .95, dots: 0, dotS: 5.2, ring: [190, 174, 134], finCol: [238, 232, 208], fin: 1.04,
     tall: [0.35, 2.95, -1.6],
     per: { swim: .9, rest: 1.1, sleep: .8, social: .35, curious: .7, loner: 1, speed: .85, gape: .7 } },
-  { name: 'ぽん', kind: 'クリーム', note: 'いちばん小さい、仲間が大好き', size: .55, pix: [236, 452, 10.2], yaw: .72, pose: 'float',
+  { name: 'ぽん', kind: 'イエロー', note: 'いちばん小さい、仲間が大好き', size: .55, pix: [236, 452, 10.2], yaw: .72, pose: 'float',
     top: [236, 204, 134], back: [196, 158, 96], bel: [255, 244, 220], dot: [126, 92, 56], dots: .8, dotS: 3.8, ring: [240, 214, 150], finCol: [250, 232, 190], fin: 1.12,
     tall: [-1.55, 2.4, -0.2],
     per: { swim: 1.2, rest: .7, sleep: .7, social: 2.6, curious: 1.1, loner: 0, speed: 1.1, gape: 1 } },
@@ -337,8 +337,11 @@ const DEFS = [
     top: [164, 120, 80], back: [112, 80, 56], bel: [250, 236, 210], dot: [236, 208, 160], marble: 0, dots: .62, dotS: 3.6, ring: [224, 190, 128], finCol: [240, 216, 172], tail: 1.06,
     tall: [1.65, 2.55, -0.6],
     per: { swim: .8, rest: 1.3, sleep: 1, social: .8, curious: .9, loner: .4, speed: .85, gape: .9 } },
-  { name: 'みかん', kind: 'オレンジ', note: '背中に細かな模様、少し小柄', size: .68, pix: [905, 262, 15], yaw: -.5, pose: 'float',
+  { name: 'みかん', kind: 'オレンジ', note: '背中に細かな模様、少し小柄', size: .68, pix: [765, 182, 15], yaw: -.5, pose: 'float',
     top: [250, 170, 84], back: [226, 128, 58], bel: [255, 240, 212], dot: [168, 88, 40], dots: .85, dotS: 6.4, ring: [255, 208, 132], finCol: [255, 218, 160], shape: [.97, 1, 1.02],
     tall: [-0.1, 4.3, -3.2],
     per: { swim: 1.6, rest: .5, sleep: .4, social: 1.6, curious: 1.1, loner: 0, speed: 1.25, gape: 1.1 } },
+  { name: 'みるく', kind: 'クリーム', note: '大きめで、おなかの白いのんびり屋', size: 1.02, pix: [1262, 322, 16.5], yaw: -.62, pose: 'float',
+    top: [246, 226, 180], back: [230, 202, 150], bel: [255, 252, 242], dot: [204, 164, 110], dots: .35, dotS: 4.2, ring: [236, 212, 160], finCol: [255, 242, 208],
+    tall: [.85, 3.45, -2.8], per: { swim: .7, rest: 1.5, sleep: 1.3, social: 1.2, curious: .6, loner: 0, speed: .75, gape: .9 } },
 ];

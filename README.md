@@ -81,4 +81,4 @@
 | `alicecore/` | AliceCore ― 6時のまま止まった国。名前も記憶もないまま赤い薔薇の庭で目覚め、白うさぎ・帽子屋・女王たちに「アリス」と呼ばれる一人称の3D探索。薔薇園・お茶会・鏡の国・女王の城・きのこの森・猫の森がひと続き、隠し部屋、収集14種、追われない心理的な怖さ、結末4つ。Three.js、形・質感・音はすべてコードで生成。`alicecore/src/build.py` で単一 HTML に結合（スマホ対応） |
 | `doglife/` | DOG LIFE — 果てのない白い世界で、まんまるでふわふわの犬8匹をただ眺める3D観察ゲーム。歩く・寝る・のびる・ころがる・鼻ごあいさつ・犬団子（Three.js、毛・模様・音はコードで生成。`build.py` で `src/` から組み立て） |
 | `axolotllife/` | AXOLOTL LIFE — 水草の水槽で、まんまるでぷよぷよのウーパールーパー8匹がくらすのを眺める3D観察ゲーム。泳ぐ・浮かぶ・ごろん・鼻ごあいさつ・かくれんぼ（Three.js、形・動き・音はコードで生成。石と木の質感・せせらぎは CC0 の共有素材。ソースは `axolotllife/src`、`python3 axolotllife/build.py`） |
-| `pufferlife/` | PUFFER LIFE — 明るい水草の水槽で、まんまるのフグ8匹を眺め、タップするとぷくーっと膨らむ3D観察ゲーム（Three.js、形・膨らみ・動き・音はコードで生成。石と木の質感・せせらぎは CC0 の共有素材。ソースは `pufferlife/src`、`python3 pufferlife/build.py`） |
+| `pufferlife/` | PUFFER LIFE — 明るい水草の水槽で、まんまるのフグ9匹を眺め、タップするとぷくーっと膨らむ3D観察ゲーム（Three.js、形・膨らみ・動き・音はコードで生成。石と木の質感・せせらぎは CC0 の共有素材。ソースは `pufferlife/src`、`python3 pufferlife/build.py`） |
