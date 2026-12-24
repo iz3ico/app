@@ -82,3 +82,4 @@
 | `doglife/` | DOG LIFE — 果てのない白い世界で、まんまるでふわふわの犬8匹をただ眺める3D観察ゲーム。歩く・寝る・のびる・ころがる・鼻ごあいさつ・犬団子（Three.js、毛・模様・音はコードで生成。`build.py` で `src/` から組み立て） |
 | `axolotllife/` | AXOLOTL LIFE — 水草の水槽で、まんまるでぷよぷよのウーパールーパー8匹がくらすのを眺める3D観察ゲーム。泳ぐ・浮かぶ・ごろん・鼻ごあいさつ・かくれんぼ（Three.js、形・動き・音はコードで生成。石と木の質感・せせらぎは CC0 の共有素材。ソースは `axolotllife/src`、`python3 axolotllife/build.py`） |
 | `pufferlife/` | PUFFER LIFE — 明るい水草の水槽で、まんまるのフグ9匹を眺め、タップするとぷくーっと膨らむ3D観察ゲーム（Three.js、形・膨らみ・動き・音はコードで生成。石と木の質感・せせらぎは CC0 の共有素材。ソースは `pufferlife/src`、`python3 pufferlife/build.py`） |
+| `chicklife/` | CHICK LIFE — 果てのない白い世界で、まんまるふわふわのひよこ8羽をただ眺める3D観察ゲーム。ついばむ・ぴよぴよ鳴く・羽ぱたぱた・ふくらむ・ころがる・ひよこ団子（Three.js、形・毛・音はコードで生成。`python3 chicklife/build.py` で `src/` から組み立て） |
