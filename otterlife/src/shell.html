@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>OTTER LIFE</title>
+<meta name="description" content="水辺のラッコを、ただ眺めるだけの3D観察ゲーム。あおむけで泳ぎ、手をつないで眠り、お腹の貝をコンコン。">
+<style>
+  * { -webkit-tap-highlight-color: transparent; }
+  html{color-scheme:light}
+  html,body{margin:0;height:100%;overflow:hidden;background:#eef6f6;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c",system-ui,sans-serif;color:#938983;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab}
+  canvas.drag{cursor:grabbing}
+  #title,#bar,#cap,#load,#guide,.sheet{z-index:2}
+  #title{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);text-align:center;pointer-events:none;transition:opacity 1.6s}
+  #title,#cap,#guide{text-shadow:0 0 8px rgba(255,255,255,.9),0 0 3px rgba(255,255,255,.8)}
+  #title h1{margin:0;font-weight:300;font-size:clamp(18px,4.6vw,26px);letter-spacing:.42em;text-indent:.42em;color:#776d68}
+  #title p{margin:.3em 0 0;font-size:10px;letter-spacing:.24em}
+  button{font:inherit;font-size:12px;color:#857b75;background:rgba(255,255,255,.72);border:1px solid rgba(130,112,104,.16);border-radius:999px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+  button.on{background:#fff;color:#574e49;border-color:rgba(130,112,104,.38)}
+  #bar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;transition:opacity .8s}
+  #bar button{padding:8px 13px;min-height:38px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #cap{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 58px);text-align:center;pointer-events:none;opacity:0;transition:opacity .6s}
+  #cap b{display:block;font-size:15px;font-weight:500;color:#665d58;letter-spacing:.2em;text-indent:.2em}
+  #cap small{display:block;font-size:10px;letter-spacing:.08em;margin:1px 0 2px;color:#aaa09a}
+  #cap span{font-size:11px;letter-spacing:.14em}
+  @media (max-width:420px){ #cap{bottom:calc(env(safe-area-inset-bottom) + 102px)} }
+  #guide{position:fixed;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 70px);font-size:10px;line-height:1.9;text-align:right;color:#b3aaa4;pointer-events:none;transition:opacity 1.2s;letter-spacing:.06em}
+  .sheet{position:fixed;left:50%;transform:translate(-50%,8px);bottom:calc(env(safe-area-inset-bottom) + 58px);width:min(380px,calc(100vw - 16px));max-height:min(62vh,520px);overflow-y:auto;box-sizing:border-box;background:rgba(255,255,255,.93);border:1px solid rgba(130,112,104,.16);border-radius:18px;padding:8px;box-shadow:0 10px 34px rgba(110,90,80,.10);opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s;-webkit-overflow-scrolling:touch}
+  .sheet.open{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  @media (max-width:420px){ .sheet{bottom:calc(env(safe-area-inset-bottom) + 102px)} }
+  #list button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:12px;background:transparent;padding:7px 8px;text-align:left;min-height:46px}
+  #list button.on{background:#f4f1ee}
+  #list i{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(130,112,104,.18) inset}
+  #list span{flex:1;min-width:0;white-space:normal} #list b{display:block;font-weight:500;font-size:13px;color:#665d58;letter-spacing:.1em} #list small{display:block;font-size:10px;color:#a89e98}
+  #list em{font-style:normal;font-size:10px;color:#a0958f;flex:none;max-width:9.5em;text-align:right;white-space:normal}
+  #set{padding:12px 16px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;font-size:12px}
+  .row input[type=range]{width:190px;max-width:55vw;accent-color:#b6a89e}
+  .row input[type=checkbox]{width:18px;height:18px;accent-color:#b6a89e}
+  .seg{display:flex;gap:5px}.seg button{padding:6px 10px;min-height:32px}
+  body.idle #bar{opacity:.18} body.idle #guide{opacity:0}
+  body.noui #bar,body.noui #cap,body.noui #title,body.noui #guide,body.noui .sheet{opacity:0;pointer-events:none}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.3em;pointer-events:none;transition:opacity .8s}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="load">水をはっています</div>
+<div id="title"><h1>OTTER LIFE</h1><p>ぷかぷか、らっこの水辺。</p></div>
+<div id="guide">ドラッグ：まわる<br>ピンチ・ホイール：近づく<br>タップ：その子を見る</div>
+<div id="cap"><b></b><small></small><span></span></div>
+<div id="list" class="sheet"></div>
+<div id="set" class="sheet">
+  <div class="row"><span>おんがく</span><input id="vBgm" type="range" min="0" max="100" aria-label="おんがくの音量"></div>
+  <div class="row"><span>こえ・水の音</span><input id="vSe" type="range" min="0" max="100" aria-label="こえと水の音の音量"></div>
+  <div class="row"><span>画質</span><span class="seg"><button data-q="high">きれい</button><button data-q="mid">ふつう</button><button data-q="low">軽い</button></span></div>
+  <div class="row"><span>そら</span><span class="seg"><button data-t="auto">うつろう</button><button data-t="day">ひる</button><button data-t="evening">ゆうがた</button><button data-t="night">よる</button></span></div>
+  <div class="row"><span>観察モード</span><span class="seg"><button id="mFree" class="on">じぶんで</button><button id="mAuto">おまかせ</button></span></div>
+  <div class="row"><label for="vSpin">ゆっくり まわる</label><input id="vSpin" type="checkbox"></div>
+</div>
+<div id="bar">
+  <button id="bAll">ぜんたい</button>
+  <button id="bTop">うえから</button>
+  <button id="bNext">つぎの子</button>
+  <button id="bList">みんな</button>
+  <button id="bShell">かい</button>
+  <button id="bHands">てつなぎ</button>
+  <button id="bAuto">おまかせ</button>
+  <button id="bSet">設定</button>
+  <button id="bSound" class="on">音</button>
+</div>
+<script type="module">
+/*__JS__*/
+</script>
+</body>
+</html>

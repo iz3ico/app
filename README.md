@@ -1,10 +1,10 @@
-# あそびば — ななじゅうの扉
+# あそびば — ななじゅうごの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — ななじゅうの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — ななじゅうごの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -85,3 +85,4 @@
 | `chicklife/` | CHICK LIFE — 果てのない白い世界で、まんまるふわふわのひよこ8羽をただ眺める3D観察ゲーム。ついばむ・ぴよぴよ鳴く・羽ぱたぱた・ふくらむ・ころがる・ひよこ団子（Three.js、形・毛・音はコードで生成。`python3 chicklife/build.py` で `src/` から組み立て） |
 | `shimaenagalife/` | SHIMAENAGA LIFE — 白い雪の森で、まんまるのシマエナガ8羽をただ眺める3D観察ゲーム。はねる・飛ぶ・雪あび・首かしげ・ぶら下がり・エナガだんご（Three.js、形・羽毛・音はコードで生成。`build.py` で `src/` から組み立て） |
 | `hamsterlife/` | HAMSTER LIFE — 白い世界で、まんまるのハムスター8匹をただ眺める3D観察ゲーム。食べる・ほおぶくろにつめる・顔洗い・たっち・まわしぐるま（Three.js、形・毛・音はコードで生成。`build.py` で `src/` から組み立て） |
+| `otterlife/` | OTTER LIFE — 水辺でくらすラッコ 6 匹を眺める 3D 観察ゲーム。浜をよちよち歩き、あおむけで泳ぎ、手をつないで眠り、お腹の貝を石でコンコン叩いて食べる。朝夕夜の移ろい、かいをあげる・手つなぎのボタン。Three.js、モデル・音はすべてコードで生成（単一 HTML、スマホ対応） |
