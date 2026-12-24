@@ -67,7 +67,7 @@ function spawn() {
 
 /* ================= 画質と後処理（背景をやわらかくぼかす・白い光がにじむ） ================= */
 const QUALITY = {
-  high: { label: 'きれい', shell: 1, hair: 1, post: true, pr: 2 },
+  high: { label: 'きれい', shell: 1, hair: 1, post: true, pr: 1.75 },
   mid:  { label: 'ふつう', shell: 1, hair: .7, post: false, pr: 1.75 },
   low:  { label: '軽い', shell: .55, hair: .25, post: false, pr: 1.25 },
 };
@@ -88,8 +88,8 @@ const post = (() => {
       vec3 c = texture2D(tC, vU).rgb;
       float z = dist(vU), r = coc(z);
       vec3 sum = c; float w = 1.;
-      for (int i = 1; i <= 22; i++) {
-        float a = float(i) * 2.39996, rr = sqrt(float(i) / 22.);
+      for (int i = 1; i <= 16; i++) {
+        float a = float(i) * 2.39996, rr = sqrt(float(i) / 16.);
         vec2 p = vU + vec2(cos(a), sin(a)) * rr * uMax * uPx;
         float zs = dist(p), rs = coc(zs);
         if (zs > z) rs = min(rs, r * 2.);
@@ -206,7 +206,7 @@ function clearYaw(s, base) {
 }
 function setFocus(s, top = false) {
   if (s !== cam.focus || cam.group) cam.zoomT = 1;
-  cam.focus = s; cam.group = null; cam.top = top; cam.auto = true;
+  cam.focus = s; cam.group = null; cam.top = top; cam.auto = true; lookAim = null; lookT = 1.5;
   if (s) {                                           // 顔の正面から。手前に誰かいたら、少し横から
     cam.yawT = cam.yaw + wrapA(clearYaw(s, s.yaw - REF.yaw) - cam.yaw);
     cam.pitchT = Math.min(cam.pitchT, .06);
@@ -353,7 +353,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('resize', fitDistance);
 
-let breathIn = false, chirp = 6, listT = 0, swishT = 0;
+let breathIn = false, chirp = 6, listT = 0, swishT = 0, lookT = 1, lookAim = null;
 function step(dt) {
   timeU.value += dt;
   updateEvents(dt);
@@ -362,8 +362,16 @@ function step(dt) {
   updateFloor(flock);
   updateTour(dt);
   if (autoSpin && mode === 'free' && !ptr.size) cam.yawT += dt * .06;
-  else if (cam.focus && cam.auto && mode === 'free') {   // 自分で回していなければ、顔の見える方へゆっくり回りこむ
-    const d = wrapA(cam.focus.yaw - REF.yaw - cam.yawT); if (Math.abs(d) > 1.0) cam.yawT += d * Math.min(1, dt * .7);
+  else if (cam.focus && cam.auto && mode === 'free') {   // 自分で回していなければ、顔が見えて、手前をふさがれない向きへゆっくり回る
+    const s = cam.focus;
+    if ((lookT -= dt) < 0) {
+      lookT = 1.2;
+      const sx = Math.sin(cam.yaw), sz = Math.cos(cam.yaw);
+      const hidden = flock.some(o => { if (o === s) return false; const dx = o.x - s.x, dz = o.z - s.z, along = dx * sx + dz * sz; return along > .5 && along < cam.dist && Math.abs(dx * sz - dz * sx) < (o.size + s.size) * .7; });
+      const away = Math.abs(wrapA(s.yaw - REF.yaw - cam.yawT)) > 1.0;
+      lookAim = hidden || away ? cam.yawT + wrapA(clearYaw(s, s.yaw - REF.yaw) - cam.yawT) : null;
+    }
+    if (lookAim !== null) cam.yawT += (lookAim - cam.yawT) * Math.min(1, dt * .9);
   }
   updateCamera(dt);
   const tanH = Math.tan(camera.fov * Math.PI / 360), H = renderer.domElement.height;
@@ -413,6 +421,7 @@ requestAnimationFrame(() => setTimeout(() => {
   for (let i = 0; i < 20; i++) updateCamera(.5);
   cam.look.set(0, FOCUS_Y, s0.z); cam.dist = cam.baseD;
   updateCamera(.0001);
+  cam.auto = false; $('cap').style.opacity = 0;   // はじめの一枚は、原画のまま
   if (!DEV) setTimeout(() => { if (!touched) setFocus(null); }, 11000);
   render();
   $('load').style.opacity = 0;
