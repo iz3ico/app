@@ -63,7 +63,7 @@ function render() {
 let T = 0, last = 0, paused = false;
 function step(dt) {
   T += dt; U.time.value = T;
-  updateCapys(dt, T); updateFloats(dt, T, CAPYS); steam.update(dt, T, CAPYS); updateCamera(dt);
+  updateCapys(dt, T); updateMonkey(dt, T); const bathers = MONKEY.root.visible ? [...CAPYS, MONKEY] : CAPYS; updateFloats(dt, T, bathers); steam.update(dt, T, CAPYS); updateCamera(dt);
   // 湯口の波紋
   step.pour = (step.pour || 0) - dt; if (step.pour <= 0) { step.pour = .09; drop(STRUCT.pour.x + rand(-.07, .07), STRUCT.pour.z + rand(-.07, .07), rand(-.022, .022), .13); }
   step.acc = (step.acc || 0) + dt; let n = 0; while (step.acc > 1 / 50 && n < 3) { stepRipples(); step.acc -= 1 / 50; n++; } if (n === 3) step.acc = 0;
@@ -86,7 +86,7 @@ async function main() {
   await loadAssets();
   const wait = () => new Promise(r => setTimeout(r, 20));
   buildSky(); buildLights(); buildGround(); await wait(); buildRocks(); await wait(); buildPlants(); await wait(); buildStructures();
-  buildCapys(); buildFloats(CAPYS); initRipples(); buildWater(); buildSteam(MOBILE ? 70 : 110); initPost();
+  buildCapys(); buildMonkey(); buildFloats(CAPYS); initRipples(); buildWater(); buildSteam(MOBILE ? 70 : 110); initPost();
   initCamera(); initAudioUI(); makeTargets();
   for (const c of CAPYS) c.yaw = c.homeYaw + (c.viewTurn || 0);
   const tm = performance.now(), lap = s => DEV && console.log('LAP ' + s + ' ' + Math.round(performance.now() - tm));
@@ -99,7 +99,7 @@ async function main() {
   $('#bNext').onclick = () => { focusCapy(CAM.focus + 1); wake(); };
   renderer.compile(scene, camera);
   lap('compile'); render(); renderer.getContext().finish(); lap('render'); $('#load').classList.add('done'); wake();
-  if (DEV) window.__dev = { step, render, camera, AU, SFX, CAM, CAPYS, goHome, focusCapy, startAct, startTravel, travel, renderer, Q, pause: v => paused = v, settle() { Object.assign(CAM.cur, { yaw: CAM.yaw, pitch: CAM.pitch, dist: CAM.dist, fov: CAM.fov }); CAM.cur.tgt.copy(CAM.tgt); } };
+  if (DEV) window.__dev = { step, render, camera, MONKEY, EV, startVisit, scene, AU, SFX, CAM, CAPYS, goHome, focusCapy, startAct, startTravel, travel, renderer, Q, pause: v => paused = v, settle() { Object.assign(CAM.cur, { yaw: CAM.yaw, pitch: CAM.pitch, dist: CAM.dist, fov: CAM.fov }); CAM.cur.tgt.copy(CAM.tgt); } };
   last = performance.now(); requestAnimationFrame(loop);
 }
 main().catch(e => { console.error(e); $('#loadText').textContent = '読み込みに失敗しました。もう一度開いてください。'; });

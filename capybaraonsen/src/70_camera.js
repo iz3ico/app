@@ -27,8 +27,10 @@ function homeView() {
 }
 /* 縦画面では斜めから眺めるので、子たちもそちらを向く */
 function faceViewer() { const k = innerWidth / innerHeight < .8 ? -.7 : 0; for (const c of CAPYS) { c.viewTurn = k; } }
-function goHome() { faceViewer(); const h = homeView(); CAM.focus = -1; CAM.yaw = h.yaw + TAU * Math.round((CAM.yaw - h.yaw) / TAU); CAM.pitch = h.pitch; CAM.dist = h.dist; CAM.tgt.copy(h.tgt); CAM.fov = h.fov; }
-function focusCapy(i) { CAM.focus = (i + CAPYS.length) % CAPYS.length; const c = CAPYS[CAM.focus];
+function goHome() { faceViewer(); const h = homeView(); CAM.focus = -1; CAM.follow = null; CAM.yaw = h.yaw + TAU * Math.round((CAM.yaw - h.yaw) / TAU); CAM.pitch = h.pitch; CAM.dist = h.dist; CAM.tgt.copy(h.tgt); CAM.fov = h.fov; }
+function focusCapy(i) { CAM.focus = (i + CAPYS.length) % CAPYS.length; const c = CAPYS[CAM.focus]; CAM.follow = c; closeUp(c);
+}
+function closeUp(c) {
   CAM.dist = 3.9 * c.size * (innerWidth < innerHeight ? 1.35 : 1); CAM.pitch = .25; let y = c.yaw * .8; CAM.yaw = y + TAU * Math.round((CAM.yaw - y) / TAU); CAM.fov = 30; aimAt(c); }
 function aimAt(q) { CAM.tgt.set(q.root.position.x, q.root.position.y + q.size * .62, q.root.position.z); }
 function initCamera() {
@@ -58,11 +60,13 @@ function pick(x, y) {
   let best = null, bd = 1e9; const sp = new THREE.Sphere(), hit = V3();
   for (const c of CAPYS) { sp.center.copy(c.root.position); sp.center.y += c.size * .55; sp.radius = c.size * .6;
     if (ray.ray.intersectSphere(sp, hit)) { const d = hit.distanceTo(camera.position); if (d < bd) { bd = d; best = c; } } }
+  if (MONKEY.root.visible) { sp.center.copy(MONKEY.root.position); sp.center.y += MONKEY.size * .55; sp.radius = MONKEY.size * .6;
+    if (ray.ray.intersectSphere(sp, hit) && hit.distanceTo(camera.position) < bd) { CAM.follow = MONKEY; closeUp(MONKEY); SFX.uki(MONKEY); return; } }
   if (best) { focusCapy(best.i); SFX.squeak(best); }
 }
 function updateCamera(dt) {
   const c = CAM.cur, k = 1 - Math.exp(-dt * 3.4);
-  if (CAM.focus >= 0) aimAt(CAPYS[CAM.focus]);
+  if (CAM.follow) aimAt(CAM.follow);
   c.yaw += (CAM.yaw - c.yaw) * k; c.pitch += (CAM.pitch - c.pitch) * k; c.dist += (CAM.dist - c.dist) * k; c.tgt.lerp(CAM.tgt, k); c.fov += (CAM.fov - c.fov) * k;
   const cp = Math.cos(c.pitch);
   camera.position.set(c.tgt.x + Math.sin(c.yaw) * cp * c.dist, c.tgt.y + Math.sin(c.pitch) * c.dist, c.tgt.z + Math.cos(c.yaw) * cp * c.dist);

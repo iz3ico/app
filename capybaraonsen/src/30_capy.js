@@ -112,30 +112,32 @@ vec3 capyColor(vec3 q, float part, out float shine){
 `;
 
 const CAPY_GEO = {};
-function capyMaterial(U1, shell, len) {
+function capyMaterial(U1, shell, len, opt = {}) {
+  const deform = opt.deform || DEFORM_GLSL, colorGlsl = opt.color || FACE_GLSL;
   const m = new THREE.MeshStandardMaterial({ roughness: .94, metalness: 0, envMapIntensity: .55 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U1);
-    sh.vertexShader = 'varying vec3 vRest; varying float vPart; varying float vWy; uniform float uWater;\n' + GLSL_NOISE + DEFORM_GLSL + sh.vertexShader
+    sh.vertexShader = 'varying vec3 vRest; varying float vPart; varying float vWy; uniform float uWater;\n' + GLSL_NOISE + deform + sh.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(normal); vec3 dp = vec3(position); capyDeform(dp, objectNormal); objectNormal=normalize(objectNormal);')
-      .replace('#include <begin_vertex>', `vRest=position; vPart=part; vec3 transformed = dp + objectNormal*${len.toFixed(4)}*(part>2.5?.7:1.);`)
+      .replace('#include <begin_vertex>', `vRest=position; vPart=part; vec3 transformed = dp + objectNormal*${len.toFixed(4)}*(${opt.thin || 'part>2.5'}?.7:1.);`)
       .replace('#include <project_vertex>', '#include <project_vertex>\n vWy=(modelMatrix*vec4(transformed,1.)).y;');
-    let f = 'varying float vWy; uniform float uWet;\n' + GLSL_NOISE + FACE_GLSL + sh.fragmentShader;
+    let f = 'varying float vWy; uniform float uWet;\n' + GLSL_NOISE + colorGlsl + sh.fragmentShader;
     f = f.replace('#include <color_fragment>', `#include <color_fragment>
       float shine; vec3 cc=capyColor(vRest,vPart,shine);
       ${shell ? `{ float fl=n3(vRest*${(150).toFixed(1)}+vec3(${(shell * .37).toFixed(2)})); if(fl < ${(.50 + shell * .055).toFixed(3)} || shine>.3) discard; cc*=${(1.015 + shell * .03).toFixed(3)}; }` : ''}
       float wet=(1.-smoothstep(.015,.075+n3(vRest*26.)*.035,vWy))*uWet;
       cc*=mix(1.,.70,wet);
       diffuseColor.rgb=cc;`);
-    f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.55,wet); if(shine>.5) roughnessFactor=.8;');
+    f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.55,wet); if(shine>.5) roughnessFactor=.8;' + (opt.rough || ''));
     // ぬいぐるみの起毛：ふちがやわらかく光る
     f = f.replace('#include <opaque_fragment>', `
       float rim=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),2.2);
       outgoingLight += (1.-shine) * (rim*diffuseColor.rgb*vec3(.55,.48,.40) + diffuseColor.rgb*vec3(.13,.11,.09));
+      ${opt.light || ''}
       #include <opaque_fragment>`);
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'capy' + shell;
+  m.customProgramCacheKey = () => (opt.key || 'capy') + shell;
   return m;
 }
 function capyDepthMaterial(U1) {
@@ -156,7 +158,8 @@ function makeCapy(o) {
   const root = new THREE.Group(), size = o.size;
   const body = new THREE.Group(); body.scale.set(size * (o.wide ?? 1), size, size); root.add(body);
   const depth = capyDepthMaterial(u);
-  const base = new THREE.Mesh(CAPY_GEO.g, capyMaterial(u, 0, 0)); base.castShadow = true; base.receiveShadow = false;   // 影を受けると起毛に縞が出るので受けない base.customDepthMaterial = depth;
+  const base = new THREE.Mesh(CAPY_GEO.g, capyMaterial(u, 0, 0)); base.castShadow = true; base.receiveShadow = false;   // 影を受けると起毛に縞が出るので受けない
+  base.customDepthMaterial = depth;
   base.frustumCulled = false; body.add(base);
   const len = .0095;
   for (let i = 1; i <= Q.shells; i++) { const s = new THREE.Mesh(CAPY_GEO.g, capyMaterial(u, i, len * i / Q.shells)); s.receiveShadow = false; s.frustumCulled = false; body.add(s); }

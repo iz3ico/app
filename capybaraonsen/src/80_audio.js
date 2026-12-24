@@ -9,6 +9,11 @@ function volFor(c) { if (!c) return 1; return clamp(6 / camera.position.distance
 function bus(c, vol) { const a = AU.ctx, g = a.createGain(), p = a.createStereoPanner(); g.gain.value = vol * volFor(c); p.pan.value = panFor(c); g.connect(p); p.connect(AU.sfx); return g; }
 function noiseBuf(a, sec) { const b = a.createBuffer(1, a.sampleRate * sec, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
 const SFX = {
+  /* 猿の声：0 小さく「うきっ」、1 ごくらくの「うき〜」、2 びっくり「うききっ！」 */
+  uki(c, kind = 0) { if (!AU.ctx || !AU.on) return; const a = AU.ctx, t = a.currentTime, out = bus(c, kind === 2 ? .12 : .07);
+    const notes = kind === 2 ? [[0, 760, 1500, .1], [.12, 900, 1750, .1], [.25, 820, 1900, .16]] : kind === 1 ? [[0, 620, 830, .22], [.26, 830, 520, .6]] : [[0, 700, 1120, .09], [.13, 820, 1250, .08]];
+    for (const [d, f0, f1, len] of notes) { const o = a.createOscillator(), g = a.createGain(), s = t + d; o.type = 'triangle'; o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(f1, s + len);
+      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(1, s + .02); g.gain.exponentialRampToValueAtTime(.001, s + len + .04); o.connect(g); g.connect(out); o.start(s); o.stop(s + len + .08); } },
   squeak(c) { if (!AU.ctx || !AU.on) return; const a = AU.ctx, t = a.currentTime, out = bus(c, .085), f = (640 - (c ? c.size - 1 : 0) * 320) * rand(.92, 1.08);
     const n = Math.random() < .5 ? 2 : 1;
     for (let i = 0; i < n; i++) { const o = a.createOscillator(), g = a.createGain(), s = t + i * .17, lfo = a.createOscillator(), lg = a.createGain();

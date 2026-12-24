@@ -92,8 +92,8 @@ function updateCapys(dt, t) {
   for (const c of CAPYS) {
     const tm = c.t, g = c.g; c.st += dt;
     if (c.state === 'travel') stepTravel(c, dt);
-    else { if (c.st > c.dur) startAct(c, pickAct(c)); c.u.uWalk.value *= Math.exp(-dt * 5);
-      const hy = c.homeYaw + (c.viewTurn || 0), yd = Math.atan2(Math.sin(hy - c.yaw), Math.cos(hy - c.yaw)); c.yaw += clamp(yd, -dt * .5, dt * .5);
+    else { if (c.st > c.dur && !c.hold) startAct(c, pickAct(c)); c.u.uWalk.value *= Math.exp(-dt * 5);
+      const hy = c.lookYaw ?? c.homeYaw + (c.viewTurn || 0), yd = Math.atan2(Math.sin(hy - c.yaw), Math.cos(hy - c.yaw)), tr = c.hold ? c.turnRate : .5; c.yaw += clamp(yd, -dt * tr, dt * tr);
       const ty = c.onLand ? landHeight(c) : waterY(c.size); c.pos.y += (ty - c.pos.y) * Math.min(1, dt * 2); }
     // あくび・鼻・ぷるぷる
     let yawn = 0, nose = 0, nod = g.nod, sq = g.sq, eye = g.eye, twist = g.twist;
@@ -108,7 +108,7 @@ function updateCapys(dt, t) {
     let blink = 0; if (c.blinkP > 0) { c.blinkP += dt; blink = Math.sin(clamp(c.blinkP / .3, 0, 1) * PI); if (c.blinkP > .3) c.blinkP = 0; }
     const F = c.F, k3 = 1 - Math.exp(-dt * 3.2), k1 = 1 - Math.exp(-dt * 1.3);
     c.eyeV = c.eyeV ?? 1; c.eyeV += (eye - c.eyeV) * (c.state === 'yawn' ? 1 : k3);
-    F.x = Math.max(0, c.eyeV * (1 - blink)); F.y = yawn; F.z = nose; F.w = g.sleep * (1 - clamp(F.x, 0, 1));
+    F.x = Math.max(0, c.eyeV * (1 - blink)); F.y = Math.max(yawn, c.mouth || 0); F.z = nose; F.w = g.sleep * (1 - clamp(F.x, 0, 1));
     // 呼吸・首・もたれ
     tm.breath += dt * tm.breathRate * (c.state === 'sleep' || c.state === 'lean' ? .72 : 1);
     c.A.x = Math.sin(tm.breath);
@@ -121,7 +121,8 @@ function updateCapys(dt, t) {
     if ((c.state === 'gaze' || c.state === 'look') && c.st - dt < 1.2 && c.st >= 1.2 && Math.random() < .3) SFX.squeak(c);
     // 置き場所：ゆらゆら
     const bob = c.onLand || c.state === 'travel' ? 0 : Math.sin(t * .8 + c.i * 1.9) * .013 + c.A.x * .006;
-    c.root.position.set(c.pos.x, c.pos.y + bob, c.pos.z);
+    let jump = 0; if (c.jt !== undefined) { c.jt += dt; const k = c.jt / .55; if (k < 1) jump = Math.sin(k * PI) * c.jh; else { c.jt = undefined; if (!c.onLand) { drop(c.pos.x, c.pos.z, -.1, c.size * .6); SFX.plop(c, .7); } } }
+    c.root.position.set(c.pos.x, c.pos.y + bob + jump, c.pos.z);
     c.root.rotation.y = c.yaw;
     c.root.rotation.z = Math.sin(c.B.w) * .09 * c.u.uWalk.value + (c.onLand ? 0 : Math.sin(t * .55 + c.i) * .012);
     const inWater = c.root.position.y < -.05;
