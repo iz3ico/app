@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>CAT LIFE</title>
+<meta name="description" content="何もない白い世界で、ふわふわの猫8匹をただ眺める3D観察ゲーム。">
+<style>
+  * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+  html,body{margin:0;height:100%;overflow:hidden;background:#fefefe;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c",system-ui,sans-serif;color:#938983;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab}
+  canvas.drag{cursor:grabbing}
+  #title,#bar,#cap,#load,#guide{z-index:2}
+  #title{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);text-align:center;pointer-events:none;transition:opacity 1.6s}
+  #title h1{margin:0;font-weight:300;font-size:clamp(18px,4.6vw,26px);letter-spacing:.42em;text-indent:.42em;color:#776d68}
+  #title p{margin:.3em 12px 0;font-size:10px;letter-spacing:.18em}
+  button{font:inherit;font-size:12px;color:#857b75;background:rgba(255,255,255,.74);border:1px solid rgba(130,112,104,.17);border-radius:999px;padding:8px 14px;min-height:38px;cursor:pointer;touch-action:manipulation}
+  button.on{background:#fff;color:#574e49;border-color:rgba(130,112,104,.42)}
+  #bar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;justify-content:center;gap:6px;transition:opacity .8s}
+  #bar button{white-space:nowrap;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #cap{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 60px);text-align:center;pointer-events:none;opacity:0;transition:opacity .6s}
+  #cap b{display:block;font-size:15px;font-weight:500;color:#665d58;letter-spacing:.2em;text-indent:.2em}
+  #cap span{font-size:11px;letter-spacing:.14em}
+  #guide{position:fixed;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 72px);font-size:10px;line-height:1.9;text-align:right;color:#aba29c;pointer-events:none;transition:opacity 1.2s;letter-spacing:.06em}
+  #menu{position:fixed;z-index:3;left:50%;bottom:calc(env(safe-area-inset-bottom) + 58px);width:min(430px,calc(100vw - 16px));max-height:min(64vh,620px);overflow-y:auto;overscroll-behavior:contain;transform:translate(-50%,10px);opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s;background:rgba(255,255,255,.93);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(130,112,104,.18);border-radius:20px;padding:6px 14px 14px;touch-action:pan-y}
+  #menu.open{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  #menu h2{margin:12px 0 6px;font-size:10px;font-weight:600;letter-spacing:.2em;color:#aaa09a}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  #cats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #cats button{display:grid;grid-template-columns:22px 1fr;column-gap:7px;text-align:left;border-radius:14px;padding:7px 9px;align-content:start}
+  #cats i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(110,95,88,.25);grid-row:span 2}
+  #cats b{font-size:12.5px;font-weight:600;color:#5f5652}
+  #cats span{font-size:9.5px;line-height:1.35;color:#9c928c}
+  #cats em{grid-column:2;font-style:normal;font-size:9.5px;color:#b5907c;min-height:1.3em}
+  label{display:flex;align-items:center;gap:10px;font-size:12px;min-height:34px}
+  label>span{width:8.5em;flex:none}
+  input[type=range]{flex:1;min-width:0;touch-action:pan-y;-webkit-appearance:none;appearance:none;background:transparent;height:28px}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#e8e2de}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:#fff;border:2px solid #b3a298}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#e8e2de}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #b3a298}
+  input[type=checkbox]{width:18px;height:18px;accent-color:#a8968c}
+  #bClose{position:sticky;top:0;float:right;min-height:30px;padding:4px 12px;z-index:1;background:#fff}
+  body.idle #bar{opacity:.2} body.idle #guide{opacity:.65}
+  body.noui #bar,body.noui #cap,body.noui #title,body.noui #guide,body.noui #menu{opacity:0;pointer-events:none}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.3em;pointer-events:none;transition:opacity .8s}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="load">ねこを ふわふわにしています</div>
+<div id="title"><h1>CAT LIFE</h1><p>何もない白い世界で、今日も猫たちは自由に生きている。</p></div>
+<div id="guide">ドラッグ：まわる<br>ピンチ・ホイール：近づく<br>ねこをタップ：見つめる</div>
+<div id="cap"><b></b><span></span></div>
+<div id="menu">
+  <button id="bClose">とじる</button>
+  <h2>観察モード</h2>
+  <div class="row"><button data-mode="free" class="on">じぶんで見る</button><button data-mode="auto">おまかせ</button><button data-mode="clean">画面だけ（タップで戻る）</button></div>
+  <h2>ねこ</h2>
+  <div id="cats"></div>
+  <div class="row" style="margin-top:6px"><button id="bWhole">ぜんたい</button><button id="bTop">うえから</button></div>
+  <h2>カメラ</h2>
+  <label><span>回る速さ</span><input id="sSens" type="range" min=".4" max="2" step=".05"></label>
+  <label><span>なめらかさ</span><input id="sSmooth" type="range" min=".4" max="2.4" step=".05"></label>
+  <label><span>顔の方へ回りこむ</span><input id="cAuto" type="checkbox"></label>
+  <label><span>背景をぼかす</span><input id="cDof" type="checkbox"></label>
+  <h2>音</h2>
+  <label><span>ねこの音</span><input id="sSfx" type="range" min="0" max="1" step=".05"></label>
+  <label><span>音楽</span><input id="sBgm" type="range" min="0" max="1" step=".05"></label>
+  <h2>画質</h2>
+  <div class="row"><button data-q="high">きれい</button><button data-q="mid">ふつう</button><button data-q="low">かるい</button></div>
+</div>
+<div id="bar">
+  <button id="bAll" class="on">ぜんたい</button>
+  <button id="bNext">つぎの子</button>
+  <button id="bMenu">メニュー</button>
+  <button id="bSound" class="on">音 あり</button>
+</div>
+<script type="module">
+/*__JS__*/
+</script>
+</body>
+</html>
