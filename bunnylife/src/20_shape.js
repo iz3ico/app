@@ -34,8 +34,8 @@ const _sd = new THREE.Vector3();
 /* 休んでいる姿のときの「くっつきの陰」を頂点に焼く（当てはめと同じ計算） */
 const REST = [BODY, EAR(-1), EAR(1), ARM(-1), ARM(1), FOOT(-1), FOOT(1)].map(S => ({ S, m: partMatrix(S) }));
 REST.forEach(o => o.inv = o.m.clone().invert());
-function partGeometry(S, kind, lite) {   // kind: 0 体 1 耳 2 手 3 足 4 しっぽ
-  const W = Math.round(S.seg[0] * (lite ? .66 : 1)), H = Math.round(S.seg[1] * (lite ? .66 : 1));
+function partGeometry(S, kind, lite, k = 1) {   // kind: 0 体 1 耳 2 手 3 足 4 しっぽ
+  const W = Math.round(S.seg[0] * (lite ? .66 : 1) * k), H = Math.round(S.seg[1] * (lite ? .66 : 1) * k);
   const pos = [], nor = [], lc = [], occ = [], occArm = [], idx = [];
   const v = new THREE.Vector3(), n = new THREE.Vector3(), w = new THREE.Vector3(), wn = new THREE.Vector3();
   const self = REST.findIndex(o => o.S.c.join() === S.c.join());

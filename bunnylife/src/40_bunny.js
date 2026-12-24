@@ -3,11 +3,12 @@ const LITE_SHELLS = 3, SHELLS = LITE ? LITE_SHELLS : 7;
 const GEO = {};
 function geos() {
   if (GEO.body) return GEO;
-  GEO.body = partGeometry(BODY, 0, LITE);
-  GEO.ear = [-1, 1].map(s => partGeometry(EAR(s), 1, LITE));
-  GEO.arm = [-1, 1].map(s => partGeometry(ARM(s), 2, LITE));
-  GEO.foot = [-1, 1].map(s => partGeometry(FOOT(s), 3, LITE));
-  GEO.tail = partGeometry(TAIL, 4, LITE);
+  const make = (S, kind) => { const g = partGeometry(S, kind, LITE); g.userData.lo = partGeometry(S, kind, LITE, .58); return g; };   // 毛の層は、粗い形で足りる
+  GEO.body = make(BODY, 0);
+  GEO.ear = [-1, 1].map(s => make(EAR(s), 1));
+  GEO.arm = [-1, 1].map(s => make(ARM(s), 2));
+  GEO.foot = [-1, 1].map(s => make(FOOT(s), 3));
+  GEO.tail = make(TAIL, 4);
   return GEO;
 }
 /* 体の正面で、(x, y) にある点の緯度・経度 */
@@ -60,7 +61,7 @@ class Bunny {
     const part = (geo, kind, side = 0, armRest = { value: 1 }) => {
       const local = { value: new THREE.Matrix4() }, P = { uLocal: local, uPart: { value: kind }, uSide: { value: side }, uRestArm: armRest };
       const list = [];
-      for (let i = 0; i <= SHELLS; i++) { const m = new THREE.Mesh(geo, furMaterial(U, P, i / SHELLS)); m.frustumCulled = false; this.body.add(m); list.push(m); }
+      for (let i = 0; i <= SHELLS; i++) { const m = new THREE.Mesh(i ? geo.userData.lo : geo, furMaterial(U, P, i / SHELLS)); m.frustumCulled = false; this.body.add(m); list.push(m); }
       this.shells.push(list);
       return local.value;
     };
