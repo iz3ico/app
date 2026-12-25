@@ -80,6 +80,7 @@ export class UIManager {
         <div class="tabs">${Object.entries(BET_TYPES).map(([k, v]) => `<button class="${k === g.betType ? 'sel' : ''}" data-act="betType" data-arg="${k}">${v.name}<small>${v.en}</small></button>`).join('')}</div>
         <p>${t.help}${t.n > 1 ? '（表を順に押してください）' : ''}</p>
         <div class="stakes">${STAKES.map(v => `<button class="${v === g.stake ? 'sel' : ''}" data-act="stake" data-arg="${v}">${v}pt</button>`).join('')}</div>
+        <div class="myview"><span>レース中の視点</span>${[[true, '賭けた馬に固定'], [false, 'おまかせ']].map(([v, n]) => `<button class="${Store.data.set.myView === v ? 'sel' : ''}" data-act="myView" data-arg="${v}">${n}</button>`).join('')}</div>
         <button class="add" data-act="addBet" ${ready ? '' : 'disabled'}>${ready ? `${betLabel({ type: g.betType, picks: g.picks })} ×${B.odds(g.betType, g.picks).toFixed(1)} を予想する` : `馬を${t.n}頭選ぶ`}</button>
         <ul>${B.bets.map((b, i) => `<li><span>${betLabel(b)}</span><span>${b.stake}pt ×${b.odds.toFixed(1)}</span><button data-act="delBet" data-arg="${i}">取消</button></li>`).join('')}</ul>
       </div>`;
@@ -115,21 +116,21 @@ export class UIManager {
   raceHud(g) {
     const jockey = g.sel.mode === 'jockey';
     this.clear();
-    this.hud.className = 'on ' + g.sel.mode;
+    this.hud.className = 'on ' + g.sel.mode + (!jockey && g.betting.bets.length ? ' hasmine' : '');
     this.hud.innerHTML = `
       <div class="top"><button data-act="pause">Ⅱ</button><div><b id="hName">${g.sim.name}</b><span>残り <strong id="hRem">${g.sim.D}</strong>m</span><span id="hTime">0:00.00</span></div></div>
       <ol id="hOrder"></ol>
       <div class="right"><canvas id="mini" width="220" height="130"></canvas></div>
       <div class="bottom">
-        ${jockey ? `<div class="mepanel"><span id="hMe"></span><div class="sta"><i id="hSta"></i><em>STAMINA</em></div><span id="hSpd"></span></div>
+        ${jockey ? `<div class="mepanel"><span id="hMe"></span><div class="sta"><i id="hSta"></i><em>加速ゲージ</em></div><span id="hSpd"></span></div>
           <div class="pad left"><button data-hold="left">◀</button><button data-hold="right">▶</button></div>
           <div class="pad rightp"><button data-hold="crouch">前傾<small>SHIFT</small></button><button data-hold="spurt" class="spurt">SPURT<small>SPACE</small></button><button data-hold="down">減速<small>S</small></button><button data-hold="up" class="acc">加速<small>W</small></button></div>`
-        : `<div class="cams">${['auto', ...Object.keys(CAM_LABEL)].map(k => `<button data-act="cam" data-arg="${k}">${CAM_LABEL[k] || 'AUTO'}</button>`).join('')}</div>
+        : `<div class="cams">${[...new Set(g.betting.bets.flatMap(b => b.picks))].map(no => `<button class="mine" data-act="mine" data-arg="${no}">${chip(no)}を固定</button>`).join('')}${g.betting.bets.length ? '<i></i>' : ''}${['auto', ...Object.keys(CAM_LABEL)].map(k => `<button data-act="cam" data-arg="${k}">${CAM_LABEL[k] || 'AUTO'}</button>`).join('')}</div>
           <div class="mybets" id="hBets">${g.betting.bets.map(b => `<span>${betLabel(b)}　${b.stake}pt</span>`).join('')}</div>`}
         <button id="skip" data-act="skip" hidden>結果へ →</button>
       </div>
       <div id="count"></div>
-      ${jockey ? '<p id="hint">コーナーは内側が近道。加速しすぎると後半でばてます。<br>SPURTは最後の直線まで取っておこう。</p>' : ''}`;
+      ${jockey ? '<p id="hint">加速とスパートはゲージを使い、離して走ると回復します。<br>コーナーは内側が近道。</p>' : ''}`;
     this.orderKey = ''; this.hudT = 0;
   }
   hideHud() { this.hud.className = ''; this.hud.innerHTML = ''; this.sub.classList.remove('on'); $('#banner').className = ''; }
@@ -141,7 +142,7 @@ export class UIManager {
     if ((this.hudT -= dt) > 0) return; this.hudT = .12;
     $('#hRem').textContent = Math.max(0, Math.ceil(sim.D - (me ? me.p : sim.order[0].p)));
     $('#hTime').textContent = fmt(me && me.done ? me.time : sim.t);
-    const key = sim.order.map(e => e.no).join() + watch.no + g.spectator.cam;
+    const key = sim.order.map(e => e.no).join() + watch.no + g.spectator.cam + g.spectator.mine;
     if (key !== this.orderKey) {
       this.orderKey = key;
       $('#hOrder').innerHTML = sim.order.map((e, i) => `<li class="${e === watch ? 'me' : ''}${i > 4 && e !== watch ? ' low' : ''}" data-act="follow" data-arg="${e.no}"><i>${i + 1}</i>${chip(e.no)}<span>${e.h.name}</span></li>`).join('');
@@ -150,8 +151,8 @@ export class UIManager {
       $('#hMe').innerHTML = `<b>${me.rank}</b>番手 ${chip(me.no)} ${me.h.name}`;
       const st = $('#hSta'); st.style.width = me.sta * 100 + '%'; st.className = me.sta < .2 ? 'low' : me.sta < .45 ? 'mid' : '';
       $('#hSpd').textContent = `${Math.round(me.v * 3.6)} km/h`;
-    } else for (const b of this.hud.querySelectorAll('.cams button')) b.classList.toggle('sel', b.dataset.arg === g.spectator.cam);
-    const hint = $('#hint'); if (hint) { const low = me && me.sta < .12 && !me.done; hint.classList.toggle('low', low); if (low) hint.textContent = 'スタミナ切れ！'; hint.hidden = !low && sim.t > 7; }
+    } else for (const b of this.hud.querySelectorAll('.cams button')) b.classList.toggle('sel', b.dataset.act === 'mine' ? g.spectator.cam === 'mine' && +b.dataset.arg === g.spectator.mine : b.dataset.arg === g.spectator.cam);
+    const hint = $('#hint'); if (hint) { const low = me && me.sta < .02 && !me.done; hint.classList.toggle('low', low); if (low) hint.textContent = 'ゲージ切れ！ 加速ボタンを離すと回復'; hint.hidden = !low && sim.t > 7; }
     $('#skip').hidden = !(sim.firstTime && (!me || me.done || sim.t - sim.firstTime > 4));
   }
   miniDraw(sim, watch) {

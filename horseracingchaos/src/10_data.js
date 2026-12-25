@@ -86,7 +86,7 @@ export const Store = {
   key: 'hrc_save_v1', data: null,
   fresh() {
     return { points: 1000, history: [], horses: {}, best: {},
-      set: { bgm: .5, se: .75, voice: .9, speak: true, subs: true, events: 1, quality: 'auto', shake: true } };
+      set: { bgm: .5, se: .75, voice: .9, speak: true, subs: true, events: 1, quality: 'auto', shake: true, myView: true } };
   },
   load() {
     this.data = this.fresh();

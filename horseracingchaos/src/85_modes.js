@@ -118,8 +118,10 @@ export class PaddockWalk {
 
 /* 観客の視点操作：AUTO はレースの局面でカメラを選ぶ */
 export class SpectatorController {
-  constructor() { this.cam = 'auto'; this.follow = 1; }
+  constructor() { this.cam = 'auto'; this.follow = 1; this.mine = 0; }
   pick(sim) {
+    /* mine：賭けた馬をずっと追走する */
+    if (this.cam === 'mine') return 'follow';
     if (this.cam !== 'auto') return this.cam;
     const rem = sim.D - sim.order[0].p;
     if (sim.firstTime) return 'finish';
@@ -127,5 +129,5 @@ export class SpectatorController {
     if (sim.t < 6) return 'trackside';
     return ['grandstand', 'follow', 'top', 'trackside'][((sim.t - 6) / 7 | 0) % 4];
   }
-  followEntry(sim) { return this.cam === 'auto' ? sim.order[0] : sim.horses[this.follow - 1]; }
+  followEntry(sim) { return this.cam === 'mine' ? sim.horses[this.mine - 1] : this.cam === 'auto' ? sim.order[0] : sim.horses[this.follow - 1]; }
 }

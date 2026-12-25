@@ -35,8 +35,8 @@ export class CameraManager {
       const back = (portrait ? 8.2 : 6.4) + k * .6 + h * .3, up = 2.4 + h * .75 + (portrait ? .9 : 0);
       P.set(tp.x - F.x * back, up, tp.z - F.z * back);
       L.set(tp.x + F.x * 6, .9 + h * .25, tp.z + F.z * 6);
-      fov = 58 + k * 9 + (f.input.spurt || f.boostT > 0 ? 5 : 0) + (portrait ? 8 : 0); kp = 14; kl = 16;
-      shake = f.v > 13 ? (f.v - 13) * .006 + (f.input.spurt ? .025 : 0) : 0;
+      fov = 58 + k * 9 + (f.boosting === 'spurt' || f.boostT > 0 ? 5 : 0) + (portrait ? 8 : 0); kp = 14; kl = 16;
+      shake = f.v > 13 ? (f.v - 13) * .006 + (f.boosting === 'spurt' ? .025 : 0) : 0;
     } else if (this.mode === 'trackside') {
       const lead = f || sim.order[0]; at(lead);
       /* コース外側の定点カメラを順に使う */

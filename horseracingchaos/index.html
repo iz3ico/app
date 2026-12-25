@@ -66,6 +66,7 @@ tr.sel{background:#ffd85a66!important;outline:2px solid #e59a00;outline-offset:-
 .bet p{font-size:11px;margin:6px 0}
 .stakes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.stakes button{padding:6px 2px;font-size:12px}
 .bet .add{width:100%;margin-top:6px;font-size:12px;background:#1d5c42;color:#fff}
+.myview{display:flex;align-items:center;gap:4px;margin-top:6px;font-size:11px}.myview span{margin-right:auto}.myview button{padding:5px 8px;font-size:11px}
 .bet ul{list-style:none;margin-top:6px}.bet li{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;padding:3px 0;border-bottom:1px dashed #0002}.bet li button{padding:2px 8px;font-size:10px}
 .acts{display:flex;gap:8px;margin-top:auto;padding-top:6px}.acts button{flex:1}
 .calc{font-size:12px;font-weight:800;color:#a36a00}
@@ -125,7 +126,8 @@ tr.sel{background:#ffd85a66!important;outline:2px solid #e59a00;outline-offset:-
 .pad button.on{background:#ffd85a;transform:scale(.95)}
 .pad .spurt{background:#ff6b4ae0;color:#fff}.pad .acc{background:#3fbf77e8;color:#fff}
 .cams{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:5px;flex-wrap:wrap;padding:0 8px}.cams button{font-size:12px;padding:9px 12px}
-.mybets{position:absolute;right:8px;bottom:64px;font-size:11px;text-align:right}.mybets span{display:block;background:#0b1d14b0;border-radius:6px;padding:2px 8px;margin-top:2px}
+.cams i{flex-basis:100%;height:0}.cams .mine .chip{margin-right:4px}
+.mybets{position:absolute;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));font-size:11px;text-align:center;white-space:nowrap;pointer-events:none}.mybets span{display:block;background:#0b1d14b0;border-radius:6px;padding:2px 8px;margin-top:2px}
 #skip{position:absolute;right:12px;top:45%;background:#ffd85a}
 #hint{position:absolute;left:50%;transform:translateX(-50%);top:72px;width:max-content;max-width:62vw;background:#0b1d14c0;border-radius:10px;padding:6px 12px;font-size:12px;text-align:center;line-height:1.5}#hint.low{background:#d1344a;font-weight:800;font-size:15px}
 #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 900 110px Georgia,serif;color:#ffd85a;text-shadow:0 6px 0 #0008;opacity:0}
@@ -160,7 +162,7 @@ tr.sel{background:#ffd85a66!important;outline:2px solid #e59a00;outline-offset:-
   .spectator~#sub{bottom:110px}
   .mepanel{bottom:calc(166px + env(safe-area-inset-bottom));width:min(320px,88vw)}
   .pad button{width:66px;height:66px}.pad.left{left:8px}.pad.rightp{right:8px}.pad.left button{width:62px;height:72px}
-  .mybets{bottom:calc(150px + env(safe-area-inset-bottom))}
+  .cams button{padding:9px 8px}
 }
 /* スマホ横 */
 @media (max-height:500px){
@@ -173,6 +175,7 @@ tr.sel{background:#ffd85a66!important;outline:2px solid #e59a00;outline-offset:-
   .pad button{width:62px;height:52px}.pad.left button{width:62px;height:62px}
   .collection .info{width:260px}.collection .list{width:130px}.collection .list img{display:none}
 }
+#hud.hasmine~#sub{bottom:calc(108px + env(safe-area-inset-bottom))}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -416,7 +419,7 @@ var Store = {
       history: [],
       horses: {},
       best: {},
-      set: { bgm: 0.5, se: 0.75, voice: 0.9, speak: true, subs: true, events: 1, quality: "auto", shake: true }
+      set: { bgm: 0.5, se: 0.75, voice: 0.9, speak: true, subs: true, events: 1, quality: "auto", shake: true, myView: true }
     };
   },
   load() {
@@ -539,6 +542,7 @@ function rng(seed2) {
   };
 }
 var clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+var GAUGE = { pace: 0.95, accPace: 1.005, spurtPace: 1.075, accSec: 10, spurtSec: 3.5, recover: 0.035, brakeRecover: 0.06 };
 function rollForm(horse, rand) {
   const g = (rand() + rand() + rand() - 1.5) / 1.5;
   return 1 + g * (5e-3 + (100 - horse.stats.con) * 22e-5);
@@ -622,6 +626,7 @@ var RaceSim = class {
         done: false,
         time: 0,
         blocked: 0,
+        boosting: "",
         delay: r() * 0.12 + (100 - h.stats.acc) * 16e-4,
         input: { throttle: 0, lat: 0, spurt: false, crouch: false }
       };
@@ -672,18 +677,22 @@ var RaceSim = class {
       e.weird = Math.max(0, e.weird - dt);
       let vmax = (15.15 + s.spd * 0.0225) * e.form * e.day * surf.speed;
       const acc = (3.4 + s.acc * 0.048) * surf.grip;
-      let effort, drainK = 1, latMul = 1;
+      let effort, latMul = 1;
+      e.boosting = "";
       if (e.done) effort = Math.max(0.25, 0.8 - (this.t - e.time) * 0.14);
       else if (e.player) {
         const inp = e.input;
-        effort = inp.throttle > 0 ? 0.998 : inp.throttle < 0 ? 0.8 : 0.962;
-        if (inp.throttle > 0) drainK = 1.18;
-        if (inp.spurt && e.sta > 0.02) {
-          effort = 1.085;
-          drainK = 2;
+        effort = inp.throttle < 0 ? 0.8 : GAUGE.pace;
+        if (e.sta > 0) {
+          if (inp.spurt) {
+            effort = GAUGE.spurtPace;
+            e.boosting = "spurt";
+          } else if (inp.throttle > 0) {
+            effort = GAUGE.accPace;
+            e.boosting = "acc";
+          }
         }
         if (inp.crouch) {
-          drainK *= 0.78;
           vmax *= 1.008;
           latMul = 0.6;
         }
@@ -704,18 +713,28 @@ var RaceSim = class {
       }
       e.effort = effort;
       let goal = vmax * effort;
-      if (e.sta < 0.2) goal *= 0.86 + e.sta * 0.7;
+      if (!e.player && e.sta < 0.2) goal *= 0.86 + e.sta * 0.7;
       if (e.boostT > 0) goal *= 1 + e.boost;
       if (e.dragT > 0) goal *= 1 - e.drag;
       const tp = trackPoint(R2, this.startS + e.p, e.d, this._tp);
       if (tp.curve) goal *= 1 - (100 - s.trn) * 42e-5 * (2 - surf.grip);
-      const a = goal > e.v ? acc * (e.player && e.input.spurt ? 1.5 : 1) * (1 - e.v / (goal * 1.7)) : -5.5;
+      const a = goal > e.v ? acc * (e.boosting === "spurt" ? 1.5 : 1) * (1 - e.v / (goal * 1.7)) : -5.5;
       e.v = a > 0 ? Math.min(goal, e.v + a * dt) : Math.max(goal, e.v + a * dt);
-      if (!e.done) {
+      if (!e.done && e.player) {
+        const inp = e.input;
+        if (e.boosting) {
+          const sec = (e.boosting === "spurt" ? GAUGE.spurtSec : GAUGE.accSec) * (0.74 + s.sta * 55e-4);
+          let use = dt / sec * surf.drain;
+          if (e.draft) use *= 0.82;
+          if (inp.crouch) use *= 0.85;
+          e.sta = clamp(e.sta - use, 0, 1);
+        } else if (!inp.spurt && inp.throttle <= 0) {
+          e.sta = clamp(e.sta + dt * (inp.throttle < 0 ? GAUGE.brakeRecover : GAUGE.recover), 0, 1);
+        }
+      } else if (!e.done) {
         const ratio = e.v / vmax;
-        let use = e.v * dt / D * this.dist.drain * surf.drain * ratio ** 5 * 1.18 / (0.74 + s.sta * 55e-4) * drainK;
+        let use = e.v * dt / D * this.dist.drain * surf.drain * ratio ** 5 * 1.18 / (0.74 + s.sta * 55e-4);
         if (e.draft) use *= 0.82;
-        if (e.player && e.input.throttle < 0) use -= dt * 6e-3;
         e.sta = clamp(e.sta - use, 0, 1);
       }
       const lat = (1.7 + s.trn * 0.024) * surf.grip * latMul;
@@ -2624,10 +2643,10 @@ var CameraManager = class {
       const back = (portrait ? 8.2 : 6.4) + k * 0.6 + h * 0.3, up = 2.4 + h * 0.75 + (portrait ? 0.9 : 0);
       P.set(tp.x - F.x * back, up, tp.z - F.z * back);
       L2.set(tp.x + F.x * 6, 0.9 + h * 0.25, tp.z + F.z * 6);
-      fov = 58 + k * 9 + (f.input.spurt || f.boostT > 0 ? 5 : 0) + (portrait ? 8 : 0);
+      fov = 58 + k * 9 + (f.boosting === "spurt" || f.boostT > 0 ? 5 : 0) + (portrait ? 8 : 0);
       kp = 14;
       kl = 16;
-      shake = f.v > 13 ? (f.v - 13) * 6e-3 + (f.input.spurt ? 0.025 : 0) : 0;
+      shake = f.v > 13 ? (f.v - 13) * 6e-3 + (f.boosting === "spurt" ? 0.025 : 0) : 0;
     } else if (this.mode === "trackside") {
       const lead = f || sim.order[0];
       at(lead);
@@ -2891,6 +2910,7 @@ var UIManager = class {
         <div class="tabs">${Object.entries(BET_TYPES).map(([k, v]) => `<button class="${k === g.betType ? "sel" : ""}" data-act="betType" data-arg="${k}">${v.name}<small>${v.en}</small></button>`).join("")}</div>
         <p>${t.help}${t.n > 1 ? "（表を順に押してください）" : ""}</p>
         <div class="stakes">${STAKES.map((v) => `<button class="${v === g.stake ? "sel" : ""}" data-act="stake" data-arg="${v}">${v}pt</button>`).join("")}</div>
+        <div class="myview"><span>レース中の視点</span>${[[true, "賭けた馬に固定"], [false, "おまかせ"]].map(([v, n]) => `<button class="${Store.data.set.myView === v ? "sel" : ""}" data-act="myView" data-arg="${v}">${n}</button>`).join("")}</div>
         <button class="add" data-act="addBet" ${ready ? "" : "disabled"}>${ready ? `${betLabel({ type: g.betType, picks: g.picks })} ×${B.odds(g.betType, g.picks).toFixed(1)} を予想する` : `馬を${t.n}頭選ぶ`}</button>
         <ul>${B.bets.map((b, i) => `<li><span>${betLabel(b)}</span><span>${b.stake}pt ×${b.odds.toFixed(1)}</span><button data-act="delBet" data-arg="${i}">取消</button></li>`).join("")}</ul>
       </div>`;
@@ -2928,20 +2948,20 @@ var UIManager = class {
   raceHud(g) {
     const jockey2 = g.sel.mode === "jockey";
     this.clear();
-    this.hud.className = "on " + g.sel.mode;
+    this.hud.className = "on " + g.sel.mode + (!jockey2 && g.betting.bets.length ? " hasmine" : "");
     this.hud.innerHTML = `
       <div class="top"><button data-act="pause">Ⅱ</button><div><b id="hName">${g.sim.name}</b><span>残り <strong id="hRem">${g.sim.D}</strong>m</span><span id="hTime">0:00.00</span></div></div>
       <ol id="hOrder"></ol>
       <div class="right"><canvas id="mini" width="220" height="130"></canvas></div>
       <div class="bottom">
-        ${jockey2 ? `<div class="mepanel"><span id="hMe"></span><div class="sta"><i id="hSta"></i><em>STAMINA</em></div><span id="hSpd"></span></div>
+        ${jockey2 ? `<div class="mepanel"><span id="hMe"></span><div class="sta"><i id="hSta"></i><em>加速ゲージ</em></div><span id="hSpd"></span></div>
           <div class="pad left"><button data-hold="left">◀</button><button data-hold="right">▶</button></div>
-          <div class="pad rightp"><button data-hold="crouch">前傾<small>SHIFT</small></button><button data-hold="spurt" class="spurt">SPURT<small>SPACE</small></button><button data-hold="down">減速<small>S</small></button><button data-hold="up" class="acc">加速<small>W</small></button></div>` : `<div class="cams">${["auto", ...Object.keys(CAM_LABEL)].map((k) => `<button data-act="cam" data-arg="${k}">${CAM_LABEL[k] || "AUTO"}</button>`).join("")}</div>
+          <div class="pad rightp"><button data-hold="crouch">前傾<small>SHIFT</small></button><button data-hold="spurt" class="spurt">SPURT<small>SPACE</small></button><button data-hold="down">減速<small>S</small></button><button data-hold="up" class="acc">加速<small>W</small></button></div>` : `<div class="cams">${[...new Set(g.betting.bets.flatMap((b) => b.picks))].map((no) => `<button class="mine" data-act="mine" data-arg="${no}">${chip(no)}を固定</button>`).join("")}${g.betting.bets.length ? "<i></i>" : ""}${["auto", ...Object.keys(CAM_LABEL)].map((k) => `<button data-act="cam" data-arg="${k}">${CAM_LABEL[k] || "AUTO"}</button>`).join("")}</div>
           <div class="mybets" id="hBets">${g.betting.bets.map((b) => `<span>${betLabel(b)}　${b.stake}pt</span>`).join("")}</div>`}
         <button id="skip" data-act="skip" hidden>結果へ →</button>
       </div>
       <div id="count"></div>
-      ${jockey2 ? '<p id="hint">コーナーは内側が近道。加速しすぎると後半でばてます。<br>SPURTは最後の直線まで取っておこう。</p>' : ""}`;
+      ${jockey2 ? '<p id="hint">加速とスパートはゲージを使い、離して走ると回復します。<br>コーナーは内側が近道。</p>' : ""}`;
     this.orderKey = "";
     this.hudT = 0;
   }
@@ -2966,7 +2986,7 @@ var UIManager = class {
     this.hudT = 0.12;
     $("#hRem").textContent = Math.max(0, Math.ceil(sim.D - (me ? me.p : sim.order[0].p)));
     $("#hTime").textContent = fmt(me && me.done ? me.time : sim.t);
-    const key = sim.order.map((e) => e.no).join() + watch.no + g.spectator.cam;
+    const key = sim.order.map((e) => e.no).join() + watch.no + g.spectator.cam + g.spectator.mine;
     if (key !== this.orderKey) {
       this.orderKey = key;
       $("#hOrder").innerHTML = sim.order.map((e, i) => `<li class="${e === watch ? "me" : ""}${i > 4 && e !== watch ? " low" : ""}" data-act="follow" data-arg="${e.no}"><i>${i + 1}</i>${chip(e.no)}<span>${e.h.name}</span></li>`).join("");
@@ -2977,12 +2997,12 @@ var UIManager = class {
       st.style.width = me.sta * 100 + "%";
       st.className = me.sta < 0.2 ? "low" : me.sta < 0.45 ? "mid" : "";
       $("#hSpd").textContent = `${Math.round(me.v * 3.6)} km/h`;
-    } else for (const b of this.hud.querySelectorAll(".cams button")) b.classList.toggle("sel", b.dataset.arg === g.spectator.cam);
+    } else for (const b of this.hud.querySelectorAll(".cams button")) b.classList.toggle("sel", b.dataset.act === "mine" ? g.spectator.cam === "mine" && +b.dataset.arg === g.spectator.mine : b.dataset.arg === g.spectator.cam);
     const hint = $("#hint");
     if (hint) {
-      const low = me && me.sta < 0.12 && !me.done;
+      const low = me && me.sta < 0.02 && !me.done;
       hint.classList.toggle("low", low);
-      if (low) hint.textContent = "スタミナ切れ！";
+      if (low) hint.textContent = "ゲージ切れ！ 加速ボタンを離すと回復";
       hint.hidden = !low && sim.t > 7;
     }
     $("#skip").hidden = !(sim.firstTime && (!me || me.done || sim.t - sim.firstTime > 4));
@@ -3269,8 +3289,10 @@ var SpectatorController = class {
   constructor() {
     this.cam = "auto";
     this.follow = 1;
+    this.mine = 0;
   }
   pick(sim) {
+    if (this.cam === "mine") return "follow";
     if (this.cam !== "auto") return this.cam;
     const rem = sim.D - sim.order[0].p;
     if (sim.firstTime) return "finish";
@@ -3279,7 +3301,7 @@ var SpectatorController = class {
     return ["grandstand", "follow", "top", "trackside"][((sim.t - 6) / 7 | 0) % 4];
   }
   followEntry(sim) {
-    return this.cam === "auto" ? sim.order[0] : sim.horses[this.follow - 1];
+    return this.cam === "mine" ? sim.horses[this.mine - 1] : this.cam === "auto" ? sim.order[0] : sim.horses[this.follow - 1];
   }
 };
 
@@ -3647,6 +3669,16 @@ var GameManager = class {
         this.spectator.cam = arg;
         this.ui.hudT = 0;
         break;
+      case "mine":
+        this.spectator.mine = +arg;
+        this.spectator.cam = "mine";
+        this.ui.hudT = 0;
+        break;
+      case "myView":
+        Store.data.set.myView = arg === "true";
+        Store.save();
+        this.ui.entry(this, this.state);
+        break;
       case "follow":
         if (this.sel.mode === "spectator") {
           this.spectator.follow = +arg;
@@ -3781,8 +3813,9 @@ var GameManager = class {
     this.world.gate.visible = true;
     this.world.layoutGate(this.sim.course, this.sim.startS);
     this.betting.close();
-    this.spectator.cam = "auto";
-    this.spectator.follow = this.picks[0] || this.betting.bets[0]?.picks[0] || 1;
+    this.spectator.follow = this.betting.bets[0]?.picks[0] || this.picks[0] || 1;
+    this.spectator.mine = this.betting.bets[0]?.picks[0] || 0;
+    this.spectator.cam = !jockey2 && this.spectator.mine && Store.data.set.myView ? "mine" : "auto";
     this.count = 4.6;
     this.countShown = "";
     this.acc = 0;
@@ -3891,9 +3924,9 @@ var GameManager = class {
       const pre = this.state === "countdown";
       let state = pre ? "gate" : "run";
       if (e.done && e.v < 7) state = e.rank === 1 ? "win" : e.rank >= 10 ? "lose" : "run";
-      v.update(dt, { speed: pre ? 0 : state === "win" || state === "lose" ? 0 : e.v, state, weird: e.weird > 0 || e.dragT > 0 && false, spurt: e.input.spurt || e.boostT > 0, crouch: e.input.crouch, turn: -tp.curve * e.v / 19 * 0.09 });
+      v.update(dt, { speed: pre ? 0 : state === "win" || state === "lose" ? 0 : e.v, state, weird: e.weird > 0 || e.dragT > 0 && false, spurt: e.boosting === "spurt" || e.boostT > 0, crouch: e.input.crouch, turn: -tp.curve * e.v / 19 * 0.09 });
       if (dt > 0 && e.v > 6 && Math.abs(tp.x - cam.x) + Math.abs(tp.z - cam.z) < 70) {
-        const rate = (surf === "dirt" ? 16 : surf === "snow" ? 14 : 5) * (e.boostT > 0 || e.input.spurt ? 2 : 1);
+        const rate = (surf === "dirt" ? 16 : surf === "snow" ? 14 : 5) * (e.boostT > 0 || e.boosting === "spurt" ? 2 : 1);
         if (Math.random() < rate * dt) this.world.puff(tp.x - tp.fx * 0.6, 0.15, tp.z - tp.fz * 0.6, surf === "dirt" ? 13213808 : surf === "snow" ? 16777215 : 9420626, { vx: -tp.fx * 2, vz: -tp.fz * 2, size: surf === "grass" || surf === "night" ? 0.4 : 0.55, up: surf === "grass" || surf === "night" ? 3 : 2, grav: surf === "snow" ? 4 : 7 });
         if (e.boostT > 0 && Math.random() < 20 * dt) this.world.puff(tp.x - tp.fx, 0.9, tp.z - tp.fz, 16765503, { vx: -tp.fx * 6, vz: -tp.fz * 6, size: 0.7, grav: 1, up: 1.5 });
       }
@@ -3996,7 +4029,7 @@ var GameManager = class {
       if (near) this.hoofSpeed = focus.v;
     }
     this.audio.crowd(this.state === "countdown" ? 0.25 : sim.firstTime ? 0.8 : rem < 120 ? 0.7 : 0.3 + this.world.cheer * 0.2, dt);
-    this.blurAmt = shake && this.sel.mode === "jockey" && this.state === "race" && !me.done ? Math.max(0, me.v - 14) * 6e-3 + (me.input.spurt && me.sta > 0.02 ? 0.035 : 0) : 0;
+    this.blurAmt = shake && this.sel.mode === "jockey" && this.state === "race" && !me.done ? Math.max(0, me.v - 14) * 6e-3 + (me.boosting === "spurt" ? 0.035 : 0) : 0;
   }
   update(dt) {
     this.time += dt;

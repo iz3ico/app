@@ -7,6 +7,8 @@ export function rng(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+/* 騎乗する馬の加速ゲージ：加速・スパート中だけ減り、ボタンを離して走ると戻る */
+export const GAUGE = { pace: .95, accPace: 1.005, spurtPace: 1.075, accSec: 10, spurtSec: 3.5, recover: .035, brakeRecover: .06 };
 
 /* 調子：安定性が低いほどばらつく */
 export function rollForm(horse, rand) {
@@ -51,7 +53,7 @@ export class RaceSim {
         day: 1 + (r() + r() + r() - 1.5) * (.03 + (100 - h.stats.con) * .00022), p: 0, d: lane, td: lane, v: 0, sta: 1, effort: .9, phase: r() * 6.28,
         seg: Array.from({ length: 6 }, () => (r() - .5) * .09),
         boost: 0, boostT: 0, drag: 0, dragT: 0, weird: 0, dashed: false, came: false, worst: 1, rank: i + 1,
-        done: false, time: 0, blocked: 0, delay: r() * .12 + (100 - h.stats.acc) * .0016,
+        done: false, time: 0, blocked: 0, boosting: '', delay: r() * .12 + (100 - h.stats.acc) * .0016,
         input: { throttle: 0, lat: 0, spurt: false, crouch: false } };
     });
     this.order = this.horses.slice();
@@ -95,14 +97,17 @@ export class RaceSim {
       e.boostT = Math.max(0, e.boostT - dt); e.dragT = Math.max(0, e.dragT - dt); e.weird = Math.max(0, e.weird - dt);
       let vmax = (15.15 + s.spd * .0225) * e.form * e.day * surf.speed;
       const acc = (3.4 + s.acc * .048) * surf.grip;
-      let effort, drainK = 1, latMul = 1;
+      let effort, latMul = 1;
+      e.boosting = '';
       if (e.done) effort = Math.max(.25, .8 - (this.t - e.time) * .14);
       else if (e.player) {
         const inp = e.input;
-        effort = inp.throttle > 0 ? .998 : inp.throttle < 0 ? .8 : .962;
-        if (inp.throttle > 0) drainK = 1.18;
-        if (inp.spurt && e.sta > .02) { effort = 1.085; drainK = 2.0; }
-        if (inp.crouch) { drainK *= .78; vmax *= 1.008; latMul = .6; }
+        effort = inp.throttle < 0 ? .8 : GAUGE.pace;
+        if (e.sta > 0) {
+          if (inp.spurt) { effort = GAUGE.spurtPace; e.boosting = 'spurt'; }
+          else if (inp.throttle > 0) { effort = GAUGE.accPace; e.boosting = 'acc'; }
+        }
+        if (inp.crouch) { vmax *= 1.008; latMul = .6; }
       } else {
         effort = paceFor(e, p);
         /* スタミナの残りを見て、ゴールまで持たせる */
@@ -114,19 +119,30 @@ export class RaceSim {
       if (!e.done && e.h.style === 'late' && !e.dashed && p > .8) { e.dashed = true; if (this.eventRate) { e.boost = .035; e.boostT = 3; this.event('dash', e); } }
       e.effort = effort;
       let goal = vmax * effort;
-      if (e.sta < .2) goal *= .86 + e.sta * .7;
+      if (!e.player && e.sta < .2) goal *= .86 + e.sta * .7;
       if (e.boostT > 0) goal *= 1 + e.boost;
       if (e.dragT > 0) goal *= 1 - e.drag;
       const tp = trackPoint(R, this.startS + e.p, e.d, this._tp);
       if (tp.curve) goal *= 1 - (100 - s.trn) * .00042 * (2 - surf.grip);
-      const a = goal > e.v ? acc * (e.player && e.input.spurt ? 1.5 : 1) * (1 - e.v / (goal * 1.7)) : -5.5;
+      const a = goal > e.v ? acc * (e.boosting === 'spurt' ? 1.5 : 1) * (1 - e.v / (goal * 1.7)) : -5.5;
       e.v = a > 0 ? Math.min(goal, e.v + a * dt) : Math.max(goal, e.v + a * dt);
       /* スタミナ消費（前の馬の後ろは風よけで楽） */
-      if (!e.done) {
+      if (!e.done && e.player) {
+        const inp = e.input;
+        if (e.boosting) {
+          const sec = (e.boosting === 'spurt' ? GAUGE.spurtSec : GAUGE.accSec) * (.74 + s.sta * .0055);
+          let use = dt / sec * surf.drain;
+          if (e.draft) use *= .82;
+          if (inp.crouch) use *= .85;
+          e.sta = clamp(e.sta - use, 0, 1);
+        } else if (!inp.spurt && inp.throttle <= 0) {
+          /* 押しっぱなしのままでは戻らない */
+          e.sta = clamp(e.sta + dt * (inp.throttle < 0 ? GAUGE.brakeRecover : GAUGE.recover), 0, 1);
+        }
+      } else if (!e.done) {
         const ratio = e.v / vmax;
-        let use = e.v * dt / D * this.dist.drain * surf.drain * ratio ** 5 * 1.18 / (.74 + s.sta * .0055) * drainK;
+        let use = e.v * dt / D * this.dist.drain * surf.drain * ratio ** 5 * 1.18 / (.74 + s.sta * .0055);
         if (e.draft) use *= .82;
-        if (e.player && e.input.throttle < 0) use -= dt * .006;
         e.sta = clamp(e.sta - use, 0, 1);
       }
       /* 進路 */

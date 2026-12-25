@@ -217,6 +217,8 @@ class GameManager {
       case 'cardClose': this.ui.card(this, null); break;
       case 'quirk': { const h = this.paddockWalk.horses.find(h => h.entry.no === +arg); if (h) { h.view.quirk = 2.6; this.audio.sfx('neigh'); } break; }
       case 'cam': this.spectator.cam = arg; this.ui.hudT = 0; break;
+      case 'mine': this.spectator.mine = +arg; this.spectator.cam = 'mine'; this.ui.hudT = 0; break;
+      case 'myView': Store.data.set.myView = arg === 'true'; Store.save(); this.ui.entry(this, this.state); break;
       case 'follow': if (this.sel.mode === 'spectator') { this.spectator.follow = +arg; this.spectator.cam = 'follow'; this.ui.hudT = 0; } break;
       case 'pause':
         if (this.state !== 'race' && this.state !== 'countdown') break;
@@ -269,7 +271,9 @@ class GameManager {
     this.views = this.sim.horses.map(e => { const v = HorseManager.get(e.id); v.dress(e.no); this.scene.add(v.root); return v; });
     this.world.gate.visible = true; this.world.layoutGate(this.sim.course, this.sim.startS);
     this.betting.close();
-    this.spectator.cam = 'auto'; this.spectator.follow = this.picks[0] || this.betting.bets[0]?.picks[0] || 1;
+    this.spectator.follow = this.betting.bets[0]?.picks[0] || this.picks[0] || 1;
+    this.spectator.mine = this.betting.bets[0]?.picks[0] || 0;
+    this.spectator.cam = !jockey && this.spectator.mine && Store.data.set.myView ? 'mine' : 'auto';
     this.count = 4.6; this.countShown = ''; this.acc = 0; this.finT = 0; this.phaseName = 'start'; this.slow = 0; this.photoShown = false;
     this.commentator.reset(); this.lines.length = 0;
     this.ui.raceHud(this); this.cam.set(jockey ? 'chase' : 'fixed'); this.cam.snap = true;
@@ -343,10 +347,10 @@ class GameManager {
       const pre = this.state === 'countdown';
       let state = pre ? 'gate' : 'run';
       if (e.done && e.v < 7) state = e.rank === 1 ? 'win' : e.rank >= 10 ? 'lose' : 'run';
-      v.update(dt, { speed: pre ? 0 : state === 'win' || state === 'lose' ? 0 : e.v, state, weird: e.weird > 0 || (e.dragT > 0 && false), spurt: e.input.spurt || e.boostT > 0, crouch: e.input.crouch, turn: -tp.curve * e.v / 19 * .09 });
+      v.update(dt, { speed: pre ? 0 : state === 'win' || state === 'lose' ? 0 : e.v, state, weird: e.weird > 0 || (e.dragT > 0 && false), spurt: e.boosting === 'spurt' || e.boostT > 0, crouch: e.input.crouch, turn: -tp.curve * e.v / 19 * .09 });
       /* 蹴り上げ */
       if (dt > 0 && e.v > 6 && Math.abs(tp.x - cam.x) + Math.abs(tp.z - cam.z) < 70) {
-        const rate = (surf === 'dirt' ? 16 : surf === 'snow' ? 14 : 5) * (e.boostT > 0 || e.input.spurt ? 2 : 1);
+        const rate = (surf === 'dirt' ? 16 : surf === 'snow' ? 14 : 5) * (e.boostT > 0 || e.boosting === 'spurt' ? 2 : 1);
         if (Math.random() < rate * dt) this.world.puff(tp.x - tp.fx * .6, .15, tp.z - tp.fz * .6, surf === 'dirt' ? 0xc9a070 : surf === 'snow' ? 0xffffff : 0x8fbf52, { vx: -tp.fx * 2, vz: -tp.fz * 2, size: surf === 'grass' || surf === 'night' ? .4 : .55, up: surf === 'grass' || surf === 'night' ? 3 : 2, grav: surf === 'snow' ? 4 : 7 });
         if (e.boostT > 0 && Math.random() < 20 * dt) this.world.puff(tp.x - tp.fx, .9, tp.z - tp.fz, 0xffd23f, { vx: -tp.fx * 6, vz: -tp.fz * 6, size: .7, grav: 1, up: 1.5 });
       }
@@ -412,7 +416,7 @@ class GameManager {
     let avg = 0; for (const e of sim.horses) avg += e.v / sim.horses.length;
     if (this.state === 'race') { this.audio.hooves(dt, near ? focus.v : 0, sim.surface.key, lead.done ? 0 : avg); if (near) this.hoofSpeed = focus.v; }
     this.audio.crowd(this.state === 'countdown' ? .25 : sim.firstTime ? .8 : rem < 120 ? .7 : .3 + this.world.cheer * .2, dt);
-    this.blurAmt = shake && this.sel.mode === 'jockey' && this.state === 'race' && !me.done ? Math.max(0, me.v - 14) * .006 + (me.input.spurt && me.sta > .02 ? .035 : 0) : 0;
+    this.blurAmt = shake && this.sel.mode === 'jockey' && this.state === 'race' && !me.done ? Math.max(0, me.v - 14) * .006 + (me.boosting === 'spurt' ? .035 : 0) : 0;
   }
 
   update(dt) {
