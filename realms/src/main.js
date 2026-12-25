@@ -13,7 +13,7 @@ const $=s=>document.querySelector(s);
 const qs=new URLSearchParams(location.search);
 const mobile=qs.get('q')==='low'||(qs.get('q')!=='high'&&(matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<700));
 const Q=mobile?{msaa:2,steps:14,shadow:2048,px:1.35e6,grass:4400,tuft:300,tuftS:1.3,fern:130,rock:90,lite:true,flower:.7,bush:40,trees:300,far:2600,cards:.72,motes:350,rain:2600,snow:3500}
-  :{msaa:4,steps:28,shadow:4096,px:3.0e6,grass:12000,tuft:1100,tuftS:1.1,fern:320,rock:240,lite:false,flower:1,bush:80,trees:520,far:4800,cards:1,motes:800,rain:6000,snow:8000};
+  :{msaa:4,steps:20,shadow:4096,px:2.4e6,grass:9000,tuft:650,tuftS:1.2,fern:230,rock:170,lite:false,flower:1,bush:80,trees:440,far:3600,cards:1,motes:800,rain:6000,snow:8000};
 
 const bar=$('#prog'),msg=$('#msg');
 const step=async(p,t)=>{bar.style.width=p+'%';msg.textContent=t;await new Promise(r=>setTimeout(r,16))};
@@ -177,7 +177,7 @@ function render(dt){
   if(env.dirty>0){renderer.shadowMap.needsUpdate=true;env.dirty--}
   clip.constant=1e5;renderer.setRenderTarget(post.main);renderer.render(scene,camera);
   // mirrored view for the water
-  if(camera.position.y>WY&&camera.position.y<60&&(!mobile||nav.blend<1||(refTick++&1)===0)){ // phones refresh the mirror every other frame
+  if(camera.position.y>WY&&camera.position.y<60&&(nav.blend<1||(refTick++&1)===0)){ // the mirror is refreshed every other frame
     const f=V3(0,0,-1).applyQuaternion(camera.quaternion),up=V3(0,1,0).applyQuaternion(camera.quaternion);f.y*=-1;up.y*=-1;
     vcam.position.copy(camera.position);vcam.position.y=2*WY-camera.position.y;vcam.up.copy(up);vcam.lookAt(vcam.position.clone().add(f));vcam.updateMatrixWorld();
     vcam.projectionMatrix.copy(camera.projectionMatrix);vcam.projectionMatrix.elements[9]*=-1;vcam.projectionMatrixInverse.copy(vcam.projectionMatrix).invert();
