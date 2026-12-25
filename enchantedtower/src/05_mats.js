@@ -97,4 +97,27 @@ function makeMats(){
   std('birchBark',{map:TX.birch,normalMap:TX.barkN,normalScale:new THREE.Vector2(.25,.25),roughness:.8,vertexColors:true});
   const bk=TX.barkC.clone(),bn=TX.barkN.clone();for(const t of[bk,bn]){t.repeat.set(1.25,.62);t.needsUpdate=true}
   std('bark',{map:bk,normalMap:bn,roughness:.92,vertexColors:true,color:0xd8c4b0});
-  std('mrock',{map:TX.mrockC,normalMap:TX.mrockN,roughness:.88,color:0xd8d0c0})}
+  std('mrock',{map:TX.mrockC,normalMap:TX.mrockN,roughness:.88,color:0xd8d0c0});
+  for(const n of['bark','twig','birchBark','birch'])fadeVariant(n,n+'T',4.6,23);
+  fadeVariant('pine','pineT',4.6,23);fadeVariant('twig','twigB',1.4,17);
+  fadeVariant('bark','barkF',-1,0);fadeVariant('frame','frameF',-1,0);
+  const PINE=[(915-512)*45/1800,-45];fadeVariant('bark','barkP',1.2,12,PINE);fadeVariant('frame','frameP',1.2,12,PINE)}
+/* uniforms driven by the viewpoint: all zero / one in the painted view, so it stays as composed */
+const VF={uEye:{value:new THREE.Vector2()},uAxis:{value:new THREE.Vector2(-.25,-64)},uOn:{value:0},uFrame:{value:1}};
+/* crown: crown radius at scale 1 (0 = low plant, only fades when very near; <0 = framing bough) */
+function fadeVariant(from,name,crown,near,fix){const b=MATS[from],m=b.clone();m.name=name;m.shadowSide=b.shadowSide;m.alphaToCoverage=b.alphaToCoverage;
+  const prev=b.onBeforeCompile;
+  m.onBeforeCompile=(s,r)=>{prev.call(m,s,r);Object.assign(s.uniforms,VF);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec2 uEye,uAxis;uniform float uOn,uFrame;varying float vFade;').replace('#include <fog_vertex>',`#include <fog_vertex>
+ ${crown<0?'vFade=uFrame;':`{vec4 og=vec4(0.,0.,0.,1.);float sc=1.;
+ #ifdef USE_INSTANCING
+ og=instanceMatrix*og;sc=length(instanceMatrix[0].xyz);
+ #endif
+ sc*=length(modelMatrix[0].xyz);vec2 o=${fix?`vec2(${fix[0].toFixed(2)},${fix[1].toFixed(2)})`:'(modelMatrix*og).xz'},ca=uAxis-uEye;${fix?'sc=1.;':''}float t=dot(o-uEye,ca)/dot(ca,ca);float W=${crown.toFixed(2)}*sc;
+ float f=1.;${crown>0?'if(t>0.&&t<.97){float thr=(W+1.5+6.5*t)*uOn-(1.-uOn);f=smoothstep(thr-.15,thr+.15,length(o-uEye-ca*t));}':''}
+ float nr=${near.toFixed(1)}*uOn;f=min(f,smoothstep(nr-.35,nr,length(o-uEye)-W*.5*uOn));
+ vFade=f;}`}
+ if(vFade<.004)gl_Position=vec4(2.,2.,2.,1.);`);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFade;').replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+ if(vFade<.996&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=vFade)discard;`)};
+  m.customProgramCacheKey=()=>'fade'+name;return MATS[name]=m}

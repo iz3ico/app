@@ -16,7 +16,7 @@ function buildForest(){const r=RNG(1357);
   /* slender pale-barked trees framing the tower */
   const birch=[0,1,2].map(i=>genTree(800+i*11,{q:2,h:22,r:.2,cards:760,card:.78,nl:13,sub:5,crown:.4,seg:14,sp:.46}));
   for(const[i,u,vTop,d,lean]of[[0,398,110,74,.05],[1,736,390,76,-.02],[2,968,420,72,.01],[1,185,200,92,.03],[2,268,420,104,-.03],[0,645,620,112,.02],[1,880,420,118,.02]]){
-    const p=at(u,VH,d),gy=H(p.x,p.z),top=at(u,vTop,d).y,s=(top-gy)/22;const[b,l]=addTree(birch[i],p.x,p.z,s,MATS.birchBark,MATS.birch,{ry:r()*TAU});b.rotation.z=l.rotation.z=lean}
+    const p=at(u,VH,d),gy=H(p.x,p.z),top=at(u,vTop,d).y,s=(top-gy)/22;const[b,l]=addTree(birch[i],p.x,p.z,s,MATS.birchBarkT,MATS.birchT,{ry:r()*TAU});b.rotation.z=l.rotation.z=lean}
   /* the tall russet pine at right, bare below, with dead stubs */
   {const d=45,a=at(955,1420,d),m1=at(915,800,d),b=at(884,-60,d);const I=new THREE.Matrix4(),B=new Bag();
     B.add(tube(curve([a,at(940,1100,d),m1,at(897,380,d),b,at(880,-300,d)],40),t=>.52*(1-t*.62),16,{tile:1.6,disp:(t,l)=>.06*n3(cos(t)*3,l*.7,sin(t)*3)+.35*exp(-l*1.1)}),I,[1.25,.78,.52]);
@@ -24,18 +24,18 @@ function buildForest(){const r=RNG(1357);
       const p0=at(u,v,d),p1=at(u+du*.55,v+dv*.3,d+r.s(.6)),p2=at(u+du,v+dv,d+r.s(1));B.add(tube([p0,p1,p2],t=>rad*(1-t*.75),6,{tile:1}),I,[1,.66,.46])}
     // fine dead twigs against the sky
     for(let i=0;i<34;i++){const u=r.r(660,880),v=r.r(60,250);const t=(880-u)/220;const p0=at(890-t*120+r.s(30),160-t*40+r.s(50),d);const p1=p0.clone().add(V(-r.r(.3,1.2),r.s(.7),r.s(.4)));B.add(tube([p0,p0.clone().lerp(p1,.5).add(V(0,r.s(.25),0)),p1],t=>.035*(1-t*.8),3,{tile:1}),I,[.6,.45,.36])}
-    const m=new THREE.Mesh(B.geo(),MATS.bark);m.castShadow=m.receiveShadow=true;scene.add(m)}
+    const m=new THREE.Mesh(B.geo(),MATS.barkP);m.castShadow=m.receiveShadow=true;scene.add(m)}
   /* big dark firs on the left, young firs and pines around */
   const fir=[0,1,2].map(i=>genFir(900+i*7,30,1,{rows:40,spread:.18,base:.2+i*.06}));
   for(const[i,u,vTop,d]of[[0,30,330,56],[1,120,430,66],[2,215,300,80],[0,-95,200,62],[1,60,620,49],[2,-40,540,44],[1,290,700,96],[0,-200,380,70],[2,1085,520,62],[0,1150,260,78],[1,1030,650,90],[2,1250,420,68],[0,-330,260,88],[1,1350,200,95]]){
-    const p=at(u,VH,d),gy=H(p.x,p.z),s=(at(u,vTop,d).y-gy)/30;const[b,l]=addTree(fir[i],p.x,p.z,s,MATS.bark,MATS.pine,{ry:r()*TAU});}
+    const p=at(u,VH,d),gy=H(p.x,p.z),s=(at(u,vTop,d).y-gy)/30;const[b,l]=addTree(fir[i],p.x,p.z,s,MATS.barkT,MATS.pineT,{ry:r()*TAU});}
   // young firs
-  for(const[i,u,vTop,d]of[[0,845,1085,80],[1,790,1180,88],[2,300,1010,86],[1,715,1160,100],[0,215,1120,62],[2,1010,1090,66]]){const p=at(u,VH,d),gy=H(p.x,p.z),s=(at(u,vTop,d).y-gy)/30;addTree(fir[i],p.x,p.z,s,MATS.bark,MATS.pine,{ry:r()*TAU})}
+  for(const[i,u,vTop,d]of[[0,845,1085,80],[1,790,1180,88],[2,300,1010,86],[1,715,1160,100],[0,215,1120,62],[2,1010,1090,66]]){const p=at(u,VH,d),gy=H(p.x,p.z),s=(at(u,vTop,d).y-gy)/30;addTree(fir[i],p.x,p.z,s,MATS.barkT,MATS.pineT,{ry:r()*TAU})}
   // bare russet trunks deep in the wood, with a few dead stubs
   for(const[u,d,rad]of[[245,88,.34],[322,104,.3],[20,70,.4],[190,120,.36],[632,135,.4]]){const p=at(u,VH,d),y=H(p.x,p.z),B=new Bag(),I=new THREE.Matrix4(),lean=r.s(1.6),top=r.r(24,34);
-    B.add(tube([V(p.x,y-1,p.z),V(p.x+lean*.3,y+top*.45,p.z),V(p.x+lean,y+top,p.z)],t=>rad*(1-t*.7),9,{tile:1.6}),I,[.72,.52,.42]);
-    for(let i=0;i<6;i++){const t=r.r(.35,.95),a=r()*TAU,q=V(p.x+lean*t,y+top*t,p.z);B.add(tube([q,q.clone().add(V(cos(a)*1.1,r.r(0,.6),sin(a)*1.1)),q.clone().add(V(cos(a)*2.1,r.r(.2,1.4),sin(a)*2.1))],v=>.1*(1-v*.8),4,{tile:1}),I,[.6,.46,.38])}
-    const m=new THREE.Mesh(B.geo(),MATS.bark);m.receiveShadow=m.castShadow=true;scene.add(m)}
+    B.add(tube([V(0,-1,0),V(lean*.3,top*.45,0),V(lean,top,0)],t=>rad*(1-t*.7),9,{tile:1.6}),I,[.72,.52,.42]);
+    for(let i=0;i<6;i++){const t=r.r(.35,.95),a=r()*TAU,q=V(lean*t,top*t,0);B.add(tube([q,q.clone().add(V(cos(a)*1.1,r.r(0,.6),sin(a)*1.1)),q.clone().add(V(cos(a)*2.1,r.r(.2,1.4),sin(a)*2.1))],v=>.1*(1-v*.8),4,{tile:1}),I,[.6,.46,.38])}
+    const m=new THREE.Mesh(B.geo(),MATS.barkT);m.position.set(p.x,y,p.z);m.receiveShadow=m.castShadow=true;scene.add(m)}
   /* broadleaf masses */
   MATS.pine.color.setRGB(1.7,1.55,.9);
   const mid=[0,1,2,3].map(i=>genTree(600+i*7,{q:1,h:[13,16,12,15][i],r:[.36,.44,.3,.4][i],cards:430,card:1.85,crown:.28,nl:8,sub:5}));
@@ -56,9 +56,25 @@ function buildForest(){const r=RNG(1357);
     pts.push([x,-d]);put(x,d,s,green(),isF);n++}
   // nearer trees off to the sides for wide screens
   for(let i=0;i<150;i++){const d=r.r(22,75),side=r()<.5?-1:1,x=side*(d*r.r(.36,1.0)+r.r(1,7));if(!free(x,-d,4)||!onLand(x,d,1.5)||abs(x)<12)continue;pts.push([x,-d]);put(x,d,r.r(.75,1.3),green(),r()<.5)}
-  mid.forEach((t,i)=>{const bk=t.bark;instances(bk,MATS.bark,lists[i].map(o=>({m:o.m})));instances(t.leaf,MATS.twig,lists[i],false)});
-  far.forEach((t,i)=>{instances(t.bark,MATS.bark,dlists[i].map(o=>({m:o.m})));instances(t.leaf,MATS.twig,dlists[i])});
-  farFir.forEach((t,i)=>{instances(t.bark,MATS.bark,flists[i].map(o=>({m:o.m})));instances(t.leaf,MATS.pine,flists[i])});
+  // the painted view only needed a wedge of forest; close the circle for every other side
+  {const q=RNG(2468),tint=()=>{const k=q.r(.7,1.25),w=q();return w<.34?[k*2.1,k*1.65,k*.5]:w<.7?[k*1.3,k*1.22,k*.7]:[k*.75,k*.85,k*.75]};
+   const ring=(r0,r1,n,gap,keep)=>{for(let i=0,got=0;i<n*6&&got<n;i++){const rr=sqrt(q.r(r0*r0,r1*r1)),a=q()*TAU,x=AX+sin(a)*rr,z=AZ+cos(a)*rr,d=-z;
+       if(keep&&!keep(a,x,d))continue;if(!free(x,z,gap)||!onLand(x,d,1.5))continue;pts.push([x,z]);got++;
+       const isF=q()<.55,m=MT(x,H(x,z)-.25,z,q.s(.05),q()*TAU,q.s(.05),q.r(.62,1.2)),c=tint();
+       if(isF)flists[q.i(3)].push({m,c});else if(rr>104)dlists[q.i(3)].push({m,c});else lists[q.i(4)].push({m,c})}};
+   const outside=(a,x,d)=>d<10||abs(x)>d*.5;   // keep the sky the painting left open
+   ring(34,70,isTouch?60:80,6.5,(a,x,d)=>cos(a)<.25&&outside(a,x,d));
+   ring(73,118,isTouch?260:340,5.2,(a,x,d)=>d<66||abs(x)>d*.72);
+   ring(118,235,isTouch?650:950,5,(a,x,d)=>d<66||abs(x)>d*.72);
+   // a few tall trees to give the other sides their own foreground
+   for(const[a,rr,h,i]of[[96,31,26,0],[128,40,30,1],[158,27,23,2],[196,36,28,0],[232,29,24,1],[262,44,30,2],[300,37,27,0],[178,52,31,1],[76,55,29,2],[215,74,30,0],[145,78,27,2],[282,76,29,1]]){
+     const x=AX+sin(a*D2R)*rr,z=AZ+cos(a*D2R)*rr;addTree(fir[i],x,z,h/30,MATS.barkT,MATS.pineT,{ry:q()*TAU});pts.push([x,z])}
+   for(const[a,rr,h,i]of[[112,17,20,0],[205,15,23,1],[248,19,19,2]]){const x=AX+sin(a*D2R)*rr,z=AZ+cos(a*D2R)*rr;addTree(birch[i],x,z,h/22,MATS.birchBarkT,MATS.birchT,{ry:q()*TAU});pts.push([x,z])}
+   // crown for the russet pine, which the eye can now climb to
+   {const top=at(880,-300,45),l=[];for(let i=0;i<150;i++){const t=q(),a=q()*TAU,w=(1-t)*3.6+.5;const p=V(top.x+cos(a)*w*sqrt(q()),top.y-5+t*8,top.z+sin(a)*w*sqrt(q()));const k=q.r(.7,1.2);l.push({m:cardM(q,p,V(cos(a),.7,sin(a)).normalize(),q.r(1,1.7),3.1,.4),c:[k*1.4,k*1.2,k*.5]})}instances(sprayGeo(0),MATS.frameP,l)}}
+  mid.forEach((t,i)=>{instances(t.bark,MATS.barkT,lists[i].map(o=>({m:o.m})));instances(t.leaf,MATS.twigT,lists[i],false)});
+  far.forEach((t,i)=>{instances(t.bark,MATS.barkT,dlists[i].map(o=>({m:o.m})));instances(t.leaf,MATS.twigT,dlists[i])});
+  farFir.forEach((t,i)=>{instances(t.bark,MATS.barkT,flists[i].map(o=>({m:o.m})));instances(t.leaf,MATS.pineT,flists[i])});
   buildBoughs()}
 
 /* ---------- near branches that frame the picture ---------- */
@@ -81,5 +97,5 @@ function buildBoughs(){const r=RNG(7777),lists=[[],[]],B=new Bag(),I=new THREE.M
   // the gold-lit spray hanging from the russet pine
   cl(900,500,120,62,43,110,SUNNY,1.35,[915,455]);cl(815,535,62,40,43.5,42,SUNNY,1.15,[900,480]);cl(985,440,75,52,44,46,OLIVE,1.3,[900,430]);
   cl(1015,930,55,75,30,34,DEEP,.9,[1150,900]);cl(10,1180,60,80,32,30,DEEP,1.0,[-140,1150]);
-  const g=[sprayGeo(0),sprayGeo(1)];lists.forEach((l,i)=>instances(g[i],MATS.frame,l,true));
-  const m=new THREE.Mesh(B.geo(),MATS.bark);m.castShadow=true;scene.add(m)}
+  const g=[sprayGeo(0),sprayGeo(1)];lists.forEach((l,i)=>instances(g[i],MATS.frameF,l,true));
+  const m=new THREE.Mesh(B.geo(),MATS.barkF);m.castShadow=true;scene.add(m)}

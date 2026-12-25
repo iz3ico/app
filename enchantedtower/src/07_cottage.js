@@ -54,6 +54,7 @@ function buildCottage(){const k=new Kit(cotM()),r=RNG(515),{W,L,H:h,rise}=COT,hw
     for(let x=-len/2+.1;x<=len/2;x+=len/Math.round(len/.9))g.add('wood',cbox(.14,wh,.12,.012),tone(r,TIMB,.1),x,wh/2,0);
     for(const y of[.55,wh-.05])g.add('wood',cbox(len+.15,.15,.14,.012),TIMB,0,y,.02);
     for(const x of wins)litWindow(g,x,.6,.03,.85,.72);
+    g.add('plaster',cbox(len-.2,wh,.3,.02),[.82,.52,.24],0,wh/2,-depth+.15);g.add('trim',cbox(len+.2,.7,.4,.08,r,.04),[.5,.42,.33],0,.15,-depth);
     const fn=(t,q)=>V(mix(-len/2-.3,len/2+.3,q),wh+rr*pow(1-t,1.2)-.05,mix(-depth,.55,t));
     slope(g,fn,10,len+.6,V(0,1,.55),true);
     g.add('wood',cbox(len+.7,.13,.13,.012),TIMB,0,wh-.06,.55)};

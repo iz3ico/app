@@ -44,6 +44,12 @@ function buildIvy(){const r=RNG(2024);
       const fl=fbm3(h.phi*RT(h.y)*.55+9,h.y*.55,2,3);if(fl>.12&&r()<.09)addBloom(r,onT(h.phi,h.y,off+.12),nl,r.r(.18,.32),fl>.2?0:1)}
     // woody runners through each mass
     for(let i=0;i<n/260;i++){const u=r.r(u0,u1),v=mix(v1,v0,r()*r());if(!inPoly(u,v,P))continue;const h=onScreenTower(u,v);if(h)vine(r,h.phi,h.y,r.s(.8),r.i(14)+10,.07,(a,b)=>inPoly(a,b,P))}}
+  // the sides and back, unseen in the painting: the same clumped mats, thinning with height
+  {const q=RNG(3030);for(let i=0;i<26000;i++){const phi=q.r(78,282)*D2R,y=q.r(2.6,26),R=RT(y);
+      const c=fbm3(cos(phi)*R*.55+4,y*.2,sin(phi)*R*.55,3)+(y<9?(9-y)*.02:0)-(y>17?.05:0);if(c<.02||inOpening(phi,y,.16))continue;
+      const th=min(.3,c)*.75,off=.08+q()*.2+th*(.4+q()*.6),nl=radial(phi);addLeaf(q,onT(phi,y,off),nl,q.r(.3,.55),clamp(.6+off*1.1,.55,1.18));
+      if(c>.1&&q()<.05)addBloom(q,onT(phi,y,off+.12),nl,q.r(.18,.32),q()<.6?0:q()<.5?1:2)}
+    for(let i=0;i<16;i++)vine(q,q.r(80,280)*D2R,q.r(3,17),q.s(.8),q.i(16)+12,.07,null)}
   // old trunks of ivy climbing from the ground, and wandering tendrils all round
   for(const[phi,y,d,l,t]of[[-56,3,.2,48,.18],[-42,3,.0,40,.15],[-72,3,-.1,30,.12],[62,3,-.1,26,.1],[112,3,0,45,.13],[172,3,-.2,40,.12],[-128,3,.2,50,.13],[-92,3,.1,34,.09],[34,14,.6,14,.04],[-46,19,.3,16,.05]])vine(r,phi*D2R,y,d,l,t,null);
   // framing of the windows

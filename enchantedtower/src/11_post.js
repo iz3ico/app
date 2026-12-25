@@ -1,6 +1,7 @@
 /* ---------- lights ---------- */
 const sun=new THREE.DirectionalLight(0xffc57a,6.6);
 {const t=V(0,8,-52);sun.target.position.copy(t);sun.position.copy(t).addScaledVector(SUN,120);scene.add(sun,sun.target);sun.castShadow=true;const c=sun.shadow.camera;c.left=-46;c.right=46;c.top=46;c.bottom=-46;c.near=10;c.far=260;sun.shadow.bias=-.0004;sun.shadow.normalBias=.05;sun.shadow.radius=2}
+const fill=new THREE.DirectionalLight(0xffd2a0,0);fill.position.set(-.6,.45,-.66);scene.add(fill);
 const hemi=new THREE.HemisphereLight(0xb8c8e0,0x6a5226,1.1);scene.add(hemi);
 function buildEnv(){const es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(10,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{uS:{value:SUN}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec3 d;uniform vec3 uS;void main(){vec3 n=normalize(d);vec3 c=mix(vec3(.5,.62,.7),vec3(.2,.38,.8),smoothstep(0.,.9,n.y));
@@ -48,22 +49,22 @@ const mShaft=fsMat(`#include <packing>
  for(int i=0;i<40;i++){vec3 p=ro+rd*(t0+ds*(float(i)+j));vec4 sc=uSM*vec4(p,1.);vec3 s=sc.xyz/sc.w;float lit=1.;
   if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.&&s.z<1.)lit=step(s.z-.002,unpackRGBAToDepth(texture2D(tSh,s.xy)));
   vec2 q=vec2(dot(p,e1),dot(p,e2));float st=smoothstep(.46,.72,vn(vec3(q*.16,.5))*.65+vn(vec3(q*.47,3.))*.35);
-  float dens=(.35+.65*smoothstep(35.,110.,-p.z))*exp(-max(p.y-6.,0.)/34.);
+  float dens=(.35+.65*smoothstep(35.,110.,(t0+ds*(float(i)+j))/len))*exp(-max(p.y-6.,0.)/34.);
   acc+=lit*st*dens*ds;}
  gl_FragColor=vec4(acc*.014,0.,0.,1.);}`,{...uView,tSh:{value:null},uSM:{value:new THREE.Matrix4()},uCam:{value:new THREE.Matrix4()},uSun:{value:SUN}});
 const mSoft=fsMat(`precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 uR;void main(){float s=0.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++)s+=texture2D(t,vUv+vec2(x,y)*1.3/uR).r;gl_FragColor=vec4(s/25.,0.,0.,1.);}`,{t:{value:null},uR:{value:new THREE.Vector2()}});
-const mComp=fsMat(LIB+`uniform sampler2D tC,tAO,tShaft;uniform mat4 uCam;uniform vec3 uSun;uniform float uT;${NOISE}
+const mComp=fsMat(LIB+`uniform sampler2D tC,tAO,tShaft;uniform mat4 uCam;uniform vec3 uSun;uniform float uT,uGlow;${NOISE}
  void main(){vec3 c=min(max(texture2D(tC,vUv).rgb,0.),vec3(40.));float d=texture2D(tDepth,vUv).r;bool sk=d>=.99999;vec3 ray=rayAt(vUv);vec3 rd=normalize((uCam*vec4(ray,0.)).xyz);vec3 ro=uCam[3].xyz;float z=lz(d);float t=sk?190.:z*length(ray);
  if(!sk){float ao=texture2D(tAO,vUv).r;float l=dot(c,vec3(.3,.5,.2));c*=mix(vec3(ao)*mix(vec3(.9,.95,1.05),vec3(1.),ao),vec3(1.),smoothstep(.7,3.,l)*.7);}
  float mu=max(0.,dot(rd,uSun));vec3 p=ro+rd*t;
  // aerial perspective: blue-green in the shade, gold toward the sun
- float Hs=38.;float od=(.0058+.0045*smoothstep(-.05,.4,rd.x))*max(0.,t-34.)*exp(-max(p.y-4.,0.)/Hs);
+ float Hs=38.;float od=mix(.3,1.,uGlow)*(.0058+.0045*smoothstep(-.05,.4,rd.x))*max(0.,t-34.)*exp(-max(p.y-4.,0.)/Hs);
  vec3 fc=mix(vec3(.22,.29,.25),vec3(1.0,.70,.34),clamp(pow(mu,2.2)*1.25+smoothstep(-.1,.5,rd.x)*.35,0.,1.));
  float T=exp(-od);if(sk){T=1.-(1.-T)*exp(-max(rd.y,0.)*7.)*.9;}c=c*T+fc*(1.-T);
  // shafts of sunlight, breathing slowly
  float sh=texture2D(tShaft,vUv).r;float br=.8+.4*vn(vec3(vUv*vec2(3.,5.)+vec2(uT*.035,uT*.021),uT*.05));
- c+=vec3(1.,.70,.33)*sh*br*(.42+1.2*pow(mu,3.)+.55*smoothstep(-.15,.4,rd.x))*(sk?.4:1.);
- gl_FragColor=vec4(c,1.);}`,{...uView,tC:{value:null},tAO:{value:null},tShaft:{value:null},uCam:{value:new THREE.Matrix4()},uSun:{value:SUN},uT:U.t});
+ c+=vec3(1.,.70,.33)*uGlow*sh*br*(.42+1.2*pow(mu,3.)+.55*smoothstep(-.15,.4,rd.x))*(sk?.4:1.);
+ gl_FragColor=vec4(c,1.);}`,{...uView,tC:{value:null},tAO:{value:null},tShaft:{value:null},uCam:{value:new THREE.Matrix4()},uSun:{value:SUN},uT:U.t,uGlow:{value:1}});
 const mDown=fsMat(`precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 uR;uniform float uF;vec3 s(vec2 o){vec3 c=texture2D(t,vUv+o/uR).rgb;return uF>.5?max(c-.75,0.)/(1.+max(c.r,max(c.g,c.b))*.2):c;}void main(){vec3 c=s(vec2(0.))*.125;c+=(s(vec2(-2,-2))+s(vec2(2,-2))+s(vec2(-2,2))+s(vec2(2,2)))*.03125;c+=(s(vec2(0,-2))+s(vec2(0,2))+s(vec2(-2,0))+s(vec2(2,0)))*.0625;c+=(s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.125;gl_FragColor=vec4(c,1.);}`,{t:{value:null},uR:{value:new THREE.Vector2()},uF:{value:0}});
 const mUp=fsMat(`precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform vec2 uR;void main(){vec3 c=vec3(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float w=(x==0?2.:1.)*(y==0?2.:1.);c+=texture2D(t,vUv+vec2(x,y)/uR).rgb*w;}gl_FragColor=vec4(texture2D(b,vUv).rgb+c/16.*.9,1.);}`,{t:{value:null},b:{value:null},uR:{value:new THREE.Vector2()}});
 const mOut=fsMat(`precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform vec2 uR;uniform float uFade;
