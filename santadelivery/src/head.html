@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SANTA DELIVERY CHAOS — 空からプレゼント配達</title>
+<style>
+:root{--red:#e3283a;--gold:#ffcf5a;--cream:#fff6e2;--night:#0d1436;--green:#46d17a}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#0d1436;color:var(--cream);font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","Yu Gothic UI",system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;font-weight:900}
+#top{position:absolute;left:0;right:0;top:max(10px,env(safe-area-inset-top));display:flex;justify-content:center;gap:10px}
+.box{background:rgba(12,18,48,.66);border:2px solid rgba(255,207,90,.75);border-radius:16px;padding:4px 16px 6px;min-width:104px;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.box small{display:block;font-size:11px;color:var(--gold);letter-spacing:.12em}
+.box b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums;display:block}
+#tbox.low{border-color:#ff5a5a;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.08);background:rgba(150,20,30,.75)}}
+#score{position:absolute;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 68px);font-size:20px;text-shadow:0 2px 6px #000}
+#btns{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto}
+.ib{width:40px;height:40px;border-radius:12px;border:2px solid rgba(255,246,226,.5);background:rgba(12,18,48,.66);color:var(--cream);font-size:18px;font-weight:900;cursor:pointer}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0}
+#cross i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border:3px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 8px rgba(0,0,0,.6),inset 0 0 6px rgba(0,0,0,.45);transition:transform .1s,border-color .1s}
+#cross u{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 5px #000}
+#cross em{position:absolute;left:-80px;width:160px;top:30px;text-align:center;font-style:normal;font-size:13px;letter-spacing:.1em;text-shadow:0 1px 4px #000}
+#cross.lock i{border-color:var(--green);transform:scale(.8)}
+#cross.perfect i{border-color:var(--gold);transform:scale(.62);border-width:5px}
+#cross.lock em{color:#9dffc0}#cross.perfect em{color:var(--gold)}
+#banner{position:absolute;left:0;right:0;top:23%;text-align:center;font-size:clamp(28px,6.6vw,72px);font-style:italic;letter-spacing:.02em;color:#fff;-webkit-text-stroke:2px var(--red);paint-order:stroke fill;text-shadow:0 0 18px rgba(255,207,90,.9),0 5px 0 #8c1020;opacity:0}
+#banner small{display:block;font-size:.42em;font-style:normal;color:var(--gold);-webkit-text-stroke:0;text-shadow:0 2px 6px #000}
+#banner.show{animation:bn 1.15s ease-out forwards}
+@keyframes bn{0%{opacity:0;transform:scale(2.1) rotate(-6deg)}14%{opacity:1;transform:scale(.92) rotate(2deg)}24%{transform:scale(1.04) rotate(-1deg)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-30px)}}
+#alert{position:absolute;left:0;right:0;top:36%;text-align:center;font-size:clamp(18px,3.4vw,34px);color:var(--gold);text-shadow:0 3px 0 #5a0d18,0 0 12px #000;opacity:0;transition:opacity .2s}
+#alert.show{opacity:1;animation:wob .18s infinite alternate}
+@keyframes wob{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+#feed{position:absolute;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));width:min(60vw,420px);text-align:center;font-size:17px;text-shadow:0 2px 6px #000,0 0 10px #000}
+#feed div{animation:fd 1.6s forwards}
+@keyframes fd{0%{opacity:0;transform:translateY(14px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+.pop{position:absolute;font-size:24px;color:var(--gold);text-shadow:0 2px 0 #5a0d18,0 0 8px #000;transform:translate(-50%,-50%);animation:pp .9s ease-out forwards;white-space:nowrap}
+@keyframes pp{to{opacity:0;margin-top:-70px}}
+#fire{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;border:5px solid var(--cream);background:radial-gradient(circle at 35% 30%,#ff6a72,#c8142a 70%);font-size:46px;pointer-events:auto;cursor:pointer;box-shadow:0 8px 0 #7a0c1a,0 12px 24px rgba(0,0,0,.45);color:#fff;font-family:inherit;touch-action:none}
+#fire span{display:block;font-size:12px;font-weight:900;margin-top:-6px}
+#fire.on{transform:translateY(6px);box-shadow:0 2px 0 #7a0c1a}
+#flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(transparent 45%,rgba(255,190,60,.55));opacity:0}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;z-index:5;overflow:auto}
+#title{justify-content:space-between;padding-top:3vh;padding-bottom:2vh;gap:6px;background:linear-gradient(180deg,rgba(9,14,40,.8),rgba(9,14,40,0) 34%,rgba(9,14,40,0) 60%,rgba(9,14,40,.86))}
+#title .low{display:flex;flex-direction:column;align-items:center;gap:9px}
+h1{font-size:clamp(30px,7.4vw,84px);line-height:1.02;font-style:italic;color:#fff;text-shadow:0 5px 0 #a3132a,0 9px 24px rgba(0,0,0,.6)}
+h1 span{color:var(--gold);display:block}
+.lead{font-size:clamp(13px,2vw,17px);line-height:1.8;text-shadow:0 2px 8px #000;font-weight:700}
+.big{font-family:inherit;font-size:clamp(18px,3vw,26px);font-weight:900;color:#fff;background:linear-gradient(#f0434f,#bd1028);border:4px solid var(--cream);border-radius:40px;padding:12px 46px;cursor:pointer;box-shadow:0 7px 0 #7a0c1a}
+.big:active{transform:translateY(4px);box-shadow:0 3px 0 #7a0c1a}
+.sub{font-family:inherit;font-size:14px;font-weight:900;color:var(--cream);background:rgba(12,18,48,.7);border:2px solid rgba(255,246,226,.55);border-radius:30px;padding:8px 22px;cursor:pointer}
+.keys{font-size:12px;opacity:.85;line-height:1.7;text-shadow:0 1px 4px #000}
+#result,#pause{background:rgba(8,12,34,.74)}
+.card{background:linear-gradient(#fff8e8,#f3e2bd);color:#3b1620;border-radius:22px;border:5px solid var(--red);padding:16px 26px;width:min(92vw,460px);box-shadow:0 14px 50px rgba(0,0,0,.5)}
+.card h2{font-size:15px;letter-spacing:.2em;color:#a3132a}
+#rank{font-size:clamp(30px,8vw,48px);font-weight:900;color:var(--red);line-height:1.25}
+#rate{font-size:20px;font-weight:900}
+.st{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:10px 0 4px;font-weight:800;text-align:left}
+.st div{display:flex;justify-content:space-between;border-bottom:2px dotted #c9a56a}
+#say{font-size:13px;margin-top:8px;font-weight:700}
+#load{background:#0d1436;z-index:9;font-weight:900}
+@media (max-height:520px){.screen{gap:7px}.lead{line-height:1.5}.card{padding:8px 18px}#fire{width:88px;height:88px;font-size:34px}.box b{font-size:22px}}
+@media (max-width:600px){#title h1{font-size:9.6vw}.box{min-width:74px;padding:2px 8px 4px}.box b{font-size:22px}#top{justify-content:flex-start;left:10px}#score{right:10px}#feed{bottom:150px;width:92vw}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="flash"></div>
+<div id="hud" class="hide">
+  <div id="top">
+    <div class="box" id="tbox"><small>残り時間</small><b id="time">2:00</b></div>
+    <div class="box"><small>配達成功</small><b id="deliv">0</b></div>
+    <div class="box"><small>コンボ</small><b id="combo">0</b></div>
+  </div>
+  <div id="btns"><button class="ib" id="bmute" aria-label="音">♪</button><button class="ib" id="bpause" aria-label="一時停止">Ⅱ</button></div>
+  <div id="score">0 pt</div>
+  <div id="cross"><i></i><u></u><em></em></div>
+  <div id="banner"></div>
+  <div id="alert"></div>
+  <div id="feed"></div>
+  <button id="fire">🎁<span>投げる</span></button>
+</div>
+<div id="load" class="screen"><div>クリスマスの街を準備中…</div></div>
+<div id="title" class="screen hide">
+  <h1>SANTA DELIVERY<span>CHAOS</span></h1>
+  <div class="low">
+  <p class="lead">ソリは全自動。あなたの仕事は、<br>光る<b>お届け先の煙突</b>へプレゼントを投げ込むことだけ！</p>
+  <button class="big" id="bstart">出発する 🎄</button>
+  <div class="keys" id="keys">マウス：照準　クリック／Space：投げる（長押しで連射）<br>矢印・WASD でも照準　P：一時停止　M：音</div>
+  <div class="keys" id="best"></div>
+  </div>
+</div>
+<div id="pause" class="screen hide">
+  <h1 style="font-size:40px">ひと休み</h1>
+  <button class="big" id="bresume">つづける</button>
+  <button class="sub" id="bquit">タイトルへ</button>
+  <label class="keys">照準の感度 <input type="range" id="sens" min="0.4" max="2" step="0.1" value="1"></label>
+</div>
+<div id="result" class="screen hide">
+  <div class="card">
+    <h2>配達結果</h2>
+    <div id="rank">—</div>
+    <div id="rate"></div>
+    <div class="st">
+      <div><span>配達数</span><b id="rd"></b></div>
+      <div><span>お届け先</span><b id="rt"></b></div>
+      <div><span>命中率</span><b id="rh"></b></div>
+      <div><span>最大コンボ</span><b id="rc"></b></div>
+      <div><span>PERFECT</span><b id="rp"></b></div>
+      <div><span>スコア</span><b id="rs"></b></div>
+    </div>
+    <div id="say"></div>
+  </div>
+  <button class="big" id="bagain">もう一度配達する</button>
+  <button class="sub" id="btitle">タイトルへ</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
