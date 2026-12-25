@@ -1,11 +1,11 @@
 /* ========== 状態・HUD・入力 ========== */
-const G = { state: 'load', clock: 0, time: DURATION, score: 0, deliv: 0, combo: 0, maxCombo: 0, throws: 0, hits: 0, misses: 0, perfect: 0, targetHit: 0, targetSeen: 0, golden: 0, lastSad: -9, lastGlum: -9, nextEvent: 9, events: [], countdown: 0, lastSec: 0 };
+const G = { state: 'load', clock: 0, time: DURATION, score: 0, deliv: 0, combo: 0, maxCombo: 0, throws: 0, hits: 0, misses: 0, dropped: 0, perfect: 0, targetHit: 0, targetSeen: 0, golden: 0, lastSad: -9, lastGlum: -9, nextEvent: 9, events: [], countdown: 0, lastSec: 0 };
 const RANKS = [[1, 'SANTA GOD', '全ての煙突があなたを崇めています。'], [.95, '伝説のサンタ', 'トナカイたちが語り継ぐ夜になりました。'], [.8, '優秀サンタ', '子どもたちの朝は大騒ぎです。'], [.6, '一人前', '立派なサンタ。来年もよろしく。'], [.4, '見習いサンタ', '煙突と仲良くなるところから。'], [.2, 'クビ', 'トナカイから退職届を渡されました。'], [0, 'サンタ失格', 'プレゼントは雪の中で春を待っています。']];
 let resultT = 0;
-function popup(pos, text) {
+function popup(pos, text, cls) {
   const v = pos.clone().project(camera); if (v.z > 1) return;
-  const d = document.createElement('div'); d.className = 'pop'; d.textContent = text;
-  d.style.left = clamp((v.x + 1) / 2 * innerWidth, 40, innerWidth - 40) + 'px'; d.style.top = clamp((1 - v.y) / 2 * innerHeight, 90, innerHeight - 60) + 'px';
+  const d = document.createElement('div'); d.className = cls ? 'pop ' + cls : 'pop'; d.textContent = text;
+  d.style.left = clamp((v.x + 1) / 2 * innerWidth, 40, innerWidth - 40) + 'px'; d.style.top = clamp((1 - v.y) / 2 * innerHeight, Math.min(160, innerHeight * .38), innerHeight - 60) + 'px';
   $('hud').appendChild(d); setTimeout(() => d.remove(), 900);
 }
 function banner(t, sub) { const b = $('banner'); b.innerHTML = ''; b.append(t); const s = document.createElement('small'); s.textContent = sub; b.append(s); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
@@ -34,7 +34,7 @@ function resetGame() {
   for (const s of storm) scene.remove(s.m); storm.length = 0; fx.length = 0;
   if (penguin) { scene.remove(penguin.g); penguin = null; }
   for (const c of chimneys) { c.done = false; c.counted = false; c.pending = 0; }
-  Object.assign(G, { time: DURATION, score: 0, deliv: 0, combo: 0, maxCombo: 0, throws: 0, hits: 0, misses: 0, perfect: 0, targetHit: 0, targetSeen: 0, golden: 0, lastSad: -9, lastGlum: -9, nextEvent: 9, events: [eventBoost, eventStorm, eventTurb, eventGolden, eventPenguin], lastSec: 0 });
+  Object.assign(G, { time: DURATION, score: 0, deliv: 0, combo: 0, maxCombo: 0, throws: 0, hits: 0, misses: 0, dropped: 0, perfect: 0, targetHit: 0, targetSeen: 0, golden: 0, lastSad: -9, lastGlum: -9, nextEvent: 9, events: [eventBoost, eventStorm, eventTurb, eventGolden, eventPenguin], lastSec: 0 });
   Object.assign(ride, { s: 0, speed: SPEED, boost: 0, turb: 0, roll: 0, rollV: 0, pitch: 0, pitchV: 0 });
   const t = new THREE.Vector3(); pathAt(0, new THREE.Vector3(), t); ride.heading = Math.atan2(t.x, t.z);
   aim.yaw = 0; aim.pitch = -.4; aim.held = false; santaState.mood = null; santaState.hatFly = 0; santa.hat.position.set(0, .48, -.02); santa.hat.rotation.set(0, 0, 0);
@@ -44,7 +44,7 @@ const show = (id, on) => $(id).classList.toggle('hide', !on);
 function startGame() {
   audInit(); SFX.click(); resetGame(); G.state = 'play'; AUD.playing = true; musI = 0;
   show('title', false); show('result', false); show('pause', false); show('hud', true);
-  banner('メリー配達！', '光る煙突にプレゼントを投げ込もう'); SFX.hoho(); setMood('happy', 1.4);
+  banner('メリー配達！', `光る煙突へ！ 外すと −${PENALTY} pt`); SFX.hoho(); setMood('happy', 1.4);
   lockPointer();
 }
 function endGame() {
@@ -55,6 +55,7 @@ function endGame() {
   $('rank').textContent = r[1]; $('rate').textContent = `お届け達成率 ${pct}%`; $('say').textContent = r[2];
   $('rd').textContent = `${G.deliv}軒`; $('rt').textContent = `${G.targetHit}/${G.targetSeen}`; $('rh').textContent = G.throws ? Math.round(G.hits / G.throws * 100) + '%' : '—';
   $('rc').textContent = G.maxCombo; $('rp').textContent = G.perfect; $('rs').textContent = G.score.toLocaleString();
+  $('rm').textContent = `${G.dropped}個`; $('rn').textContent = G.dropped ? `−${(G.dropped * PENALTY).toLocaleString()}` : '0';
   const best = store.get('sdc_best', null); if (!best || G.score > best.score) store.set('sdc_best', { score: G.score, deliv: G.deliv, rank: r[1] });
   setMood(pct >= 60 ? 'happy' : 'sad', 99);
   show('hud', false); clearTimeout(resultT); resultT = setTimeout(() => { if (G.state === 'result') show('result', true); }, 700);

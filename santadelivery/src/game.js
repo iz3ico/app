@@ -1,5 +1,5 @@
 /* ========== 光と空気 ========== */
-const DURATION = 120, GRAV = 22, SPEED = 13;
+const DURATION = 120, GRAV = 22, SPEED = 13, PENALTY = 50;
 function buildLights() {
   // 金や赤い板に映り込む環境
   const env = new THREE.Scene();
@@ -218,7 +218,12 @@ function miss(g, why) {
   G.combo = 0; G.misses++;
   setMood('sad', 1.1);
   if (G.clock - G.lastSad > 1.6) { G.lastSad = G.clock; SFX.sad(); }
-  popup(g.m.position, why);
+  // 外したプレゼントは1個につき減点（制限時間内だけ）
+  if (G.state === 'play') {
+    G.score -= PENALTY; G.dropped++;
+    popup(g.m.position, `${why} −${PENALTY}`, 'minus');
+    const sc = $('score'); sc.classList.remove('hurt'); void sc.offsetWidth; sc.classList.add('hurt');
+  } else popup(g.m.position, why);
   if (G.clock - G.lastGlum > .9) { G.lastGlum = G.clock; popup(sleighWorld(0, 4.1, -.3, new THREE.Vector3()), ['ガーン…', '(´;ω;`)', 'トホホ…', 'ノォォ！'][Math.floor(Math.random() * 4)]); puffs.burst(..._hb.copy(sleighWorld(0, 3.2, -.3, _ha)).toArray(), 10, [0x6fb6ff, 0xaad4ff], 2.6, .3, .7, 9, 2); }
 }
 function release(g) { if (g.c) { g.c.pending--; g.c = null; } }
@@ -293,6 +298,7 @@ function enter(g, c) {
   puffs.burst(c.x, c.top, c.z, 8, [0x6a6478, 0x9a93a8], 2, .7, .8, -1.5, 2);
   if (c.done) { release(g); if (!g.missed) { G.throws--; popup(at, '配達済み！'); } return; }
   if (g.missed) return;
+  if (G.state !== 'play') { release(g); return; } // 時間切れ後は点を動かさない
   release(g); c.done = true; c.used = G.clock;
   const lucky = g.rim, perfect = g.grade === 'perfect' && !lucky;
   G.deliv++; G.combo++; G.hits++; G.maxCombo = Math.max(G.maxCombo, G.combo); if (perfect) G.perfect++;
