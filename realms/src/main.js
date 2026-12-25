@@ -85,13 +85,14 @@ const TOUR=[ // position, target, fov, title
 const lookQ=(p,t)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,t,V3(0,1,0)));
 function setMode(m){
   nav.from.p.copy(camera.position);nav.from.q.copy(camera.quaternion);nav.from.f=camera.fov;nav.blend=0;
-  if((m==='walk'||m==='third')&&nav.mode!=='walk'&&nav.mode!=='third'){const p=camera.position;const near=Math.hypot(p.x,p.z-10)<45&&nav.mode==='fly';
-    if(near)nav.pos.set(p.x,0,p.z);else{nav.pos.set(1.6,0,nav.mode==='view'?31:24);nav.yaw=0;nav.pitch=.14}}
-  if(m==='fly'){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');nav.yaw=e.y;nav.pitch=e.x;nav.pos.copy(camera.position)}
+  const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ'),look=e.x+(nav.mode==='view'?.13:0); // .13 = tilt of the framed view's shifted lens
+  if((m==='walk'||m==='third')&&nav.mode!=='walk'&&nav.mode!=='third'){const p=camera.position;
+    if(Math.hypot(p.x,p.z-10)<50){nav.pos.set(p.x,0,p.z);nav.yaw=e.y;nav.pitch=clamp(look,-.9,1.2)}else{nav.pos.set(1.6,0,24);nav.yaw=0;nav.pitch=.14}}
+  if(m==='fly'){nav.yaw=e.y;nav.pitch=look;nav.pos.copy(camera.position)}
   if(m==='view'){nav.offYaw=nav.offPit=nav.zoom=0}
   if(m==='tour'){nav.tour=nav.mode==='tour'?(nav.tour+1)%TOUR.length:0;nav.tourT=0}
   nav.mode=m;document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-  $('#hint').textContent={view:'ドラッグで見回す',walk:'左側で移動・右側で視点（PCはWASD）',third:'光の精と歩く',fly:'自由に飛ぶ（PCはQ/Eで上下）',tour:'「名所」をもう一度で次へ'}[m];
+  $('#hint').textContent={view:'画面をなぞると視点が回る・左下の丸で歩く',walk:'左下の丸で歩く・画面をなぞって視点',third:'光の精と歩く・左下の丸で移動',fly:'左下の丸で飛ぶ・上を向いて進むと昇る',tour:'画面をなぞると自由に見回せる'}[m];
 }
 const DIR=()=>V3(-Math.sin(nav.yaw)*Math.cos(nav.pitch),Math.sin(nav.pitch),-Math.cos(nav.yaw)*Math.cos(nav.pitch));
 const floor=(x,z)=>Math.max(H(x,z),WY-.45);
@@ -115,7 +116,7 @@ function frame(dt){
   const narrow=asp<art.aspect,tanV=narrow?512/2200/asp:910/2200;
   const exFov=clamp(2*Math.atan(Math.tan(.48)/asp)*57.2958,55,76);
   if(nav.mode==='view'){
-    pos.copy(EYE).add(V3(Math.sin(nav.offYaw)*-6,nav.offPit*3,-nav.zoom));
+    pos.copy(EYE).add(V3(-Math.sin(nav.offYaw)*nav.zoom,0,-Math.cos(nav.offYaw)*nav.zoom));pos.y=Math.max(pos.y,H(pos.x,pos.z)+1.4);
     quat=new T.Quaternion().setFromEuler(new T.Euler(nav.offPit,nav.offYaw,0,'YXZ'));
     const b=Math.sin(U.time.value*.13);pos.x+=b*.12;pos.y+=Math.sin(U.time.value*.19)*.05;fov=2*Math.atan(tanV)*57.2958}
   else if(nav.mode==='tour'){nav.tourT+=dt;if(nav.tourT>12){nav.from.p.copy(camera.position);nav.from.q.copy(camera.quaternion);nav.from.f=camera.fov;nav.blend=0;nav.tour=(nav.tour+1)%TOUR.length;nav.tourT=0}
@@ -143,23 +144,33 @@ const SPOTS=[[3.4,6,3.2,'小屋の戸口 ― 窓の灯りは、夜になると�
 
 /* ── input ── */
 const cv=renderer.domElement,ptr=new Map();let pinch=0;
-cv.addEventListener('pointerdown',e=>{audio.start();cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(e.pointerType==='touch'&&joy.id===null&&e.clientX<innerWidth*.42&&['walk','third','fly'].includes(nav.mode)){joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;const k=$('#joy');k.style.display='block';k.style.left=e.clientX+'px';k.style.top=e.clientY+'px';k.firstElementChild.style.transform=''}});
-cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
-  if(e.pointerId===joy.id){let x=(e.clientX-joy.ox)/48,y=(e.clientY-joy.oy)/48;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;$('#joy').firstElementChild.style.transform=`translate(${x*34}px,${y*34}px)`;return}
-  if(ptr.size===2&&joy.id===null){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)nav.zoom=clamp(nav.zoom+(d-pinch)*.04,-8,22);pinch=d;return}
+/* the round pad walks; dragging anywhere else turns the view */
+const pad=$('#joy'),knob=pad.firstElementChild;
+const padAt=()=>{const r=pad.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2,r.width]};
+function stick(e){let x=(e.clientX-joy.ox)/44,y=(e.clientY-joy.oy)/44;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;knob.style.transform=`translate(${x*30}px,${y*30}px)`}
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  const[cx,cy,w]=padAt();
+  if(joy.id===null&&w&&Math.hypot(e.clientX-cx,e.clientY-cy)<w*.8){if(nav.mode==='view'||nav.mode==='tour')setMode('walk');joy.id=e.pointerId;joy.ox=cx;joy.oy=cy;stick(e)}
+  else ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0});
+  try{audio.start()}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId===joy.id){stick(e);return}
+  const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch&&nav.mode==='view')nav.zoom=clamp(nav.zoom+(d-pinch)*.06,-8,26);pinch=d;return}
+  if(nav.mode==='tour'){p.moved+=Math.hypot(dx,dy);if(p.moved<8)return;setMode('fly');nav.blend=1}
   /* drag right = look right, drag up = look up */
-  const k=(e.pointerType==='touch'?1.5:1)*.0027;
-  if(nav.mode==='view'){nav.offYaw=clamp(nav.offYaw-dx*k*.6,-.5,.5);nav.offPit=clamp(nav.offPit-dy*k*.6,-.12,.5)}
-  else if(nav.mode!=='tour'){nav.yaw-=dx*k;nav.pitch=clamp(nav.pitch-dy*k,-1.35,1.35)}});
-const end=e=>{ptr.delete(e.pointerId);pinch=0;if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0;$('#joy').style.display='none'}};
-cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
-cv.addEventListener('wheel',e=>{e.preventDefault();if(nav.mode==='view')nav.zoom=clamp(nav.zoom-e.deltaY*.01,-8,22)},{passive:false});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;const m={1:'view',2:'walk',3:'third',4:'fly',5:'tour'}[k];if(m)setMode(m);if(k==='r')setMode('view');if(k==='m')snd();if(k.startsWith('arrow'))e.preventDefault()});
+  const k=(e.pointerType==='touch'?1.6:1)*.0030;
+  if(nav.mode==='view'){nav.offYaw-=dx*k;nav.offPit=clamp(nav.offPit-dy*k,-.8,1.15)}
+  else{nav.yaw-=dx*k;nav.pitch=clamp(nav.pitch-dy*k,-1.35,1.35)}});
+const end=e=>{ptr.delete(e.pointerId);pinch=0;if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0;knob.style.transform=''}};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('lostpointercapture',end);
+addEventListener('gesturestart',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();if(nav.mode==='view')nav.zoom=clamp(nav.zoom-e.deltaY*.01,-8,26)},{passive:false});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;const m={1:'view',2:'walk',3:'third',4:'fly',5:'tour'}[k];if(m)setMode(m);else if(/^(w|a|s|d|arrow.*)$/.test(k)&&(nav.mode==='view'||nav.mode==='tour')&&!/SELECT/.test(e.target.tagName))setMode('walk');if(k==='r')setMode('view');if(k==='m')snd();if(k.startsWith('arrow'))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 const snd=()=>{$('#snd').textContent=audio.toggle()?'♪ 音あり':'♪ 音なし'};
 $('#snd').textContent=audio.on?'♪ 音あり':'♪ 音なし';$('#snd').onclick=snd;
+$('#hint').textContent='画面をなぞると視点が回る・左下の丸で歩く';
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{audio.start();setMode(b.dataset.m)});
 $('#tm').onchange=e=>{env.time=e.target.value};$('#wx').onchange=e=>{env.weather=e.target.value};
 $('#hide').onclick=()=>document.body.classList.toggle('clean');
