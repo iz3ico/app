@@ -137,6 +137,19 @@ export class AudioManager {
       case 'trophy': [1047, 1319, 1568, 2093, 2637].forEach((f, i) => { this.tone(t + i * .11, f, .5, { vol: .12, r: .6 }); this.tone(t + i * .11, f * 2.01, .2, { vol: .04 }); }); break;
       case 'event': this.tone(t, 300, .35, { type: 'sawtooth', slide: 1200, vol: .09, cut: 3000 }); this.hiss(t, .4, { f: 2500, vol: .12, a: .2 }); break;
       case 'cheer': for (let i = 0; i < 14; i++) this.hiss(t + i * .06, .7, { f: 600 + Math.random() * 1500, q: 2, vol: .09, a: .2 }); break;
+      case 'boing': this.tone(t, 190, .28, { type: 'triangle', slide: 620, vol: .22 }); break;
+      case 'slip': this.tone(t, 1500, .45, { type: 'sine', slide: 260, vol: .18 }); this.hiss(t, .2, { f: 3000, vol: .15 }); break;
+      case 'giant': [110, 147, 196, 262].forEach((f, i) => this.tone(t + i * .12, f, .3, { type: 'sawtooth', vol: .13, cut: 1400 })); this.hiss(t + .5, .5, { f: 120, q: 1, vol: .6 }); break;
+      case 'rocket': this.hiss(t, 1.8, { f: 700, q: .7, vol: .6, a: .25 }); this.tone(t, 200, 1.6, { type: 'sawtooth', slide: 900, vol: .07, cut: 2000 }); break;
+      case 'ufo': for (let i = 0; i < 14; i++) this.tone(t + i * .13, i % 2 ? 880 : 620, .13, { vol: .12, slide: i % 2 ? 620 : 880 }); break;
+      case 'banana': this.tone(t, 700, .12, { type: 'square', vol: .08, cut: 2500 }); this.tone(t + .14, 520, .18, { type: 'square', vol: .08, cut: 2500 }); break;
+      case 'melon': for (let i = 0; i < 16; i++) this.hiss(t + i * .11, .16, { f: 90 + (i % 2) * 60, q: 1, vol: .55 }); break;
+      case 'tornado': this.hiss(t, 2.6, { f: 500, q: 4, vol: .35, a: .6 }); this.hiss(t + .2, 2.4, { f: 1300, q: 6, vol: .18, a: .5 }); break;
+      case 'carrot': [1047, 1319, 1568, 1976, 2349, 2637].forEach((f, i) => this.tone(t + i * .07, f, .2, { type: 'triangle', vol: .11 })); break;
+      case 'moon': [392, 523, 659, 784].forEach((f, i) => this.tone(t + i * .15, f, .6, { vol: .1, slide: f * 1.5, r: .4 })); break;
+      case 'moonwalk': [330, 294, 262, 220].forEach((f, i) => this.tone(t + i * .14, f, .12, { type: 'square', vol: .09, cut: 1800 })); break;
+      case 'balloon': this.tone(t, 320, 1.1, { type: 'sine', slide: 900, vol: .14 }); break;
+      case 'jockey': this.tone(t, 400, .7, { type: 'square', slide: 1500, vol: .07, cut: 3000 }); break;
       case 'snort': this.hiss(t, .25, { f: 380, q: 2, vol: .3, a: .03 }); this.hiss(t + .2, .2, { f: 300, q: 2, vol: .22, a: .03 }); break;
       case 'neigh': this.tone(t, 900, .5, { type: 'sawtooth', slide: 320, vol: .1, cut: 1800 }); this.tone(t, 915, .5, { type: 'sawtooth', slide: 340, vol: .07, cut: 1800 }); break;
     }

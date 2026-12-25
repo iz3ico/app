@@ -474,6 +474,10 @@ export class Horse3D {
       this.rider.rotation.x = lerp(this.rider.rotation.x, crouch * .55, .12);
       this.rider.position.y = this.riderY + (gait === 3 ? Math.max(0, Math.sin(ph - .4)) * .07 : 0);
       if (state === 'win') this.rider.rotation.x = -.25;
+      /* 騎手がふっとんで戻ってくる */
+      const u = this.riderUp || 0;
+      this.rider.position.y += u * 3.2;
+      if (u > .02) this.rider.rotation.x = t * 9 % (Math.PI * 2) * Math.min(1, u * 3);
     }
   }
 }

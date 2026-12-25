@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { HORSES, SURFACES, DISTANCES, Store, horseById } from './10_data.js';
 import { trackPoint, sectionName } from './20_track.js';
 import { RaceSim, rollForm, oddsSteps, rng } from './25_sim.js';
+import { ChaosProps } from './42_props.js';
 import { HorseManager, initHorseMaterials } from './30_horse.js';
 import { World, PODIUM, PADDOCK } from './40_world.js';
 import { AudioManager } from './50_audio.js';
@@ -49,7 +50,7 @@ class GameManager {
     this.entries = []; this.state = 'loading'; this.time = 0;
 
     const bar = document.querySelector('#loadbar'), tick = () => new Promise(r => setTimeout(r, 0));
-    this.world = new World(this.scene); this.world.setSurface('grass');
+    this.world = new World(this.scene); this.props = new ChaosProps(this.scene, this.world); this.world.setSurface('grass');
     HorseManager.opts = { cell: MOBILE ? .052 : .044 };
     for (let i = 0; i < HORSES.length; i++) { bar.style.width = (i + 1) / HORSES.length * 100 + '%'; await tick(); HorseManager.get(HORSES[i].id); }
     this.buildStudio(); this.buildPost();
@@ -124,6 +125,7 @@ class GameManager {
     addEventListener('pointermove', e => { if (!drag) return; this.viewYaw -= (e.clientX - drag.x) * .008; this.viewPitch = Math.max(-.05, Math.min(.9, this.viewPitch + (e.clientY - drag.y) * .005)); drag = { x: e.clientX, y: e.clientY }; });
     addEventListener('keydown', e => {
       if (e.code === 'Escape' && (this.state === 'race' || this.state === 'countdown')) this.act(this.paused ? 'resume' : 'pause');
+      if (e.code === 'KeyE' && !e.repeat) this.unleash();
       if (this.state === 'race' && this.sel.mode === 'spectator' && /^Digit[1-6]$/.test(e.code)) this.spectator.cam = ['auto', 'grandstand', 'trackside', 'follow', 'top', 'finish'][+e.code[5] - 1];
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.audio.hush(); this.keys.clear(); if (this.state === 'race' && !this.paused) this.act('pause'); this.audio.ctx?.suspend(); } else this.audio.ctx?.resume(); });
@@ -145,7 +147,7 @@ class GameManager {
   /* 予想倍率は何度も模擬レースをして出すので、少しずつ計算する */
   startOdds() {
     this.betting.open(null);
-    this.oddsJob = oddsSteps(this.entries, this.sel.surface, this.sel.distance, 160);
+    this.oddsJob = oddsSteps(this.entries, this.sel.surface, this.sel.distance, 160, Store.data.set.chaos == 2);
     this.oddsProgress = 0;
   }
   oddsWork(ms = 12) {
@@ -166,8 +168,8 @@ class GameManager {
   /* ---------- 画面の切り替え ---------- */
   leaveScene() {
     this.ui.hideHud(); this.ui.modal(''); this.paused = false; this.paddockWalk.close(); this.keys.clear(); this.audio.hush();
-    this.camera.clearViewOffset(); this.camera.rotation.order = 'XYZ';
-    for (const h of HORSES) { const v = HorseManager.get(h.id); v.root.removeFromParent(); v.quirk = 0; v.root.rotation.set(0, 0, 0); v.root.scale.setScalar(1); }
+    this.props.clear(); this.camera.clearViewOffset(); this.camera.rotation.order = 'XYZ';
+    for (const h of HORSES) { const v = HorseManager.get(h.id); v.root.removeFromParent(); v.quirk = 0; v.riderUp = 0; v.root.rotation.set(0, 0, 0); v.root.scale.setScalar(1); }
     this.world.gate.visible = false;
   }
   toMenu() {
@@ -217,6 +219,7 @@ class GameManager {
       case 'cardClose': this.ui.card(this, null); break;
       case 'quirk': { const h = this.paddockWalk.horses.find(h => h.entry.no === +arg); if (h) { h.view.quirk = 2.6; this.audio.sfx('neigh'); } break; }
       case 'cam': this.spectator.cam = arg; this.ui.hudT = 0; break;
+      case 'wild': this.unleash(); break;
       case 'mine': this.spectator.mine = +arg; this.spectator.cam = 'mine'; this.ui.hudT = 0; break;
       case 'myView': Store.data.set.myView = arg === 'true'; Store.save(); this.ui.entry(this, this.state); break;
       case 'follow': if (this.sel.mode === 'spectator') { this.spectator.follow = +arg; this.spectator.cam = 'follow'; this.ui.hudT = 0; } break;
@@ -267,7 +270,8 @@ class GameManager {
     if (!jockey) this.myNo = 0;
     const entries = this.entries.map(e => ({ h: e.h, form: e.form, player: jockey && e.no === this.myNo }));
     this.world.setSurface(this.sel.surface);
-    this.sim = new RaceSim({ entries, surface: this.sel.surface, distance: this.sel.distance, seed: Math.random() * 1e9 | 0, eventRate: Store.data.set.events });
+    this.sim = new RaceSim({ entries, surface: this.sel.surface, distance: this.sel.distance, seed: Math.random() * 1e9 | 0, eventRate: Store.data.set.chaos ? 1 : 0, wild: Store.data.set.chaos == 2 });
+    this.wildCool = 2.5; this.props.clear();
     this.views = this.sim.horses.map(e => { const v = HorseManager.get(e.id); v.dress(e.no); this.scene.add(v.root); return v; });
     this.world.gate.visible = true; this.world.layoutGate(this.sim.course, this.sim.startS);
     this.betting.close();
@@ -281,6 +285,11 @@ class GameManager {
     this.world.drawScreen({ title: this.sim.name, sub: 'まもなく発走', lines: this.sim.horses.map(e => ({ no: e.no, name: e.h.name })) });
     this.audio.music(null); this.audio.sfx('fanfare');
     this.ui.subtitle(`${this.sim.name}、まもなく発走です。`);
+  }
+
+  unleash() {
+    if (this.state !== 'race' || this.paused || this.wildCool > 0) return;
+    if (this.sim.unleash()) this.wildCool = 6;
   }
 
   skipToEnd() {
@@ -341,15 +350,16 @@ class GameManager {
       trackPoint(sim.course.R, sim.startS + e.p, e.d, tp);
       const dd = dt > 0 ? (e.d - (e.pd ?? e.d)) / dt : 0; e.pd = e.d;
       e.side = (e.side || 0) + (dd - (e.side || 0)) * Math.min(1, dt * 8);
-      v.root.position.set(tp.x, 0, tp.z);
+      v.root.position.set(tp.x, e.y, tp.z); v.root.scale.setScalar(e.size); v.riderUp = e.riderUp;
       const sp = Math.max(e.v, 6);
-      v.root.rotation.y = Math.atan2(tp.fx * sp - tp.fz * e.side, tp.fz * sp + tp.fx * e.side);
+      v.root.rotation.set(0, Math.atan2(tp.fx * sp - tp.fz * e.side, tp.fz * sp + tp.fx * e.side) + e.spin, e.roll);
       const pre = this.state === 'countdown';
       let state = pre ? 'gate' : 'run';
       if (e.done && e.v < 7) state = e.rank === 1 ? 'win' : e.rank >= 10 ? 'lose' : 'run';
-      v.update(dt, { speed: pre ? 0 : state === 'win' || state === 'lose' ? 0 : e.v, state, weird: e.weird > 0 || (e.dragT > 0 && false), spurt: e.boosting === 'spurt' || e.boostT > 0, crouch: e.input.crouch, turn: -tp.curve * e.v / 19 * .09 });
+      v.update(dt, { speed: pre ? 0 : state === 'win' || state === 'lose' ? 0 : e.v, state, weird: e.weird > 0 || e.slip > 0 || (e.y > .8 && e.fx !== 'rocket'), spurt: e.boosting === 'spurt' || e.boostT > 0, crouch: e.input.crouch, turn: -tp.curve * e.v / 19 * .09 });
       /* 蹴り上げ */
-      if (dt > 0 && e.v > 6 && Math.abs(tp.x - cam.x) + Math.abs(tp.z - cam.z) < 70) {
+      if (dt > 0 && e.fx === 'rocket') for (let n = 0; n < 2; n++) this.world.puff(tp.x - tp.fx * 1.1, e.y + .5, tp.z - tp.fz * 1.1, Math.random() < .5 ? 0xff7a1a : 0xffd23f, { vx: -tp.fx * 9, vz: -tp.fz * 9, size: .55, grav: -1, up: .6, life: .35 });
+      if (dt > 0 && e.y < .3 && e.v > 6 && Math.abs(tp.x - cam.x) + Math.abs(tp.z - cam.z) < 70) {
         const rate = (surf === 'dirt' ? 16 : surf === 'snow' ? 14 : 5) * (e.boostT > 0 || e.boosting === 'spurt' ? 2 : 1);
         if (Math.random() < rate * dt) this.world.puff(tp.x - tp.fx * .6, .15, tp.z - tp.fz * .6, surf === 'dirt' ? 0xc9a070 : surf === 'snow' ? 0xffffff : 0x8fbf52, { vx: -tp.fx * 2, vz: -tp.fz * 2, size: surf === 'grass' || surf === 'night' ? .4 : .55, up: surf === 'grass' || surf === 'night' ? 3 : 2, grav: surf === 'snow' ? 4 : 7 });
         if (e.boostT > 0 && Math.random() < 20 * dt) this.world.puff(tp.x - tp.fx, .9, tp.z - tp.fz, 0xffd23f, { vx: -tp.fx * 6, vz: -tp.fz * 6, size: .7, grav: 1, up: 1.5 });
@@ -366,19 +376,24 @@ class GameManager {
       if (this.count <= .2) { this.state = 'race'; this.world.openGate(); this.audio.sfx('gate'); this.audio.music('race'); this.world.cheer = 1.2; this.commentator.line('start', { r: sim.name }, 3); this.goT = .9; }
     } else {
       if (this.goT > 0 && (this.goT -= dt) <= 0) this.ui.count('');
+      this.wildCool = Math.max(0, this.wildCool - dt);
+      const wb = document.querySelector('#wildBtn'); if (wb) { wb.classList.toggle('wait', this.wildCool > 0 || !!sim.firstTime); wb.querySelector('i').style.height = this.wildCool / 6 * 100 + '%'; }
       if (me) this.jockey.apply(me);
       /* 写真判定になりそうなら、少しだけゆっくり見せる */
       const a = sim.order[0], b = sim.order[1];
-      if (!sim.firstTime && !this.photoShown && sim.D - a.p < 9 && a.p - b.p < .7) { this.photoShown = true; if (Store.data.set.events) { this.slow = 1.3; this.ui.banner('photo', `${a.h.name} × ${b.h.name}`); this.audio.sfx('event'); } }
+      if (!sim.firstTime && !this.photoShown && sim.D - a.p < 9 && a.p - b.p < .7) { this.photoShown = true; if (Store.data.set.chaos) { this.slow = 1.3; this.ui.banner('photo', `${a.h.name} × ${b.h.name}`); this.audio.sfx('event'); } }
       if (this.slow > 0) this.slow -= dt;
       this.acc += Math.min(dt, .1) * (this.slow > 0 ? .4 : 1);
       while (this.acc >= 1 / 60) { sim.step(1 / 60); this.acc -= 1 / 60; }
     }
     const events = sim.events.splice(0);
     for (const ev of events) {
+      if (ev.type === 'boing' || ev.type === 'slip') { this.audio.sfx(ev.type); continue; }
       if (ev.type === 'winner') { this.audio.sfx('goal'); this.world.cheer = 3; this.audio.sfx('cheer'); }
       else if (ev.type !== 'lead' && ev.type !== 'over' && ev.type !== 'photo') {
-        this.ui.banner(ev.type, ev.horse.h.name); this.audio.sfx('event');
+        const all = ev.type === 'melon' || ev.type === 'tornado' || ev.type === 'moon' || ev.type === 'carrot' || ev.type === 'banana';
+        this.ui.banner(ev.type, all ? '全員ちゅうい！' : ev.horse.h.name); this.audio.sfx(ev.wild ? ev.type : 'event');
+        if (ev.wild) this.world.cheer = 2;
         if (ev.type === 'roar' || ev.type === 'comeback') { this.world.cheer = 2; this.audio.sfx('cheer'); }
         if (ev.type === 'chaos') this.audio.sfx('neigh');
       }
@@ -394,6 +409,7 @@ class GameManager {
       }
     }
     this.placeHorses(this.slow > 0 ? dt * .4 : dt);
+    this.props.update(sim, this.views, dt);
     /* 大型画面は順位を映す */
     if ((this.screenT = (this.screenT || 0) - dt) <= 0) {
       this.screenT = .5;

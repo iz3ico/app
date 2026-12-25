@@ -129,6 +129,7 @@ export class UIManager {
           <div class="mybets" id="hBets">${g.betting.bets.map(b => `<span>${betLabel(b)}　${b.stake}pt</span>`).join('')}</div>`}
         <button id="skip" data-act="skip" hidden>結果へ →</button>
       </div>
+      ${Store.data.set.chaos == 2 ? '<button id="wildBtn" data-act="wild"><b>ハチャ<br>メチャ！</b><i></i><small>E</small></button>' : ''}
       <div id="count"></div>
       ${jockey ? '<p id="hint">加速とスパートはゲージを使い、離して走ると回復します。<br>コーナーは内側が近道。</p>' : ''}`;
     this.orderKey = ''; this.hudT = 0;
@@ -213,7 +214,7 @@ export class UIManager {
       ${range('bgm', 'BGM')}${range('se', '効果音・歓声')}${range('voice', '実況の声の大きさ')}
       ${seg('speak', '実況の音声', [[true, 'あり'], [false, 'なし']])}
       ${seg('subs', '実況の字幕', [[true, 'あり'], [false, 'なし']])}
-      ${seg('events', 'ハプニング', [[0, 'なし'], [.5, '少なめ'], [1, '普通'], [2, '多め']])}
+      ${seg('chaos', 'ハプニング', [[0, 'なし'], [1, '普通'], [2, 'はちゃめちゃ']])}
       ${seg('quality', '画質', [['auto', '自動'], ['high', '高'], ['low', '軽量']])}
       ${seg('shake', '画面の揺れ・ぶれ', [[true, 'あり'], [false, 'なし']])}
       <button class="danger" data-act="reset">${g.confirmReset ? 'もう一度押すと消去します' : '戦績とポイントを最初に戻す'}</button>

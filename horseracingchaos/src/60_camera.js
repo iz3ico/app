@@ -34,7 +34,10 @@ export class CameraManager {
       const F = this.fwd, h = r.height || 1.8, k = Math.min(1, f.v / 19), portrait = c.aspect < 1;
       const back = (portrait ? 8.2 : 6.4) + k * .6 + h * .3, up = 2.4 + h * .75 + (portrait ? .9 : 0);
       P.set(tp.x - F.x * back, up, tp.z - F.z * back);
-      L.set(tp.x + F.x * 6, .9 + h * .25, tp.z + F.z * 6);
+      /* 空に飛んだら見上げる。巨大化したら引く */
+      const lift = f.y || 0, big = (f.size || 1) - 1;
+      P.x -= F.x * big * 4; P.z -= F.z * big * 4; P.y += lift * .35 + big * 2;
+      L.set(tp.x + F.x * 6, .9 + h * .25 + lift * .8 + big, tp.z + F.z * 6);
       fov = 58 + k * 9 + (f.boosting === 'spurt' || f.boostT > 0 ? 5 : 0) + (portrait ? 8 : 0); kp = 14; kl = 16;
       shake = f.v > 13 ? (f.v - 13) * .006 + (f.boosting === 'spurt' ? .025 : 0) : 0;
     } else if (this.mode === 'trackside') {

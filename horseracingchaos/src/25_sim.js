@@ -1,6 +1,7 @@
 /* ===== RaceManager / HorseAI / EventManager（描画に依存しない。Nodeでも検証できる） ===== */
 import { SURFACES, DISTANCES, raceName } from './10_data.js';
 import { COURSES, FINISH_S, trackPoint, modLap } from './20_track.js';
+import { WILD_NAMES, initWild, speedMul, trigger, stepWild } from './27_chaos.js';
 
 export function rng(seed) {
   let a = seed >>> 0 || 1;
@@ -31,18 +32,19 @@ function paceFor(e, p) {
 
 export const EVENT_NAMES = {
   turbo: 'TURBO MODE', sleepy: 'SLEEPY HORSE', photo: 'PHOTO FINISH', comeback: 'COMEBACK',
-  chaos: 'CHAOS MOMENT', roar: 'CROWD ROAR', dash: 'FINAL DASH',
+  chaos: 'CHAOS MOMENT', roar: 'CROWD ROAR', dash: 'FINAL DASH', ...WILD_NAMES,
 };
 
 export class RaceSim {
   /* entries: [{h, form, player}] の並びが馬番順 */
-  constructor({ entries, surface, distance, seed = 1, eventRate = 1 }) {
+  constructor({ entries, surface, distance, seed = 1, eventRate = 1, wild = false }) {
     this.surface = SURFACES[surface]; this.dist = DISTANCES[distance];
     this.course = COURSES[this.surface.course];
     this.name = raceName(surface, distance);
     this.D = this.dist.m;
     this.startS = modLap(FINISH_S - this.D, this.course.R);
-    this.rand = rng(seed); this.eventRate = eventRate;
+    this.rand = rng(seed); this.eventRate = eventRate; this.wild = wild && eventRate > 0;
+    this.props = []; this.recent = []; this.moonT = 0; this.moonD = 1;
     this.t = 0; this.events = []; this.evCool = 3; this.lastEvent = ''; this.order = [];
     this.leader = null; this.photo = false; this.finishedCount = 0; this.over = false; this.firstTime = 0;
     const n = entries.length, W = this.course.W;
@@ -56,6 +58,7 @@ export class RaceSim {
         done: false, time: 0, blocked: 0, boosting: '', delay: r() * .12 + (100 - h.stats.acc) * .0016,
         input: { throttle: 0, lat: 0, spurt: false, crouch: false } };
     });
+    this.horses.forEach(initWild);
     this.order = this.horses.slice();
     this._tp = {};
   }
@@ -71,6 +74,7 @@ export class RaceSim {
     if (!this.eventRate || this.t < 2) return;
     this.evCool -= dt;
     if (this.evCool > 0) return;
+    if (this.wild && this.rand() < .8) { if (this.D - this.order[0].p > 12) trigger(this); return; }
     const r = this.rand, live = this.horses.filter(e => !e.done);
     if (!live.length || r() > dt * 1.6 * this.eventRate) return;
     const e = live[r() * live.length | 0], p = e.p / this.D, lk = e.h.stats.lck / 100;
@@ -86,6 +90,9 @@ export class RaceSim {
     else e.weird = 2.4;
     this.event(type, e);
   }
+
+  /* ボタンで今すぐ騒ぎを起こす */
+  unleash(type) { return this.wild ? trigger(this, type, true) : null; }
 
   step(dt) {
     if (this.over) return;
@@ -122,6 +129,7 @@ export class RaceSim {
       if (!e.player && e.sta < .2) goal *= .86 + e.sta * .7;
       if (e.boostT > 0) goal *= 1 + e.boost;
       if (e.dragT > 0) goal *= 1 - e.drag;
+      goal *= speedMul(e, this);
       const tp = trackPoint(R, this.startS + e.p, e.d, this._tp);
       if (tp.curve) goal *= 1 - (100 - s.trn) * .00042 * (2 - surf.grip);
       const a = goal > e.v ? acc * (e.boosting === 'spurt' ? 1.5 : 1) * (1 - e.v / (goal * 1.7)) : -5.5;
@@ -157,7 +165,11 @@ export class RaceSim {
       /* コーナーでは外を回るほど距離が伸びる */
       const k = tp.curve ? R / (R + e.d) : 1;
       const before = e.p;
-      e.p += e.v * dt * (tp.curve ? .35 + .65 * k : 1);
+      if (e.fx === 'ufo') {
+        /* 持ち上げられている間は、UFOが運ぶ */
+        const q = e.fxT > .9 && e.fxT < 2.2 ? e.carry / 1.3 : 0;
+        e.p = Math.max(0, e.p + q * dt);
+      } else e.p += e.v * dt * (tp.curve ? .35 + .65 * k : 1);
       if (!e.done && e.p >= D) {
         e.done = true; e.time = this.t - dt + dt * (D - before) / Math.max(1e-6, e.p - before);
         this.finishedCount++;
@@ -166,6 +178,7 @@ export class RaceSim {
     this.steer(dt);
     this.collide();
     this.updateEvents(dt);
+    stepWild(this, dt);
     this.rankUp();
   }
 
@@ -203,7 +216,7 @@ export class RaceSim {
       let a = hs[i], b = hs[j];
       const dp = a.p - b.p, dd = a.d - b.d;
       const np = Math.abs(dp) / LP, nd = Math.abs(dd) / LD;
-      if (np >= 1 || nd >= 1) continue;
+      if (np >= 1 || nd >= 1 || a.y > 1 || b.y > 1) continue;
       const push = (LD - Math.abs(dd)) * .28, sg = dd >= 0 ? 1 : -1;
       a.d = clamp(a.d + sg * push, .7, W - .7); b.d = clamp(b.d - sg * push, .7, W - .7);
       const rear = dp > 0 ? b : a, front = rear === a ? b : a;
@@ -239,10 +252,10 @@ export class RaceSim {
 }
 
 /* 予想倍率：同じ条件で何度も走らせて勝ちやすさを数える */
-export function* oddsSteps(entries, surface, distance, runs = 160) {
+export function* oddsSteps(entries, surface, distance, runs = 160, wild = false) {
   const n = entries.length, win = new Array(n).fill(.35), place = new Array(n).fill(1);
   for (let k = 0; k < runs; k++) {
-    const sim = new RaceSim({ entries: entries.map(e => ({ h: e.h, form: e.form })), surface, distance, seed: 1000 + k * 31, eventRate: 1 });
+    const sim = new RaceSim({ entries: entries.map(e => ({ h: e.h, form: e.form })), surface, distance, seed: 1000 + k * 31, eventRate: 1, wild });
     let guard = 0;
     while (sim.finishedCount < 3 && !sim.over && guard++ < 3000) sim.step(.1);
     win[sim.order[0].no - 1]++;
