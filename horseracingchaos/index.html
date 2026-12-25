@@ -1,0 +1,4118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>HORSE RACING CHAOS</title>
+<meta name="description" content="本格的な競馬場で、ゆるい馬たちが走る3Dレースゲーム。自分で乗るか、着順を予想して観戦。">
+<meta property="og:title" content="HORSE RACING CHAOS">
+<meta property="og:description" content="A serious racecourse. A ridiculous horse race.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='12' fill='%23a9603a'/%3E%3Cpath d='M8 10q8-10 16 0' stroke='%2356301a' stroke-width='6' fill='none'/%3E%3Cellipse cx='16' cy='23' rx='7' ry='5' fill='%23f7d9ab'/%3E%3Ccircle cx='11' cy='16' r='2'/%3E%3Ccircle cx='21' cy='16' r='2'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d2018;color:#20261f;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;background:#fdf9ee;color:#1d3b2a;padding:10px 16px;cursor:pointer;box-shadow:0 3px 0 #0003;transition:transform .12s,filter .12s,box-shadow .12s}
+button:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 6px 12px #0004}
+button:active:not(:disabled){transform:translateY(1px);box-shadow:0 1px 0 #0003}
+button:disabled{opacity:.45;cursor:default}
+button small{display:block;font-size:10px;font-weight:600;opacity:.65}
+button.go,button.big{background:linear-gradient(#ffd85a,#f2a81d);color:#3d2400}
+button.sel{background:#1d5c42;color:#fff}
+#screen{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#screen>*{pointer-events:auto}
+.panel{background:#fbf6e8f2;border:3px solid #1d5c42;border-radius:18px;box-shadow:0 12px 40px #0006;padding:16px}
+.scroll{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+header{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+header h2{flex:1;font-size:20px;color:#1d3b2a}
+header h2 small{display:block;font-size:11px;opacity:.7}
+header .pt{font-weight:800;color:#a36a00;white-space:nowrap}
+h3{font-size:13px;margin:12px 0 6px;color:#1d5c42}
+.meta{font-size:12px;line-height:1.7;margin:8px 0;opacity:.85}
+.chip{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;font-size:11px;border:1px solid #0005;flex:none;vertical-align:middle}
+/* メニュー */
+#screen.menu{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:16px;padding-left:max(5vw,env(safe-area-inset-left));background:linear-gradient(90deg,#06180fd0 0,#06180f70 34%,transparent 58%)}
+.title h1{font-size:clamp(30px,6vw,66px);line-height:.95;color:#fff;font-family:Georgia,"Times New Roman",serif;letter-spacing:.02em;text-shadow:0 4px 0 #0007}
+.title h1 em{display:block;color:#ffcc33;font-size:1.45em;font-style:italic;transform:rotate(-3deg);transform-origin:left}
+.title p{color:#ffe9b0;font-size:clamp(10px,1.4vw,14px);letter-spacing:.14em;margin-top:8px;text-shadow:0 2px 4px #000}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:min(430px,92vw)}
+nav button{text-align:left;font-size:14px}
+nav button.big{grid-column:1/-1;font-size:22px;padding:13px 18px;animation:pulse 2.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px #ffd85a40}}
+.pts{color:#fff;font-size:13px;text-shadow:0 2px 4px #000}.pts b{font-size:19px;color:#ffd85a}.pts small{display:block;font-size:10px;opacity:.8}
+/* 選択・出走表 */
+#screen.setup,#screen.history,#screen.settings,#screen.entry{display:flex;align-items:center;justify-content:center;background:#08201455}
+#screen.setup .panel,#screen.history .panel,#screen.settings .panel{width:min(640px,96vw);max-height:94%}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.opts.two{grid-template-columns:1fr 1fr}.opts.three{grid-template-columns:repeat(3,1fr)}
+.opt{font-size:13px;padding:10px 8px}
+.setup .go{width:100%;margin-top:16px;font-size:18px;padding:14px}
+.panel.wide{width:min(1180px,98vw);height:96%;display:flex;flex-direction:column;padding:12px}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:1fr 300px;gap:12px}
+aside{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;touch-action:pan-y}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-size:10px;text-align:left;opacity:.6;padding:4px;position:sticky;top:0;background:#fbf6e8;z-index:1}
+td{padding:3px 4px;border-bottom:1px solid #1d5c4226;vertical-align:middle}
+.entry tbody tr{cursor:pointer}.entry tbody tr:hover{background:#1d5c4214}
+tr.sel{background:#ffd85a66!important;outline:2px solid #e59a00;outline-offset:-2px}
+.th img{width:66px;height:55px;border-radius:8px;display:block}
+.nm b{display:block;font-size:13px}.nm span{font-size:11px}.nm small{display:block;font-size:10px;opacity:.55}
+.cond{font-style:normal;font-weight:800}.c0{color:#d1344a}.c1{color:#d97700}.c2{color:#4a6a50}.c3{color:#3a62b8}
+.ord{display:block;font-size:10px;font-weight:800;color:#d1344a;text-align:center}
+.od{text-align:right;white-space:nowrap}.od b{font-size:16px}.od small{display:block;font-size:10px;opacity:.65}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;min-width:210px}
+.bars span{display:flex;align-items:center;gap:4px;font-size:9px}.bars i{font-style:normal;width:46px;opacity:.65}.bars em{flex:1;height:6px;background:#1d5c4222;border-radius:3px;overflow:hidden}.bars u{display:block;height:100%;background:linear-gradient(90deg,#3fae74,#f2a81d)}.bars s{text-decoration:none;width:16px;text-align:right}
+.mine{background:#fff8;border-radius:12px;padding:10px;font-size:13px;line-height:1.6}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.tabs button{padding:6px 2px;font-size:12px}
+.bet p{font-size:11px;margin:6px 0}
+.stakes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.stakes button{padding:6px 2px;font-size:12px}
+.bet .add{width:100%;margin-top:6px;font-size:12px;background:#1d5c42;color:#fff}
+.bet ul{list-style:none;margin-top:6px}.bet li{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;padding:3px 0;border-bottom:1px dashed #0002}.bet li button{padding:2px 8px;font-size:10px}
+.acts{display:flex;gap:8px;margin-top:auto;padding-top:6px}.acts button{flex:1}
+.calc{font-size:12px;font-weight:800;color:#a36a00}
+/* パドック */
+.paddock .bar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;align-items:center}
+.paddock .bar b{color:#fff;font:italic 700 22px Georgia,serif;text-shadow:0 2px 6px #000}
+.paddock .help{position:absolute;bottom:calc(8px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#fff;font-size:11px;text-shadow:0 1px 4px #000;pointer-events:none}
+#tags{position:absolute;inset:0;pointer-events:none!important;overflow:hidden}
+#tags span{position:absolute;left:0;top:0;display:flex;gap:4px;align-items:center;background:#000a;color:#fff;border-radius:8px;padding:2px 7px 2px 3px;font-size:11px;white-space:nowrap}
+#card{position:absolute;right:10px;top:64px;width:min(290px,78vw)}
+#card .panel{position:relative;font-size:12px;line-height:1.6;padding:12px}#card .x{position:absolute;right:6px;top:6px;padding:2px 9px}#card button{margin-top:6px}
+#screen.results~#sub{display:none}
+/* 図鑑 */
+.collection header{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px}
+.collection header h2{color:#1d3b2a}
+.collection .list{position:absolute;left:8px;top:64px;bottom:8px;width:172px;overflow:auto;display:flex;flex-direction:column;gap:5px;touch-action:pan-y}
+.collection .list button{display:flex;align-items:center;gap:6px;padding:4px 6px;font-size:11px;text-align:left;flex:none}
+.collection .list img{width:48px;height:40px;border-radius:7px}
+.collection .info{position:absolute;right:10px;top:64px;width:300px;max-height:calc(100% - 74px)}
+.anims{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px}.anims button{padding:7px 2px;font-size:12px}
+/* 結果 */
+.winner{position:absolute;left:0;right:340px;top:calc(12px + env(safe-area-inset-top));text-align:center;color:#fff;text-shadow:0 3px 8px #000;pointer-events:none!important}
+.winner small{display:block;letter-spacing:.5em;color:#ffd85a;font-weight:800}.winner b{font:italic 800 clamp(24px,4.5vw,50px) Georgia,serif}.winner b .chip{width:30px;height:30px;font-size:16px}.winner span{display:block;font-size:18px}.winner em{color:#ffd85a;animation:pulse 1.6s infinite}
+.results>.panel{position:absolute;right:10px;top:10px;bottom:10px;width:320px}
+.prize{background:#fff;border-radius:12px;padding:10px;margin-bottom:10px;text-align:center}.prize b{display:block;font-size:18px;color:#a36a00}.prize span{display:block;font-size:12px}.prize .hit{color:#d1344a;font-weight:800}
+.rec{list-style:none;font-size:12px}.rec li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #1d5c4222}
+.hist{background:#fff9;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12px}.hist small{opacity:.6;margin-left:6px}.hist ol{padding-left:20px;margin:4px 0}
+.settings label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0;font-size:13px}.settings input[type=range]{width:58%;accent-color:#1d5c42}
+.seg{display:flex;gap:4px}.seg button{padding:6px 11px;font-size:12px}
+.danger{width:100%;margin-top:10px;background:#c0392b;color:#fff}
+/* レース中 */
+#hud{position:fixed;inset:0;pointer-events:none;display:none;color:#fff;touch-action:none}
+#hud.on{display:block}
+#hud button{pointer-events:auto}
+#hud .top{position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center}
+#hud .top>button{position:absolute;left:8px;top:0;width:42px;height:42px;padding:0}
+#hud .top div{background:#0b1d14d9;border:2px solid #ffd85a;border-radius:12px;padding:5px 18px;display:flex;gap:16px;align-items:center;font-size:13px;white-space:nowrap}
+#hud .top strong{font-size:24px;color:#ffd85a;font-variant-numeric:tabular-nums}#hTime{font-variant-numeric:tabular-nums;font-weight:800}
+#hOrder{position:absolute;left:8px;top:calc(60px + env(safe-area-inset-top));list-style:none;font-size:11px}
+#hOrder li{display:flex;gap:5px;align-items:center;background:#0b1d14b0;border-radius:7px;padding:2px 8px 2px 4px;margin-bottom:2px;pointer-events:auto;cursor:pointer;min-width:146px}
+#hOrder li i{font-style:normal;width:16px;text-align:right;font-weight:800;color:#ffd85a}
+#hOrder li.me{background:#c02a52e0}
+#hud .right{position:absolute;right:8px;top:calc(60px + env(safe-area-inset-top))}
+#mini{display:block;width:220px;height:130px;background:#0b1d1480;border-radius:12px}
+#banner{position:fixed;right:-360px;top:208px;background:linear-gradient(90deg,#ff3d6e,#ff9d1c);color:#fff;border-radius:12px 0 0 12px;padding:8px 22px 8px 16px;transition:right .25s cubic-bezier(.2,1.6,.4,1);pointer-events:none;text-align:right;box-shadow:0 6px 16px #0005;z-index:3}
+#banner.on{right:0}#banner strong{display:block;font:italic 900 20px Georgia,serif}#banner span{font-size:12px}
+#banner.sleepy{background:linear-gradient(90deg,#4c5fa8,#7f8fc8)}
+#sub{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));max-width:min(640px,92vw);width:max-content;background:#000b;color:#fff;border-radius:10px;padding:6px 14px;font-size:15px;font-weight:700;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none;z-index:2}
+#sub.on{opacity:1}
+.mepanel{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));background:#0b1d14d9;border-radius:14px;padding:8px 14px;width:min(330px,44vw);text-align:center;font-size:13px}
+.mepanel b{font-size:22px;color:#ffd85a}
+.sta{height:14px;background:#fff3;border-radius:7px;margin:5px 0 2px;position:relative;overflow:hidden}.sta i{display:block;height:100%;background:#4cd27c;transition:width .15s}.sta i.mid{background:#f2b21d}.sta i.low{background:#ff4a4a}.sta em{position:absolute;inset:0;font:italic 800 9px/14px system-ui;letter-spacing:.2em;text-shadow:0 1px 2px #000}
+.pad{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.pad.left{left:12px}.pad.rightp{right:12px;display:grid;grid-template-columns:1fr 1fr}
+.pad button{width:72px;height:62px;padding:0;background:#fdf9eed0;font-size:14px;touch-action:none}
+.pad.left button{width:74px;height:74px;font-size:26px}
+.pad button.on{background:#ffd85a;transform:scale(.95)}
+.pad .spurt{background:#ff6b4ae0;color:#fff}.pad .acc{background:#3fbf77e8;color:#fff}
+.cams{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:5px;flex-wrap:wrap;padding:0 8px}.cams button{font-size:12px;padding:9px 12px}
+.mybets{position:absolute;right:8px;bottom:64px;font-size:11px;text-align:right}.mybets span{display:block;background:#0b1d14b0;border-radius:6px;padding:2px 8px;margin-top:2px}
+#skip{position:absolute;right:12px;top:45%;background:#ffd85a}
+#hint{position:absolute;left:50%;transform:translateX(-50%);top:72px;width:max-content;max-width:62vw;background:#0b1d14c0;border-radius:10px;padding:6px 12px;font-size:12px;text-align:center;line-height:1.5}#hint.low{background:#d1344a;font-weight:800;font-size:15px}
+#count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 900 110px Georgia,serif;color:#ffd85a;text-shadow:0 6px 0 #0008;opacity:0}
+#count.on{opacity:1;animation:pop .5s}
+@keyframes pop{from{transform:scale(1.7);opacity:0}}
+#modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0008;z-index:5}#modal.on{display:flex}#modal .panel{display:flex;flex-direction:column;gap:9px;width:min(320px,90vw);text-align:center}
+#toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);background:#c0392b;color:#fff;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:6}#toast.on{opacity:1}
+#loading{position:fixed;inset:0;background:#0d2018;color:#ffe9b0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;z-index:10;text-align:center;padding:20px}
+#loading h1{font:italic 800 26px Georgia,serif}#loading div{width:220px;height:8px;background:#fff2;border-radius:4px;overflow:hidden}#loading i{display:block;height:100%;width:0;background:#ffcc33}
+@media (pointer:fine){.pad button{height:54px}.pad.left button{height:54px;font-size:20px}}
+/* スマホ縦 */
+@media (max-width:760px){
+  #screen.menu{justify-content:flex-end;align-items:center;text-align:center;padding:0 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(0deg,#06180fe0 0,#06180f90 46%,transparent 66%)}
+  .title h1 em{transform-origin:center}
+  .cols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  aside{max-height:36vh}
+  th.st,td.st{display:none}
+  .th img{width:50px;height:42px}
+  .opts{grid-template-columns:1fr 1fr}.opts.three{grid-template-columns:repeat(3,1fr)}
+  .collection .list{left:6px;right:6px;top:auto;bottom:calc(38vh + 10px);width:auto;height:58px;flex-direction:row}
+  .collection .list button span{display:none}
+  .collection .info{left:8px;right:8px;width:auto;top:auto;bottom:8px;height:38vh}
+  .winner{right:0}
+  #hint{top:142px;font-size:11px;max-width:56vw}
+  #card{top:auto;bottom:30px;left:8px;right:8px;width:auto}
+  .results>.panel{left:8px;right:8px;width:auto;top:auto;height:44vh}
+  #hud .top div{padding:4px 10px;gap:9px;margin-left:44px}#hud .top b{display:none}
+  #mini{width:128px;height:76px}
+  #hOrder li span{display:none}#hOrder li{min-width:0}#hOrder li.me span{display:inline}
+  #banner{top:148px}#banner strong{font-size:16px}
+  #sub{bottom:calc(248px + env(safe-area-inset-bottom));font-size:13px}
+  .spectator~#sub{bottom:110px}
+  .mepanel{bottom:calc(166px + env(safe-area-inset-bottom));width:min(320px,88vw)}
+  .pad button{width:66px;height:66px}.pad.left{left:8px}.pad.rightp{right:8px}.pad.left button{width:62px;height:72px}
+  .mybets{bottom:calc(150px + env(safe-area-inset-bottom))}
+}
+/* スマホ横 */
+@media (max-height:500px){
+  #screen.menu{gap:8px}.title h1{font-size:28px}.title p{display:none}nav button{padding:6px 12px;font-size:12px}nav button.big{font-size:17px;padding:7px 14px}nav button small{display:none}
+  .panel{padding:10px}header{margin-bottom:4px}.th img{width:44px;height:36px}
+  #hOrder{top:52px;font-size:10px}#hOrder li{padding-top:0;padding-bottom:0;min-width:0}#hOrder li.low{display:none}
+  #hud .right{top:52px}#mini{width:140px;height:82px}#banner{top:142px}
+  #sub{bottom:74px;font-size:12px;max-width:46vw}
+  .mepanel{bottom:8px;width:200px;padding:5px 8px;font-size:11px}.mepanel b{font-size:17px}
+  .pad button{width:62px;height:52px}.pad.left button{width:62px;height:62px}
+  .collection .info{width:260px}.collection .list{width:130px}.collection .list img{display:none}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud"></div>
+<div id="screen"></div>
+<div id="sub" aria-live="polite"></div>
+<div id="banner"></div>
+<div id="modal"></div>
+<div id="toast"></div>
+<div id="loading"><h1>HORSE RACING CHAOS</h1><p>馬たちが集まってきています…</p><div><i id="loadbar"></i></div></div>
+<script type="module">
+// src/90_main.js
+import * as THREE5 from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+// src/10_data.js
+var STAT_KEYS = ["spd", "acc", "sta", "trn", "con", "lck"];
+var STAT_LABEL = { spd: "SPEED", acc: "ACCEL", sta: "STAMINA", trn: "TURNING", con: "CONSIST", lck: "LUCK" };
+var STYLES = {
+  nige: "逃げ",
+  senko: "先行",
+  sashi: "差し",
+  oikomi: "追い込み",
+  mood: "気分屋",
+  late: "終盤特化",
+  unstable: "不安定"
+};
+var HORSES = [
+  {
+    id: "king",
+    name: "KING RUNNER",
+    style: "senko",
+    stats: [87, 74, 76, 75, 90, 45],
+    bio: "王道の競走馬。どんな展開でも崩れない優等生。",
+    quirk: "胸を張って一礼する",
+    coat: 11100218,
+    mane: [9062948, 5648410],
+    muzzle: 16243115,
+    hoof: 4860444,
+    shape: { s: 1, w: 1, len: 1, head: 1, leg: 1, neck: 0 },
+    gait: { freq: 1, bounce: 1, swing: 1 }
+  },
+  {
+    id: "potato",
+    name: "POTATO",
+    style: "sashi",
+    stats: [79, 60, 97, 64, 82, 50],
+    bio: "ずんぐりむっくり。どれだけ走っても土の香りのまま粘る。",
+    quirk: "その場でごろりと体を揺する",
+    coat: 13213792,
+    mane: [9202234, 7361324],
+    muzzle: 15653288,
+    hoof: 5914664,
+    lumpy: 0.07,
+    shape: { s: 1, w: 1.17, len: 1.06, head: 0.93, leg: 0.78, neck: -0.12, mane: 0.6 },
+    gait: { freq: 1.08, bounce: 1.3, swing: 0.85, roll: 0.13 }
+  },
+  {
+    id: "prince",
+    name: "PRINCE",
+    style: "mood",
+    stats: [91, 76, 69, 79, 46, 60],
+    bio: "美しい白馬。ご機嫌なら誰も追いつけない。ご機嫌なら。",
+    quirk: "前髪をふぁさっと払う",
+    coat: 16052716,
+    mane: [16246708, 14271214],
+    muzzle: 16769494,
+    hoof: 12098146,
+    shape: { s: 1.02, w: 0.9, len: 1, head: 0.96, leg: 1.14, neck: 0.1, mane: 1.2 },
+    gait: { freq: 0.96, bounce: 1.15, swing: 1.05, prance: 0.5 }
+  },
+  {
+    id: "chaos",
+    name: "CHAOS",
+    style: "unstable",
+    stats: [85, 90, 66, 58, 24, 96],
+    bio: "本人にも次の一歩が分からない。突然の加速に注意。",
+    quirk: "急にくるっと回る",
+    coat: 8018600,
+    mane: [16736143, 3526848, 16765503],
+    muzzle: 16046318,
+    hoof: 3811925,
+    oddEyes: true,
+    shape: { s: 0.98, w: 0.98, len: 0.98, head: 1.04, leg: 1.02, neck: 0, mane: 1.25 },
+    gait: { freq: 1.18, bounce: 1.2, swing: 1.2, wobble: 0.16 }
+  },
+  {
+    id: "shorty",
+    name: "SHORTY",
+    style: "nige",
+    stats: [72, 90, 66, 98, 74, 55],
+    bio: "脚は短いが回転は誰より速い。コーナーの名人。",
+    quirk: "背伸びをする",
+    coat: 14256714,
+    mane: [10769706, 8141854],
+    muzzle: 16769725,
+    hoof: 4860444,
+    shape: { s: 0.86, w: 1.04, len: 0.9, head: 1.04, leg: 0.5, neck: -0.06 },
+    gait: { freq: 1.75, bounce: 0.7, swing: 1.15 }
+  },
+  {
+    id: "tall",
+    name: "TALL GUY",
+    style: "senko",
+    stats: [95, 55, 74, 45, 72, 48],
+    bio: "見上げる背丈と大きな歩幅。曲がるのだけは苦手。",
+    quirk: "遠くをじっと眺める",
+    coat: 9402979,
+    mane: [5061936, 3483935],
+    muzzle: 15258548,
+    hoof: 3022872,
+    shape: { s: 1.02, w: 0.84, len: 0.94, head: 0.86, leg: 2.05, neck: 0.62 },
+    gait: { freq: 0.66, bounce: 1.1, swing: 1.05, sway: 0.07 }
+  },
+  {
+    id: "golden",
+    name: "GOLDEN BOY",
+    style: "sashi",
+    stats: [83, 72, 68, 70, 50, 70],
+    bio: "黄金の馬体。まぶしいほど速い日と、ただまぶしい日がある。",
+    quirk: "ポーズを決めて光る",
+    coat: 15906857,
+    mane: [16773544, 14260754],
+    muzzle: 16773056,
+    hoof: 9067024,
+    metal: true,
+    shape: { s: 1.03, w: 0.97, len: 1.02, head: 0.98, leg: 1.1, neck: 0.06, mane: 1.1 },
+    gait: { freq: 1, bounce: 1, swing: 1.05 }
+  },
+  {
+    id: "sleepy",
+    name: "SLEEPY",
+    style: "oikomi",
+    stats: [81, 52, 92, 68, 66, 52],
+    bio: "いつも眠い。目が覚めるのは、だいたい最後の直線。",
+    quirk: "こっくり舟をこぐ",
+    coat: 9412797,
+    mane: [6320538, 4872832],
+    muzzle: 14935794,
+    hoof: 3357784,
+    sleepy: true,
+    shape: { s: 1, w: 1.08, len: 1.02, head: 1.04, leg: 0.92, neck: -0.16 },
+    gait: { freq: 0.84, bounce: 0.8, swing: 0.9, nod: 0.2 }
+  },
+  {
+    id: "floof",
+    name: "FLOOF",
+    style: "mood",
+    stats: [89, 70, 80, 70, 40, 80],
+    bio: "巨大なふわふわが風を受ける。走るかどうかは風しだい。",
+    quirk: "毛をぶるぶる震わせる",
+    coat: 15780260,
+    mane: [16774890, 16767458],
+    muzzle: 16773344,
+    hoof: 9068616,
+    floof: true,
+    shape: { s: 0.98, w: 1.04, len: 0.98, head: 0.98, leg: 0.86, neck: 0 },
+    gait: { freq: 1, bounce: 1.25, swing: 1, ears: 1.6 }
+  },
+  {
+    id: "meatball",
+    name: "MEATBALL",
+    style: "unstable",
+    stats: [89, 68, 88, 74, 56, 68],
+    bio: "走るというより弾む。まんまるの重戦車。",
+    quirk: "ぽよんと跳ねる",
+    coat: 9061426,
+    mane: [5907480, 4134671],
+    muzzle: 15778976,
+    hoof: 3019276,
+    shape: { s: 0.98, w: 1.3, len: 0.8, head: 1.06, leg: 0.66, neck: -0.1, mane: 0.7 },
+    gait: { freq: 1.15, bounce: 2.3, swing: 0.8, squash: 0.12 }
+  },
+  {
+    id: "spotty",
+    name: "SPOTTY",
+    style: "unstable",
+    stats: [89, 77, 72, 74, 34, 78],
+    bio: "白地にぶち模様。当たりの日と外れの日の差がすごい。",
+    quirk: "耳を交互にぱたぱた",
+    coat: 15985116,
+    mane: [7027748, 3088409],
+    muzzle: 16373956,
+    hoof: 3875864,
+    spots: 6961698,
+    shape: { s: 0.99, w: 1, len: 1, head: 1, leg: 1.04, neck: 0.02 },
+    gait: { freq: 1.06, bounce: 1.1, swing: 1.1 }
+  },
+  {
+    id: "boss",
+    name: "FINAL BOSS",
+    style: "late",
+    stats: [90, 80, 74, 60, 70, 40],
+    bio: "黒い馬体に紅のたてがみ。最後の直線で本当の力を出す。",
+    quirk: "鼻息で土ぼこりを上げる",
+    coat: 2827824,
+    mane: [13116476, 7999268],
+    muzzle: 9072760,
+    hoof: 1314842,
+    boss: true,
+    shape: { s: 1.14, w: 1.08, len: 1.06, head: 0.97, leg: 1.12, neck: 0.14, mane: 1.35 },
+    gait: { freq: 0.88, bounce: 1.1, swing: 1.1 }
+  }
+];
+for (const h of HORSES) {
+  const s = {};
+  STAT_KEYS.forEach((k, i) => s[k] = h.stats[i]);
+  h.stats = s;
+}
+var horseById = (id) => HORSES.find((h) => h.id === id);
+var GATE_COLORS = [16777215, 2237480, 15022139, 3108836, 15909913, 2792796, 15761456, 15760048, 9133302, 3523286, 9268819, 10275900];
+var css = (c) => "#" + c.toString(16).padStart(6, "0");
+var inkOn = (c) => (c >> 16) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11 > 140 ? "#1b1d22" : "#fff";
+var SURFACES = {
+  grass: { key: "grass", name: "芝", title: "GRASS RACE", desc: "基本の芝レース", course: "turf", speed: 1, drain: 1, grip: 1 },
+  dirt: { key: "dirt", name: "ダート", title: "DIRT RACE", desc: "砂ぼこりの力くらべ", course: "dirt", speed: 0.95, drain: 1.07, grip: 0.92 },
+  night: { key: "night", name: "ナイター", title: "NIGHT RACE", desc: "照明と光る観客席", course: "turf", speed: 1.005, drain: 0.98, grip: 1 },
+  snow: { key: "snow", name: "雪", title: "SNOW RACE", desc: "雪を蹴って走る", course: "turf", speed: 0.9, drain: 1.12, grip: 0.72 }
+};
+var DISTANCES = {
+  short: { key: "short", name: "短距離", en: "SHORT", m: 360, drain: 0.76 },
+  middle: { key: "middle", name: "中距離", en: "MIDDLE", m: 660, drain: 1 },
+  long: { key: "long", name: "長距離", en: "LONG", m: 1050, drain: 1.2 }
+};
+var CUP = { grass: "若草", dirt: "赤土", night: "星あかり", snow: "粉雪" };
+var raceName = (s, d) => `${CUP[s]}${{ short: "スプリント", middle: "ステークス", long: "大賞典" }[d]}`;
+var CONDITIONS = [["絶好調", 1.012], ["好調", 1.004], ["普通", 0.995], ["不調", 0]];
+var conditionLabel = (f) => CONDITIONS.find((c) => f >= c[1])[0];
+var Store = {
+  key: "hrc_save_v1",
+  data: null,
+  fresh() {
+    return {
+      points: 1e3,
+      history: [],
+      horses: {},
+      best: {},
+      set: { bgm: 0.5, se: 0.75, voice: 0.9, speak: true, subs: true, events: 1, quality: "auto", shake: true }
+    };
+  },
+  load() {
+    this.data = this.fresh();
+    try {
+      const v = JSON.parse(localStorage.getItem(this.key) || "null");
+      if (v) {
+        Object.assign(this.data, v);
+        this.data.set = Object.assign(this.fresh().set, v.set || {});
+      }
+    } catch {
+    }
+    return this.data;
+  },
+  save() {
+    try {
+      localStorage.setItem(this.key, JSON.stringify(this.data));
+    } catch {
+    }
+  },
+  reset() {
+    const set = this.data.set;
+    this.data = this.fresh();
+    this.data.set = set;
+    this.save();
+  },
+  horse(id) {
+    return this.data.horses[id] || (this.data.horses[id] = { runs: 0, wins: 0, best: 0, log: [] });
+  },
+  /* レース結果を記録して、新記録なら true */
+  record(res) {
+    const d = this.data, key = res.surface + "_" + res.distance, win = res.order[0];
+    const isRecord = !d.best[key] || win.time < d.best[key].time;
+    if (isRecord) d.best[key] = { time: win.time, id: win.id };
+    res.order.forEach((r, i) => {
+      const h = this.horse(r.id), rank = i + 1;
+      h.runs++;
+      if (rank === 1) h.wins++;
+      if (!h.best || rank < h.best) h.best = rank;
+      h.log.unshift(rank);
+      h.log.length = Math.min(h.log.length, 10);
+    });
+    d.history.unshift({
+      at: Date.now(),
+      name: res.name,
+      surface: res.surface,
+      distance: res.distance,
+      mode: res.mode,
+      order: res.order.map((r) => [r.id, +r.time.toFixed(2), r.no]),
+      player: res.player || null,
+      gain: res.gain || 0
+    });
+    d.history.length = Math.min(d.history.length, 40);
+    this.save();
+    return isRecord;
+  }
+};
+
+// src/20_track.js
+var STRAIGHT = 170;
+var COURSES = { turf: { R: 64, W: 20 }, dirt: { R: 40, W: 18 } };
+var FINISH_S = STRAIGHT * 0.8;
+var lapLength = (R2) => 2 * STRAIGHT + 2 * Math.PI * R2;
+var modLap = (s, R2) => {
+  const L2 = lapLength(R2);
+  return (s % L2 + L2) % L2;
+};
+function trackPoint(R2, s, d, out = {}) {
+  s = modLap(s, R2);
+  const S = STRAIGHT, h = S / 2, arc = Math.PI * R2, r = R2 + d;
+  if (s < S) {
+    out.x = -h + s;
+    out.z = r;
+    out.fx = 1;
+    out.fz = 0;
+    out.curve = 0;
+  } else if (s < S + arc) {
+    const a = (s - S) / R2;
+    out.x = h + r * Math.sin(a);
+    out.z = r * Math.cos(a);
+    out.fx = Math.cos(a);
+    out.fz = -Math.sin(a);
+    out.curve = 1;
+  } else if (s < 2 * S + arc) {
+    out.x = h - (s - S - arc);
+    out.z = -r;
+    out.fx = -1;
+    out.fz = 0;
+    out.curve = 0;
+  } else {
+    const a = (s - 2 * S - arc) / R2;
+    out.x = -h - r * Math.sin(a);
+    out.z = -r * Math.cos(a);
+    out.fx = -Math.cos(a);
+    out.fz = Math.sin(a);
+    out.curve = 1;
+  }
+  return out;
+}
+function sectionName(R2, s) {
+  s = modLap(s, R2);
+  const S = STRAIGHT, arc = Math.PI * R2;
+  if (s < S) return s < FINISH_S ? "最終直線" : "第1コーナー手前";
+  if (s < S + arc / 2) return "第1コーナー";
+  if (s < S + arc) return "第2コーナー";
+  if (s < 2 * S + arc) return "向正面";
+  if (s < 2 * S + 1.5 * arc) return "第3コーナー";
+  return "最終コーナー";
+}
+
+// src/25_sim.js
+function rng(seed2) {
+  let a = seed2 >>> 0 || 1;
+  return () => {
+    a = a + 1831565813 >>> 0;
+    let t = a;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function rollForm(horse, rand) {
+  const g = (rand() + rand() + rand() - 1.5) / 1.5;
+  return 1 + g * (5e-3 + (100 - horse.stats.con) * 22e-5);
+}
+function paceFor(e, p) {
+  switch (e.h.style) {
+    case "nige":
+      return p < 0.3 ? 1 : p < 0.75 ? 0.93 : 0.965;
+    case "senko":
+      return p < 0.2 ? 0.97 : p < 0.7 ? 0.93 : 0.995;
+    case "sashi":
+      return p < 0.2 ? 0.93 : p < 0.62 ? 0.935 : 1.05;
+    case "oikomi":
+      return p < 0.25 ? 0.915 : p < 0.66 ? 0.935 : 1.085;
+    case "late":
+      return p < 0.25 ? 0.925 : p < 0.72 ? 0.93 : 1.055;
+    case "mood":
+      return (p < 0.75 ? 0.935 : 1) + Math.sin(p * 11 + e.phase) * 0.035;
+    default:
+      return (p < 0.78 ? 0.93 : 1) + e.seg[Math.min(5, p * 6 | 0)];
+  }
+}
+var EVENT_NAMES = {
+  turbo: "TURBO MODE",
+  sleepy: "SLEEPY HORSE",
+  photo: "PHOTO FINISH",
+  comeback: "COMEBACK",
+  chaos: "CHAOS MOMENT",
+  roar: "CROWD ROAR",
+  dash: "FINAL DASH"
+};
+var RaceSim = class {
+  /* entries: [{h, form, player}] の並びが馬番順 */
+  constructor({ entries, surface, distance, seed: seed2 = 1, eventRate = 1 }) {
+    this.surface = SURFACES[surface];
+    this.dist = DISTANCES[distance];
+    this.course = COURSES[this.surface.course];
+    this.name = raceName(surface, distance);
+    this.D = this.dist.m;
+    this.startS = modLap(FINISH_S - this.D, this.course.R);
+    this.rand = rng(seed2);
+    this.eventRate = eventRate;
+    this.t = 0;
+    this.events = [];
+    this.evCool = 3;
+    this.lastEvent = "";
+    this.order = [];
+    this.leader = null;
+    this.photo = false;
+    this.finishedCount = 0;
+    this.over = false;
+    this.firstTime = 0;
+    const n = entries.length, W = this.course.W;
+    this.horses = entries.map((en, i) => {
+      const h = en.h, r = this.rand;
+      const lane = 1.1 + i * ((W - 2.2) / Math.max(1, n - 1));
+      return {
+        h,
+        id: h.id,
+        no: i + 1,
+        form: en.form ?? rollForm(h, r),
+        player: !!en.player,
+        day: 1 + (r() + r() + r() - 1.5) * (0.03 + (100 - h.stats.con) * 22e-5),
+        p: 0,
+        d: lane,
+        td: lane,
+        v: 0,
+        sta: 1,
+        effort: 0.9,
+        phase: r() * 6.28,
+        seg: Array.from({ length: 6 }, () => (r() - 0.5) * 0.09),
+        boost: 0,
+        boostT: 0,
+        drag: 0,
+        dragT: 0,
+        weird: 0,
+        dashed: false,
+        came: false,
+        worst: 1,
+        rank: i + 1,
+        done: false,
+        time: 0,
+        blocked: 0,
+        delay: r() * 0.12 + (100 - h.stats.acc) * 16e-4,
+        input: { throttle: 0, lat: 0, spurt: false, crouch: false }
+      };
+    });
+    this.order = this.horses.slice();
+    this._tp = {};
+  }
+  emit(type, horse, extra) {
+    this.events.push({ type, horse, t: this.t, ...extra });
+  }
+  event(type, e) {
+    this.lastEvent = type;
+    this.evCool = (3.5 + this.rand() * 3.5) / Math.max(0.3, this.eventRate);
+    this.emit(type, e);
+  }
+  updateEvents(dt) {
+    if (!this.eventRate || this.t < 2) return;
+    this.evCool -= dt;
+    if (this.evCool > 0) return;
+    const r = this.rand, live = this.horses.filter((e2) => !e2.done);
+    if (!live.length || r() > dt * 1.6 * this.eventRate) return;
+    const e = live[r() * live.length | 0], p = e.p / this.D, lk = e.h.stats.lck / 100;
+    const types = [];
+    if (r() < lk * (e.h.id === "chaos" ? 1 : 0.55) && p > 0.15) types.push("turbo");
+    if (e.h.id === "sleepy" && p < 0.6 || e.h.style === "mood" && r() < 0.35 || r() < 0.07) types.push("sleepy");
+    if (r() < 0.3 + lk * 0.3) types.push("chaos");
+    const pick = types.filter((x) => x !== this.lastEvent);
+    if (!pick.length) return;
+    const type = pick[r() * pick.length | 0];
+    if (type === "turbo") {
+      e.boost = 0.055;
+      e.boostT = 1.8;
+    } else if (type === "sleepy") {
+      e.drag = e.h.id === "sleepy" ? 0.11 : 0.08;
+      e.dragT = 1.4;
+    } else e.weird = 2.4;
+    this.event(type, e);
+  }
+  step(dt) {
+    if (this.over) return;
+    this.t += dt;
+    const D = this.D, R2 = this.course.R, W = this.course.W, surf = this.surface;
+    for (const e of this.horses) {
+      const s = e.h.stats, p = e.p / D, rem = D - e.p;
+      if (this.t < e.delay) continue;
+      e.boostT = Math.max(0, e.boostT - dt);
+      e.dragT = Math.max(0, e.dragT - dt);
+      e.weird = Math.max(0, e.weird - dt);
+      let vmax = (15.15 + s.spd * 0.0225) * e.form * e.day * surf.speed;
+      const acc = (3.4 + s.acc * 0.048) * surf.grip;
+      let effort, drainK = 1, latMul = 1;
+      if (e.done) effort = Math.max(0.25, 0.8 - (this.t - e.time) * 0.14);
+      else if (e.player) {
+        const inp = e.input;
+        effort = inp.throttle > 0 ? 0.998 : inp.throttle < 0 ? 0.8 : 0.962;
+        if (inp.throttle > 0) drainK = 1.18;
+        if (inp.spurt && e.sta > 0.02) {
+          effort = 1.085;
+          drainK = 2;
+        }
+        if (inp.crouch) {
+          drainK *= 0.78;
+          vmax *= 1.008;
+          latMul = 0.6;
+        }
+      } else {
+        effort = paceFor(e, p);
+        const need = rem / D * this.dist.drain * surf.drain * 0.82 / (0.74 + s.sta * 55e-4);
+        if (p > 0.15 && e.sta < need * 0.75 && rem > 60) effort -= 0.045;
+        if (rem < D * 0.22 && e.sta > need * 1.25) effort += 0.025;
+        if (rem < 45 && e.sta > 0.08) effort = Math.max(effort, 1.05);
+      }
+      if (!e.done && e.h.style === "late" && !e.dashed && p > 0.8) {
+        e.dashed = true;
+        if (this.eventRate) {
+          e.boost = 0.035;
+          e.boostT = 3;
+          this.event("dash", e);
+        }
+      }
+      e.effort = effort;
+      let goal = vmax * effort;
+      if (e.sta < 0.2) goal *= 0.86 + e.sta * 0.7;
+      if (e.boostT > 0) goal *= 1 + e.boost;
+      if (e.dragT > 0) goal *= 1 - e.drag;
+      const tp = trackPoint(R2, this.startS + e.p, e.d, this._tp);
+      if (tp.curve) goal *= 1 - (100 - s.trn) * 42e-5 * (2 - surf.grip);
+      const a = goal > e.v ? acc * (e.player && e.input.spurt ? 1.5 : 1) * (1 - e.v / (goal * 1.7)) : -5.5;
+      e.v = a > 0 ? Math.min(goal, e.v + a * dt) : Math.max(goal, e.v + a * dt);
+      if (!e.done) {
+        const ratio = e.v / vmax;
+        let use = e.v * dt / D * this.dist.drain * surf.drain * ratio ** 5 * 1.18 / (0.74 + s.sta * 55e-4) * drainK;
+        if (e.draft) use *= 0.82;
+        if (e.player && e.input.throttle < 0) use -= dt * 6e-3;
+        e.sta = clamp(e.sta - use, 0, 1);
+      }
+      const lat = (1.7 + s.trn * 0.024) * surf.grip * latMul;
+      if (e.player && !e.done) {
+        e.d = clamp(e.d + e.input.lat * lat * 1.35 * dt, 0.7, W - 0.7);
+        e.td = e.d;
+      } else {
+        const dv = clamp(e.td - e.d, -lat * dt, lat * dt);
+        e.d = clamp(e.d + dv, 0.7, W - 0.7);
+      }
+      const k = tp.curve ? R2 / (R2 + e.d) : 1;
+      const before = e.p;
+      e.p += e.v * dt * (tp.curve ? 0.35 + 0.65 * k : 1);
+      if (!e.done && e.p >= D) {
+        e.done = true;
+        e.time = this.t - dt + dt * (D - before) / Math.max(1e-6, e.p - before);
+        this.finishedCount++;
+      }
+    }
+    this.steer(dt);
+    this.collide();
+    this.updateEvents(dt);
+    this.rankUp();
+  }
+  steer() {
+    const hs = this.horses, W = this.course.W;
+    for (const e of hs) {
+      e.draft = false;
+      let ahead = null, gap = 99;
+      for (const o of hs) {
+        if (o === e) continue;
+        const g = o.p - e.p;
+        if (g > 0 && g < 7 && Math.abs(o.d - e.d) < 1.5 && g < gap) {
+          gap = g;
+          ahead = o;
+        }
+      }
+      if (ahead && gap < 5) e.draft = true;
+      if (e.player) continue;
+      if (this.t < 1.2) continue;
+      if (ahead && (ahead.v < e.v + 0.6 || gap < 2.6)) {
+        const free = (d) => d >= 0.8 && d <= W - 0.8 && !hs.some((o) => o !== e && o.p - e.p > -2.2 && o.p - e.p < 6 && Math.abs(o.d - d) < 1.25);
+        const inner = ahead.d - 1.7, outer = ahead.d + 1.7;
+        if (free(inner)) e.td = inner;
+        else if (free(outer)) e.td = outer;
+        else e.blocked = 0.5;
+      } else {
+        const t = Math.max(1, e.d - 1.6);
+        const busy = hs.some((o) => o !== e && Math.abs(o.p - e.p) < 3 && Math.abs(o.d - t) < 1.3 && o.d < e.d);
+        e.td = busy ? e.d : t;
+      }
+    }
+  }
+  collide() {
+    const hs = this.horses, W = this.course.W, LP = 2.3, LD = 1.2;
+    if (this.t < 0.8) return;
+    for (let it = 0; it < 2; it++) for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) {
+      let a = hs[i], b = hs[j];
+      const dp = a.p - b.p, dd = a.d - b.d;
+      const np = Math.abs(dp) / LP, nd = Math.abs(dd) / LD;
+      if (np >= 1 || nd >= 1) continue;
+      const push = (LD - Math.abs(dd)) * 0.28, sg = dd >= 0 ? 1 : -1;
+      a.d = clamp(a.d + sg * push, 0.7, W - 0.7);
+      b.d = clamp(b.d - sg * push, 0.7, W - 0.7);
+      const rear = dp > 0 ? b : a, front = rear === a ? b : a;
+      if (Math.abs(a.d - b.d) < LD * 0.8 && !rear.done) rear.v = Math.min(rear.v, Math.max(front.v * 0.985, rear.v - 1.2));
+    }
+  }
+  rankUp() {
+    this.order.sort((a, b) => a.done !== b.done ? a.done ? -1 : 1 : a.done ? a.time - b.time : b.p - a.p);
+    this.order.forEach((e, i) => e.rank = i + 1);
+    const n = this.horses.length, lead = this.order[0];
+    if (lead !== this.leader) {
+      if (this.leader && !lead.done && this.t > 3) this.emit("lead", lead);
+      this.leader = lead;
+    }
+    for (const e of this.order) {
+      const p = e.p / this.D;
+      if (p > 0.25) e.worst = Math.max(e.worst, e.rank);
+      if (!e.came && !e.done && p > 0.7 && e.worst > n * 0.6 && e.rank <= 3) {
+        e.came = true;
+        this.event("comeback", e);
+      }
+    }
+    if (!this.roared && lead.p > this.D - 110 && this.eventRate) {
+      this.roared = true;
+      this.event("roar", lead);
+    }
+    if (!this.firstTime && this.order[0].done) {
+      this.firstTime = this.order[0].time;
+      this.emit("winner", this.order[0]);
+    }
+    if (!this.photo && this.finishedCount >= 2) {
+      this.photo = true;
+      if (this.order[1].time - this.order[0].time < 0.09) this.emit("photo", this.order[0], { second: this.order[1] });
+    }
+    if (this.finishedCount === n || this.firstTime && this.t - this.firstTime > 30) {
+      this.over = true;
+      for (const e of this.order) if (!e.done) {
+        e.done = true;
+        e.time = this.t + (this.D - e.p) / Math.max(6, e.v);
+      }
+      this.emit("over", this.order[0]);
+    }
+  }
+  result() {
+    return this.order.map((e) => ({ id: e.id, no: e.no, time: e.time, player: e.player }));
+  }
+};
+function* oddsSteps(entries, surface, distance, runs = 160) {
+  const n = entries.length, win = new Array(n).fill(0.35), place = new Array(n).fill(1);
+  for (let k = 0; k < runs; k++) {
+    const sim = new RaceSim({ entries: entries.map((e) => ({ h: e.h, form: e.form })), surface, distance, seed: 1e3 + k * 31, eventRate: 1 });
+    let guard = 0;
+    while (sim.finishedCount < 3 && !sim.over && guard++ < 3e3) sim.step(0.1);
+    win[sim.order[0].no - 1]++;
+    for (let i = 0; i < 3; i++) place[sim.order[i].no - 1]++;
+    yield (k + 1) / runs;
+  }
+  const sw = win.reduce((a, b) => a + b, 0);
+  return { pw: win.map((v) => v / sw), pp: place.map((v) => v / (runs + 4)) };
+}
+
+// src/30_horse.js
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+var V3 = THREE.Vector3;
+var clamp2 = THREE.MathUtils.clamp;
+var lerp = THREE.MathUtils.lerp;
+var sstep = (a, b, x) => {
+  const t = clamp2((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+var smin = (a, b, k) => {
+  const h = clamp2(0.5 + 0.5 * (b - a) / k, 0, 1);
+  return lerp(b, a, h) - k * h * (1 - h);
+};
+var sdEll = (x, y, z, rx, ry, rz) => {
+  const k0 = Math.hypot(x / rx, y / ry, z / rz), k1 = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
+  return k1 === 0 ? -rx : k0 * (k0 - 1) / k1;
+};
+function sdCone(px, py, pz, a, b, ra, rb) {
+  const bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z;
+  const t = clamp2(((px - a.x) * bx + (py - a.y) * by + (pz - a.z) * bz) / (bx * bx + by * by + bz * bz), 0, 1);
+  return Math.hypot(px - a.x - bx * t, py - a.y - by * t, pz - a.z - bz * t) - lerp(ra, rb, t);
+}
+function dims(sh) {
+  const w = sh.w, len = sh.len, hd = sh.head, L2 = 0.26 * sh.leg, by = L2 + 0.39 * (0.6 + 0.4 * w);
+  const body = { c: new V3(0, by, -0.15), r: new V3(0.51 * w, 0.47 * w, 0.63 * len) };
+  const head = { c: new V3(0, by + 0.36 + sh.neck, 0.28 * len + 0.06 + sh.neck * 0.12), r: new V3(0.485 * hd, 0.575 * hd, 0.455 * hd) };
+  const legs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => {
+    const z = sz > 0 ? 0.25 * len : -0.52 * len, x = sx * 0.26 * w;
+    return { sx, sz, hip: new V3(x, by - 0.12, z), foot: new V3(x * 1.08, 0.13, z + sz * 0.012) };
+  });
+  return { L: L2, by, w, len, hd, body, head, legs, neck: sh.neck, legR: [0.18 * (0.7 + 0.3 * w), 0.128 * (0.75 + 0.25 * w)] };
+}
+function makeSDF(D, lumpy) {
+  const { body: b, head: h } = D;
+  const nA = new V3(0, D.by + 0.06, b.c.z + b.r.z * 0.45), nB = new V3(0, h.c.y - 0.1, h.c.z - 0.04);
+  const parts = {
+    body: (x, y, z) => sdEll(x - b.c.x, y - b.c.y, z - b.c.z, b.r.x, b.r.y, b.r.z),
+    head: (x, y, z) => {
+      let d = sdEll(x - h.c.x, y - h.c.y, z - h.c.z, h.r.x, h.r.y, h.r.z);
+      if (D.neck > 0.2) d = smin(d, sdCone(x, y, z, nA, nB, 0.3 * D.hd, 0.25 * D.hd), 0.1);
+      return d;
+    },
+    leg: (i, x, y, z) => {
+      const l = D.legs[i];
+      let d = sdCone(x, y, z, l.hip, l.foot, D.legR[0], D.legR[1]);
+      const hy = Math.max(Math.abs(y - 0.056) - 0.044, Math.hypot(x - l.foot.x, z - l.foot.z) - (D.legR[1] + 0.012 + (0.11 - y) * 0.12)) - 0.012;
+      return smin(d, hy, 0.035);
+    }
+  };
+  const f = (x, y, z) => {
+    let d = smin(parts.body(x, y, z), parts.head(x, y, z), 0.15);
+    if (y < D.by + 0.2) for (let i = 0; i < 4; i++) {
+      const l = D.legs[i];
+      if (Math.abs(x - l.foot.x) < 0.34 && Math.abs(z - l.foot.z) < 0.34) d = smin(d, parts.leg(i, x, y, z), 0.075);
+    }
+    if (lumpy) d += lumpy * 0.35 * Math.sin(x * 11 + 1) * Math.sin(y * 9) * Math.sin(z * 10 + 2);
+    return d;
+  };
+  return { f, parts };
+}
+function surfaceNet(f, min, max, cell) {
+  const nx = Math.ceil((max.x - min.x) / cell) + 1, ny = Math.ceil((max.y - min.y) / cell) + 1, nz = Math.ceil((max.z - min.z) / cell) + 1;
+  const g = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k);
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) g[id(i, j, k)] = f(min.x + i * cell, min.y + j * cell, min.z + k * cell);
+  const vid = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], idx = [];
+  const C = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const v = new Array(8), e = cell * 0.5;
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let mask = 0;
+    for (let c = 0; c < 8; c++) {
+      v[c] = g[id(i + C[c][0], j + C[c][1], k + C[c][2])];
+      if (v[c] < 0) mask |= 1 << c;
+    }
+    if (!mask || mask === 255) continue;
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    for (const [a, b] of E) {
+      if (v[a] < 0 === v[b] < 0) continue;
+      const t = v[a] / (v[a] - v[b]);
+      sx += C[a][0] + (C[b][0] - C[a][0]) * t;
+      sy += C[a][1] + (C[b][1] - C[a][1]) * t;
+      sz += C[a][2] + (C[b][2] - C[a][2]) * t;
+      n++;
+    }
+    const x = min.x + (i + sx / n) * cell, y = min.y + (j + sy / n) * cell, z = min.z + (k + sz / n) * cell;
+    let gx = f(x + e, y, z) - f(x - e, y, z), gy = f(x, y + e, z) - f(x, y - e, z), gz = f(x, y, z + e) - f(x, y, z - e);
+    const gl = Math.hypot(gx, gy, gz) || 1;
+    vid[id(i, j, k)] = pos.length / 3;
+    pos.push(x, y, z);
+    nor.push(gx / gl, gy / gl, gz / gl);
+  }
+  const quad = (a, b, c, d, flip) => {
+    if (a < 0 || b < 0 || c < 0 || d < 0) return;
+    flip ? idx.push(a, c, b, a, d, c) : idx.push(a, b, c, a, c, d);
+  };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const s = g[id(i, j, k)] < 0;
+    if (s !== g[id(i + 1, j, k)] < 0) quad(vid[id(i, j - 1, k - 1)], vid[id(i, j, k - 1)], vid[id(i, j, k)], vid[id(i, j - 1, k)], !s);
+    if (s !== g[id(i, j + 1, k)] < 0) quad(vid[id(i - 1, j, k - 1)], vid[id(i - 1, j, k)], vid[id(i, j, k)], vid[id(i, j, k - 1)], !s);
+    if (s !== g[id(i, j, k + 1)] < 0) quad(vid[id(i - 1, j - 1, k)], vid[id(i, j - 1, k)], vid[id(i, j, k)], vid[id(i - 1, j, k)], !s);
+  }
+  return { pos, nor, idx };
+}
+function surfacePoint(f, o, dir, max = 1.8) {
+  const d = dir.clone().normalize(), p = new V3();
+  let lo = 0, hi = max;
+  for (let t = 0; t < max; t += 0.03) {
+    p.copy(o).addScaledVector(d, t);
+    if (f(p.x, p.y, p.z) > 0) {
+      hi = t;
+      lo = Math.max(0, t - 0.03);
+      break;
+    }
+  }
+  for (let i = 0; i < 12; i++) {
+    const m = (lo + hi) / 2;
+    p.copy(o).addScaledVector(d, m);
+    f(p.x, p.y, p.z) > 0 ? hi = m : lo = m;
+  }
+  p.copy(o).addScaledVector(d, lo);
+  const e = 0.01, n = new V3(f(p.x + e, p.y, p.z) - f(p.x - e, p.y, p.z), f(p.x, p.y + e, p.z) - f(p.x, p.y - e, p.z), f(p.x, p.y, p.z + e) - f(p.x, p.y, p.z - e)).normalize();
+  return { p, n };
+}
+var paint = (geo, hex) => {
+  const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  geo.setAttribute("color", new THREE.BufferAttribute(a, 3));
+  if (geo.attributes.uv) geo.deleteAttribute("uv");
+  return geo.index ? geo.toNonIndexed() : geo;
+};
+var ball = (rx, ry, rz, seg = 14) => new THREE.SphereGeometry(1, seg, Math.max(8, seg - 4)).scale(rx, ry, rz);
+var orient = (geo, pos, normal, roll = 0) => {
+  const q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), normal);
+  if (roll) q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), roll));
+  return geo.applyQuaternion(q).translate(pos.x, pos.y, pos.z);
+};
+function crest(samples, heights, colors, thick) {
+  const geos = [], N2 = heights.length - 1;
+  for (let s = 0; s < colors.length; s++) {
+    const a = s / colors.length, b = (s + 1) / colors.length, pts = [], inner = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = lerp(a, b, i / 8), k = t * (samples.length - 1), i0 = Math.min(samples.length - 2, k | 0), fr = k - i0;
+      const p = samples[i0].p.clone().lerp(samples[i0 + 1].p, fr), n = samples[i0].n.clone().lerp(samples[i0 + 1].n, fr).normalize();
+      const hk = t * N2, h0 = Math.min(N2 - 1, hk | 0);
+      const h = lerp(heights[h0], heights[h0 + 1], hk - h0) * (1 - 0.16 * Math.pow(Math.abs(i / 4 - 1), 4));
+      pts.push(new THREE.Vector2(p.z + n.z * h, p.y + n.y * h));
+      inner.push(new THREE.Vector2(p.z - n.z * 0.06, p.y - n.y * 0.06));
+    }
+    const shape = new THREE.Shape([...pts, ...inner.reverse()]);
+    const bevel = thick * 0.32;
+    const g = new THREE.ExtrudeGeometry(shape, { depth: thick - bevel * 2, bevelThickness: bevel, bevelSize: bevel * 0.55, bevelOffset: -bevel * 0.45, bevelSegments: 3, curveSegments: 4 });
+    g.translate(0, 0, -(thick - bevel * 2) / 2);
+    g.rotateY(-Math.PI / 2);
+    geos.push(paint(g, colors[s]));
+  }
+  return mergeGeometries(geos);
+}
+function tailGeo(curve, color, color2, rad) {
+  const N2 = 20, M2 = 10, pos = [], col = [], idx = [], c1 = new THREE.Color(color), c2 = new THREE.Color(color2);
+  const frames = curve.computeFrenetFrames(N2, false);
+  for (let i = 0; i <= N2; i++) {
+    const t = i / N2, p = curve.getPointAt(t), r = rad * (Math.sin(Math.PI * (t * 0.82 + 0.12)) * 0.95 + 0.04) * (t > 0.9 ? (1 - t) * 10 : 1);
+    const c = c1.clone().lerp(c2, sstep(0.35, 0.75, t));
+    for (let j = 0; j < M2; j++) {
+      const a = j / M2 * Math.PI * 2, n = frames.normals[i], b = frames.binormals[i];
+      pos.push(p.x + (n.x * Math.cos(a) + b.x * Math.sin(a)) * r, p.y + (n.y * Math.cos(a) + b.y * Math.sin(a)) * r, p.z + (n.z * Math.cos(a) + b.z * Math.sin(a)) * r);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let i = 0; i < N2; i++) for (let j = 0; j < M2; j++) {
+    const a = i * M2 + j, b = i * M2 + (j + 1) % M2, c = a + M2, d = b + M2;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+function numberTexture(no, bg) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const x = c.getContext("2d");
+  x.fillStyle = css(bg);
+  x.beginPath();
+  x.arc(64, 64, 60, 0, 7);
+  x.fill();
+  x.lineWidth = 6;
+  x.strokeStyle = inkOn(bg);
+  x.stroke();
+  x.fillStyle = inkOn(bg);
+  x.font = "bold 78px system-ui,sans-serif";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(no, 64, 69);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+var M = {
+  coat: null,
+  init(env) {
+    this.matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, envMap: env, envMapIntensity: 0.35 });
+    this.gold = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.72, envMap: env, envMapIntensity: 1.1 });
+    this.eye = new THREE.MeshStandardMaterial({ color: 723468, roughness: 0.12, metalness: 0, envMap: env, envMapIntensity: 0.9 });
+    this.red = new THREE.MeshStandardMaterial({ color: 1703940, emissive: 13635626, emissiveIntensity: 0.9, roughness: 0.2 });
+    this.saddle = GATE_COLORS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, side: THREE.DoubleSide }));
+    this.num = [];
+  },
+  numMat(no) {
+    return this.num[no] || (this.num[no] = new THREE.MeshBasicMaterial({ map: numberTexture(no, GATE_COLORS[no - 1]), transparent: true }));
+  }
+};
+function initHorseMaterials(env) {
+  M.init(env);
+}
+function coatMaterial(h, D) {
+  const base = h.metal ? M.gold : M.matte, m = base.clone();
+  const spots = [[0.44, D.by + 0.1, -0.52, 0.22], [-0.47, D.by, -0.1, 0.24], [0.2, D.by + 0.46, -0.45, 0.2], [-0.27, D.head.c.y + 0.32, 0.52, 0.21], [0.48, D.head.c.y - 0.22, 0.22, 0.18], [-0.34, D.by - 0.1, -0.78, 0.21], [0.1, D.head.c.y + 0.54, 0.2, 0.17], [0.5, D.by - 0.05, 0.15, 0.14]];
+  const u = { hoofC: { value: new THREE.Color(h.hoof) }, spotC: { value: new THREE.Color(h.spots || 0) }, spots: { value: spots.map((s) => new THREE.Vector4(...s)) } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = "attribute vec3 rest;\nvarying vec3 vRest;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = rest;");
+    sh.fragmentShader = "varying vec3 vRest;\nuniform vec3 hoofC, spotC;\nuniform vec4 spots[8];\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      ${h.spots ? "for (int i = 0; i < 8; i++) { float d = distance(vRest, spots[i].xyz) + .045 * sin(vRest.x * 23.) * sin(vRest.y * 19. + vRest.z * 17.); diffuseColor.rgb = mix(spotC, diffuseColor.rgb, smoothstep(spots[i].w - .006, spots[i].w + .006, d)); }" : ""}
+      diffuseColor.rgb = mix(hoofC, diffuseColor.rgb, smoothstep(.108, .116, vRest.y));`);
+  };
+  m.customProgramCacheKey = () => "coat" + (h.spots ? "s" : "") + (h.metal ? "g" : "");
+  return m;
+}
+var geoCache = /* @__PURE__ */ new Map();
+function buildGeometry(h, cell) {
+  const key = h.id + cell;
+  if (geoCache.has(key)) return geoCache.get(key);
+  const D = dims(h.shape), sdf = makeSDF(D, h.lumpy);
+  const top = D.head.c.y + D.head.r.y + 0.12;
+  const net = surfaceNet(sdf.f, new V3(-0.72 * Math.max(1, D.w), -0.06, -1 * D.len - 0.06), new V3(0.72 * Math.max(1, D.w), top, Math.max(0.95, D.head.c.z + D.head.r.z + 0.1)), cell);
+  const n = net.pos.length / 3, col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const coat = new THREE.Color(h.coat), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = net.pos[i * 3], y = net.pos[i * 3 + 1], z = net.pos[i * 3 + 2];
+    c.copy(coat);
+    c.multiplyScalar(0.93 + 0.09 * sstep(0, D.by + 0.4, y));
+    col.set([c.r, c.g, c.b], i * 3);
+    let leg = -1, best = 0.12;
+    for (let k = 0; k < 4; k++) {
+      const d = sdf.parts.leg(k, x, y, z);
+      if (d < best) {
+        best = d;
+        leg = k;
+      }
+    }
+    const hw = sstep(-0.11, 0.11, sdf.parts.body(x, y, z) - sdf.parts.head(x, y, z));
+    let lw = 0, low = 0;
+    if (leg >= 0) {
+      lw = sstep(D.by - 0.14, D.by - 0.36, y) * sstep(0.1, 0.01, best);
+      low = sstep(D.L * 0.55 + 0.06, D.L * 0.55 - 0.06, y);
+    }
+    const rest = 1 - lw;
+    si.set([0, 1, 2 + Math.max(0, leg), 6 + Math.max(0, leg)], i * 4);
+    sw.set([rest * (1 - hw), rest * hw, lw * (1 - low), lw * low], i * 4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(net.pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(net.nor, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4));
+  g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
+  g.setIndex(net.idx);
+  g.setAttribute("rest", new THREE.Float32BufferAttribute(net.pos, 3));
+  g.computeBoundingSphere();
+  g.boundingSphere.radius += 0.5;
+  const headPivot = new V3(0, D.by + 0.12 + D.neck * 0.45, D.head.c.z - 0.22);
+  const bodyPivot = new V3(0, D.by, -0.1);
+  const hc = D.head.c, mane = h.shape.mane || 1;
+  const at = (dx, dy, dz) => surfacePoint(sdf.f, hc, new V3(dx, dy, dz));
+  const face = [], eyes = [], lids = [], ears = [[], []];
+  const muz = at(0, -0.17, 1), mr = D.hd * 1.06;
+  const mc = muz.p.clone().addScaledVector(muz.n, 0.012);
+  face.push(paint(orient(ball(0.205 * mr, 0.175 * mr, 0.115 * mr, 22), mc, new V3(0, -0.04, 1).normalize()), h.muzzle));
+  for (const s of [-1, 1]) {
+    face.push(paint(orient(ball(0.017, 0.022, 0.012, 8), new V3(s * 0.06 * mr, mc.y + 0.02 * mr, mc.z + 0.1 * mr), new V3(s * 0.3, 0.1, 1).normalize()), new THREE.Color(h.muzzle).multiplyScalar(0.45).getHex()));
+    const e = at(s * 0.62, 0.09, 0.79), big = h.oddEyes ? s > 0 ? 1.28 : 0.82 : 1;
+    eyes.push(orient(ball(0.066 * big * mr, 0.09 * big * mr, 0.047 * mr), e.p.clone().addScaledVector(e.n, -8e-3), e.n));
+    if (h.sleepy) lids.push(paint(orient(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.075 * mr, 0.096 * mr, 0.058 * mr), e.p.clone().addScaledVector(e.n, -6e-3), e.n), new THREE.Color(h.coat).multiplyScalar(0.82).getHex()));
+    if (h.boss) lids.push(paint(orient(new THREE.BoxGeometry(0.17, 0.05, 0.06), e.p.clone().addScaledVector(e.n, 0.025).add(new V3(0, 0.085, 0)), e.n, -s * 0.42), 1314838));
+    const er = at(s * 0.76, 0.7, -0.08), es = 1.15 * mr, up = er.n.clone().add(new V3(0, 0.6, 0)).normalize();
+    const root = er.p.clone().addScaledVector(up, 0.07 * es);
+    const eq = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), up);
+    const ear = (geo, off, color) => paint(geo.translate(off.x, off.y, off.z).applyQuaternion(eq).translate(root.x, root.y, root.z), color);
+    ears[s > 0 ? 0 : 1].root = er.p;
+    ears[s > 0 ? 0 : 1].push(ear(ball(0.096 * es, 0.135 * es, 0.06 * es), new V3(0, 0, 0), h.coat), ear(ball(0.058 * es, 0.092 * es, 0.022 * es), new V3(0, 6e-3, 0.052 * es), h.mane[h.mane.length - 1]));
+  }
+  const headMane = [], backMane = [];
+  if (h.floof) {
+    let k = 7;
+    const r = () => (k = k * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 120; i++) {
+      const u = r(), a = lerp(0.55, 2.75, u), side = (r() - 0.5) * 1.7;
+      const dir = new V3(Math.sin(side) * (0.35 + u), Math.sin(a), Math.cos(a)).normalize();
+      const s = at(dir.x, dir.y, dir.z);
+      if (s.n.z > 0.75 && s.p.y < hc.y + 0.25) continue;
+      const rad = 0.09 + r() * 0.075;
+      headMane.push(paint(ball(rad, rad, rad, 8).translate(s.p.x + s.n.x * rad * 0.65, s.p.y + s.n.y * rad * 0.65, s.p.z + s.n.z * rad * 0.65), h.mane[i % 3 === 0 ? 1 : 0]));
+    }
+  } else {
+    const arc = [];
+    for (let i = 0; i <= 14; i++) {
+      const a = lerp(0.82, 2.82, i / 14);
+      arc.push(at(0, Math.sin(a), Math.cos(a)));
+    }
+    const cols = h.mane.length > 2 ? [h.mane[0], h.mane[1], h.mane[2], h.mane[0]] : [h.mane[0], h.mane[1], h.mane[0]];
+    headMane.push(crest(arc, [0.14 * mane, 0.27 * mane, 0.28 * mane, 0.25 * mane, 0.21 * mane, 0.13 * mane], cols, 0.24 * (0.75 + 0.25 * D.w)));
+  }
+  const spine = (z0, z1, hgt, n2) => {
+    const s = [];
+    for (let i = 0; i <= 8; i++) s.push(surfacePoint(sdf.f, new V3(0, D.by, lerp(z0, z1, i / 8)), new V3(0, 1, 0)));
+    for (let k = 0; k < n2; k++) {
+      const a = k / n2 * 8 | 0, b = Math.ceil((k + 1) / n2 * 8);
+      backMane.push(crest(s.slice(a, b + 1), [0.06, hgt * mane, 0.07], [h.mane[(k + 1) % h.mane.length]], 0.17));
+    }
+  };
+  spine(-0.47 * D.len - 0.02, -0.76 * D.len - 0.02, 0.17, 3);
+  const tr = surfacePoint(sdf.f, new V3(0, D.by + 0.05, -0.3), new V3(0, 0.12, -1)).p;
+  const tl = 0.9 + 0.1 * mane;
+  const curve = new THREE.CatmullRomCurve3([new V3(0, 0, 0.07), new V3(0, 0.03, -0.14 * tl), new V3(0, -0.08, -0.27 * tl), new V3(0, -0.17 * tl, -0.37 * tl), new V3(0, -0.12 * tl, -0.48 * tl)]);
+  const tail = tailGeo(curve, h.mane[0], h.mane[h.mane.length - 1], 0.12 * (h.floof ? 1.8 : 1) * (0.7 + 0.3 * mane));
+  const rel = (geos, pivot) => geos.length ? mergeGeometries(geos).translate(-pivot.x, -pivot.y, -pivot.z) : null;
+  const out = {
+    D,
+    sdf,
+    body: g,
+    headPivot,
+    bodyPivot,
+    face: rel(face, headPivot),
+    eyes: rel(eyes, headPivot),
+    lids: rel(lids, headPivot),
+    ears: ears.map((e) => ({ geo: rel(e, e.root), pos: e.root.clone().sub(headPivot) })),
+    headMane: rel(headMane, headPivot),
+    backMane: rel(backMane, bodyPivot),
+    tail,
+    tailPos: tr.clone().sub(bodyPivot)
+  };
+  geoCache.set(key, out);
+  return out;
+}
+function jockey(no) {
+  const g = new THREE.Group(), silk = GATE_COLORS[no - 1], skin = 16767416, parts = [];
+  const cap = (a, b, r, color) => {
+    const d = b.clone().sub(a), geo = new THREE.CapsuleGeometry(r, d.length(), 4, 10);
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.normalize()));
+    parts.push(paint(geo.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), color));
+  };
+  cap(new V3(0, 0.1, -0.04), new V3(0, 0.27, 0.04), 0.125, silk);
+  parts.push(paint(ball(0.132, 0.13, 0.132, 16).translate(0, 0.5, 0.09), skin));
+  parts.push(paint(new THREE.SphereGeometry(0.148, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.56).translate(0, 0.515, 0.085), silk === 16777215 ? 15087942 : silk));
+  parts.push(paint(new THREE.BoxGeometry(0.2, 0.022, 0.09).translate(0, 0.535, 0.215), 2237482));
+  for (const s of [-1, 1]) {
+    parts.push(paint(ball(0.019, 0.026, 0.012, 8).translate(s * 0.05, 0.485, 0.215), 1314836));
+    cap(new V3(s * 0.13, 0.3, 0.03), new V3(s * 0.15, 0.18, 0.2), 0.042, silk);
+    parts.push(paint(ball(0.045, 0.045, 0.045, 8).translate(s * 0.14, 0.17, 0.25), skin));
+    cap(new V3(s * 0.1, 0.07, -0.06), new V3(s * 0.34, -0.02, 0.08), 0.058, 15921906);
+    cap(new V3(s * 0.36, -0.04, 0.08), new V3(s * 0.4, -0.2, -0.01), 0.052, 2499110);
+  }
+  const m = new THREE.Mesh(mergeGeometries(parts), M.matte);
+  m.castShadow = true;
+  g.add(m);
+  return g;
+}
+var Horse3D = class {
+  constructor(h, { cell = 0.044 } = {}) {
+    const G = buildGeometry(h, cell), D = G.D;
+    this.h = h;
+    this.D = D;
+    this.G = G;
+    this.root = new THREE.Group();
+    this.root.name = h.id;
+    const mat = h.metal ? M.gold : M.matte;
+    const mesh2 = new THREE.SkinnedMesh(G.body, coatMaterial(h, D));
+    mesh2.castShadow = true;
+    mesh2.receiveShadow = false;
+    mesh2.frustumCulled = false;
+    const bone = (parent, p) => {
+      const b = new THREE.Bone();
+      b.position.copy(p);
+      parent.add(b);
+      return b;
+    };
+    const base = new THREE.Bone();
+    mesh2.add(base);
+    const body = bone(base, G.bodyPivot);
+    const head = bone(body, G.headPivot.clone().sub(G.bodyPivot));
+    const up = [], low = [];
+    D.legs.forEach((l) => {
+      const u = bone(base, l.hip), knee = new V3(l.hip.x, D.L * 0.55, l.hip.z);
+      up.push(u);
+      low.push(bone(u, knee.sub(l.hip)));
+    });
+    mesh2.updateMatrixWorld(true);
+    mesh2.bind(new THREE.Skeleton([body, head, ...up, ...low]));
+    this.bones = { base, body, head, up, low };
+    this.root.add(mesh2);
+    const add = (parent, geo, material = M.matte, shadow = true) => {
+      if (!geo) return null;
+      const m = new THREE.Mesh(geo, material);
+      m.castShadow = shadow;
+      parent.add(m);
+      return m;
+    };
+    add(head, G.face);
+    add(head, G.eyes, h.boss ? M.red : M.eye, false);
+    this.lids = add(head, G.lids, M.matte, false);
+    this.ears = G.ears.map((e) => {
+      const m = add(head, e.geo, mat);
+      m.position.copy(e.pos);
+      return m;
+    });
+    this.headMane = add(head, G.headMane, mat);
+    add(body, G.backMane, mat);
+    this.tail = add(body, G.tail, mat);
+    this.tail.position.copy(G.tailPos);
+    this.phase = Math.random() * 6;
+    this.t = Math.random() * 10;
+    this.quirk = 0;
+    this.air = 0;
+    this.saddle = null;
+    this.rider = null;
+    this.height = D.head.c.y + D.head.r.y + 0.2;
+  }
+  /* ゼッケンと騎手（馬番が決まってから） */
+  dress(no, withRider = true) {
+    const { body } = this.bones, D = this.D, P = this.G.bodyPivot, f = this.G.sdf.f;
+    if (this.saddle) body.remove(this.saddle);
+    if (this.rider) body.remove(this.rider);
+    this.saddle = null;
+    this.rider = null;
+    if (!no) return;
+    const s = this.saddle = new THREE.Group();
+    body.add(s);
+    const NZ = 6, NA = 16, z0 = -0.45 * D.len - 0.02, z1 = -0.08, pos = [], idx = [];
+    const pt = (z, a) => surfacePoint(f, new V3(0, D.by, z), new V3(Math.sin(a), Math.cos(a), 0));
+    for (let i = 0; i <= NZ; i++) for (let j = 0; j <= NA; j++) {
+      const q = pt(lerp(z0, z1, i / NZ), lerp(-1.45, 1.45, j / NA));
+      q.p.addScaledVector(q.n, 0.016).sub(P);
+      pos.push(q.p.x, q.p.y, q.p.z);
+    }
+    for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) {
+      const a = i * (NA + 1) + j, b = a + NA + 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const cloth = new THREE.Mesh(g, M.saddle[no - 1]);
+    s.add(cloth);
+    for (const side of [-1, 1]) {
+      const q = pt((z0 + z1) / 2, side * 1.3);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), M.numMat(no));
+      m.position.copy(q.p).addScaledVector(q.n, 0.034).sub(P);
+      m.lookAt(m.position.clone().add(q.n));
+      s.add(m);
+    }
+    if (withRider) {
+      const top = pt((z0 + z1) / 2 - 0.02, 0).p;
+      this.rider = jockey(no);
+      this.rider.scale.setScalar(1.18);
+      this.riderY = top.y - P.y + 0.08;
+      this.rider.position.set(0, this.riderY, top.z - P.z);
+      body.add(this.rider);
+    }
+  }
+  /* o: {speed, state:'run'|'idle'|'win'|'lose'|'gate', weird, spurt, crouch, turn} */
+  update(dt, o = {}) {
+    const h = this.h, gt = h.shape && h.gait, D = this.D, B = this.bones, v = o.speed || 0, state = o.state || "run";
+    this.t += dt;
+    const t = this.t;
+    const gait = v < 0.25 ? 0 : v < 3 ? 1 : v < 8 ? 2 : 3;
+    const freq = [0, 1.25 + v * 0.25, 1.6 + v * 0.13, 1.55 + v * 0.085][gait] * gt.freq;
+    this.phase += dt * freq * Math.PI * 2;
+    const ph = this.phase, k = clamp2(v / 15, 0, 1);
+    let y = 0, pitch = 0, roll = 0, yaw = 0, headX = 0, headZ = 0, headY = 0, sq = 0, ear = 0, tailX = 0, tailY = 0;
+    const leg = [0, 0, 0, 0], knee = [0, 0, 0, 0];
+    const offs = gait === 3 ? [0, 0.1, 0.52, 0.62] : gait === 2 ? [0, 0.5, 0.5, 0] : [0, 0.5, 0.75, 0.25];
+    if (gait) {
+      const amp = [0, 0.42, 0.62, 0.95][gait] * gt.swing * (D.L < 0.25 ? 1.15 : 1);
+      for (let i = 0; i < 4; i++) {
+        const p = ph + offs[i] * Math.PI * 2;
+        leg[i] = Math.sin(p) * amp;
+        knee[i] = Math.max(0, -Math.cos(p)) * amp * (i < 2 ? 1.25 : -0.9);
+      }
+      const hop = gait === 3 ? Math.max(0, Math.sin(ph + 0.6)) * 0.14 : Math.abs(Math.sin(ph)) * [0, 0.025, 0.065][gait];
+      y = hop * gt.bounce * (0.75 + 0.25 * Math.min(1, D.L / 0.4));
+      pitch = gait === 3 ? Math.sin(ph - 0.5) * 0.085 * gt.bounce ** 0.4 : 0;
+      headX = -pitch * 0.5 + Math.sin(ph + 1.4) * 0.05 * (gait === 3 ? 1.4 : 1) + (o.spurt ? 0.16 : 0) + k * 0.05;
+      tailX = -0.25 - k * 0.65 + Math.sin(ph - 1) * 0.22;
+      tailY = Math.sin(ph * 0.5) * 0.15;
+      ear = Math.sin(ph + 2) * 0.12 * (gt.ears || 1) - k * 0.16;
+      if (gt.roll) roll = Math.sin(ph * 0.5) * gt.roll;
+      if (gt.wobble) {
+        roll += Math.sin(t * 6.3) * gt.wobble * 0.5;
+        yaw = Math.sin(t * 3.7) * gt.wobble * 0.6;
+        headZ = Math.sin(t * 5.1) * gt.wobble;
+      }
+      if (gt.sway) headZ = Math.sin(ph * 0.5) * gt.sway;
+      if (gt.nod) headX += 0.18 + Math.max(0, Math.sin(t * 1.9)) * gt.nod * (o.spurt ? 0 : 1);
+      if (gt.squash) sq = Math.sin(ph * 2) * gt.squash * k;
+      if (gt.prance) for (let i = 0; i < 2; i++) knee[i] *= 1 + gt.prance;
+      if (o.weird) {
+        const w = Math.sin(t * 9);
+        if (h.id === "chaos" || h.id === "floof") {
+          yaw += t * 11 % (Math.PI * 2);
+          y += 0.2 * Math.abs(w);
+        } else if (h.id === "meatball" || h.id === "potato") {
+          sq = w * 0.2;
+          y += Math.abs(w) * 0.35;
+        } else {
+          for (let i = 0; i < 4; i++) leg[i] = Math.sin(t * 22 + i % 2 * 3.14) * 1.1;
+          roll += w * 0.18;
+          y += Math.abs(Math.sin(t * 7)) * 0.18;
+          headZ += w * 0.3;
+        }
+      }
+    } else {
+      const br = Math.sin(t * 2.1);
+      sq = br * 0.012;
+      headX = br * 0.02;
+      tailX = Math.sin(t * 1.3) * 0.12;
+      tailY = Math.sin(t * 0.9) * 0.35;
+      ear = Math.pow(Math.max(0, Math.sin(t * 0.7 + 1)), 12) * 0.5;
+      headY = Math.sin(t * 0.43) * 0.22;
+      if (h.sleepy) {
+        const n = t % 5 / 5;
+        headX = 0.12 + (n < 0.7 ? n * 0.35 : 0.25 * (1 - (n - 0.7) / 0.3));
+        headY *= 0.2;
+      }
+    }
+    if (state === "win") {
+      const j = Math.abs(Math.sin(t * 5));
+      y = j * 0.45;
+      pitch = -0.34 * Math.max(0, Math.sin(t * 2.5));
+      headX = -0.22;
+      leg[0] = leg[1] = -0.7 * Math.max(0, Math.sin(t * 2.5));
+      tailY = Math.sin(t * 14) * 0.6;
+      ear = 0;
+      if (h.id === "chaos") yaw = t * 6;
+      if (h.id === "meatball") sq = Math.sin(t * 10) * 0.18;
+    } else if (state === "lose") {
+      headX = 0.42 + Math.sin(t * 1.4) * 0.04;
+      headY = Math.sin(t * 0.8) * 0.12;
+      ear = -0.55;
+      tailX = 0.25;
+      tailY = 0;
+      sq = -0.02 + Math.sin(t * 1.4) * 0.015;
+    }
+    if (this.quirk > 0) {
+      this.quirk -= dt;
+      const q = 1 - this.quirk / 2.6, s = Math.sin(Math.PI * clamp2(q, 0, 1)), w = Math.sin(t * 18);
+      switch (h.id) {
+        case "king":
+          pitch += s * 0.2;
+          headX += s * 0.35;
+          break;
+        case "potato":
+          roll += s * w * 0.12 + s * Math.sin(t * 6) * 0.22;
+          break;
+        case "prince":
+          headZ += s * Math.sin(t * 7) * 0.38;
+          headX -= s * 0.2;
+          break;
+        case "chaos":
+          yaw += sstep(0, 1, q) * Math.PI * 2;
+          y += s * 0.25;
+          break;
+        case "shorty":
+          y += s * 0.14;
+          pitch -= s * 0.42;
+          headX -= s * 0.2;
+          break;
+        case "tall":
+          headX -= s * 0.38;
+          headY += s * 0.5;
+          break;
+        case "golden":
+          pitch -= s * 0.2;
+          headY += s * 0.65;
+          leg[0] -= s * 0.9;
+          knee[0] += s * 1.3;
+          break;
+        case "sleepy":
+          headX += s * 0.55;
+          headZ += s * 0.25;
+          break;
+        case "floof":
+          roll += s * w * 0.09;
+          headZ += s * w * 0.18;
+          break;
+        case "meatball":
+          y += Math.abs(Math.sin(q * Math.PI * 3)) * 0.3 * s;
+          sq = Math.sin(q * Math.PI * 6) * 0.16;
+          break;
+        case "spotty":
+          ear += s * Math.sin(t * 11) * 0.7;
+          headZ += s * 0.12;
+          break;
+        case "boss":
+          headX += s * 0.28;
+          leg[1] -= s * Math.max(0, w) * 0.7;
+          break;
+      }
+    }
+    const lean = clamp2(o.turn || 0, -0.2, 0.2);
+    B.base.position.y = y;
+    B.base.rotation.set(pitch, yaw, roll + lean);
+    B.body.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+    B.head.rotation.set(headX, headY, headZ);
+    for (let i = 0; i < 4; i++) {
+      B.up[i].rotation.x = leg[i] - pitch * 0.4;
+      B.low[i].rotation.x = knee[i];
+    }
+    this.ears[0].rotation.set(ear * 0.6, 0, -ear * 0.5);
+    this.ears[1].rotation.set(h.id === "spotty" ? -ear * 0.6 : ear * 0.6, 0, ear * 0.5);
+    this.tail.rotation.set(tailX, tailY, 0);
+    this.tail.scale.z = 1 + k * 0.25;
+    if (this.headMane) this.headMane.rotation.x = -k * 0.06 + Math.sin(ph * 2) * 0.018 * (gait ? 1 : 0);
+    if (this.rider) {
+      const crouch = o.crouch || o.spurt ? 1 : v > 11 ? 0.55 : 0;
+      this.rider.rotation.x = lerp(this.rider.rotation.x, crouch * 0.55, 0.12);
+      this.rider.position.y = this.riderY + (gait === 3 ? Math.max(0, Math.sin(ph - 0.4)) * 0.07 : 0);
+      if (state === "win") this.rider.rotation.x = -0.25;
+    }
+  }
+};
+var HorseManager = {
+  map: /* @__PURE__ */ new Map(),
+  get(id) {
+    let m = this.map.get(id);
+    if (!m) {
+      m = new Horse3D(HORSES.find((h) => h.id === id), this.opts);
+      this.map.set(id, m);
+    }
+    return m;
+  },
+  opts: {}
+};
+
+// src/40_world.js
+import * as THREE2 from "three";
+import { mergeGeometries as mergeGeometries2 } from "three/addons/utils/BufferGeometryUtils.js";
+var V32 = THREE2.Vector3;
+var seed = 7;
+var R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+var rr = (a, b) => a + R() * (b - a);
+var PADDOCK = new V32(-48, 0, 152);
+var PODIUM = new V32(36, 0, 6);
+var STAND_Z = COURSES.turf.R + COURSES.turf.W + 7;
+var lam = (color, extra) => new THREE2.MeshLambertMaterial({ color, ...extra });
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent) {
+  const m = new THREE2.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+var box = (w, h, d, mat, x, y, z, parent) => mesh(new THREE2.BoxGeometry(w, h, d), mat, x, y, z, parent);
+function colored(geo, hex) {
+  const g = geo.index ? geo.toNonIndexed() : geo, c = new THREE2.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute("color", new THREE2.BufferAttribute(a, 3));
+  g.deleteAttribute("uv");
+  return g;
+}
+function signTexture(text, { w = 512, h = 128, bg = "#1d3b2a", fg = "#fff", font = "bold 72px system-ui,sans-serif", border } = {}) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d");
+  x.fillStyle = bg;
+  x.fillRect(0, 0, w, h);
+  if (border) {
+    x.strokeStyle = border;
+    x.lineWidth = 8;
+    x.strokeRect(4, 4, w - 8, h - 8);
+  }
+  x.fillStyle = fg;
+  x.font = font;
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(text, w / 2, h / 2 + 4, w - 20);
+  const t = new THREE2.CanvasTexture(c);
+  t.colorSpace = THREE2.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function sign(text, w, h, opt, x, y, z, parent, ry = 0) {
+  const m = mesh(new THREE2.PlaneGeometry(w, h), new THREE2.MeshBasicMaterial({ map: signTexture(text, opt), side: THREE2.FrontSide }), x, y, z, parent);
+  m.rotation.y = ry;
+  return m;
+}
+function ringGeometry(course, d0, d1, stepS = 3, stepD = 8) {
+  const L2 = lapLength(course), n = Math.round(L2 / stepS), pos = [], idx = [], info = [], tp = {};
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= stepD; j++) {
+    const s = i / n * L2, d = d0 + (d1 - d0) * j / stepD;
+    trackPoint(course, i === n ? 0 : s, d, tp);
+    pos.push(tp.x, 0, tp.z);
+    info.push(Math.floor(i / 5) % 2, R(), j / stepD);
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < stepD; j++) {
+    const a = i * (stepD + 1) + j, b = a + stepD + 1;
+    idx.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE2.BufferGeometry();
+  g.setAttribute("position", new THREE2.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) {
+    idx.reverse();
+    g.setIndex(idx);
+    g.computeVertexNormals();
+  }
+  g.setAttribute("color", new THREE2.BufferAttribute(new Float32Array(pos.length), 3));
+  g.userData.info = info;
+  return g;
+}
+function paintRing(g, a, b, edge) {
+  const info = g.userData.info, col = g.attributes.color, ca = new THREE2.Color(a), cb = new THREE2.Color(b), ce = new THREE2.Color(edge ?? a), c = new THREE2.Color();
+  for (let i = 0; i < col.count; i++) {
+    c.copy(info[i * 3] ? ca : cb);
+    const t = info[i * 3 + 2];
+    if (t === 0 || t === 1) c.lerp(ce, 0.5);
+    c.multiplyScalar(0.93 + info[i * 3 + 1] * 0.13);
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  col.needsUpdate = true;
+}
+function paintNoise(g, colors) {
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), cs = colors.map((c2) => new THREE2.Color(c2)), c = new THREE2.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    const n = Math.sin(x * 0.061 + Math.sin(z * 0.043) * 2) * Math.sin(z * 0.074 + 1.7) * 0.5 + 0.5, m = Math.sin(x * 0.19 + z * 0.11) * Math.sin(z * 0.23 - x * 0.07) * 0.5 + 0.5;
+    c.copy(cs[0]).lerp(cs[1], n).lerp(cs[2], m * 0.5).multiplyScalar(0.95 + R() * 0.09);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute("color", new THREE2.BufferAttribute(col, 3));
+}
+var PAL = {
+  day: { turfA: 7649347, turfB: 6399542, turfE: 11061594, dirtA: 12950118, dirtB: 12291932, ground: [7122495, 9224780, 5214518], sand: 14205850, leaf: [4164156, 6202687, 3109957], hill: 7315314 },
+  snow: { turfA: 15922939, turfB: 14871541, turfE: 12899558, dirtA: 14275276, dirtB: 13617088, ground: [15660025, 16777215, 14411506], sand: 15131874, leaf: [9416872, 14674672, 7312524], hill: 13228262 }
+};
+var World = class {
+  constructor(scene) {
+    this.scene = scene;
+    const g = this.root = new THREE2.Group();
+    scene.add(g);
+    this.time = 0;
+    this.cheer = 0;
+    this.u = { time: { value: 0 }, cheer: { value: 0 }, night: { value: 0 } };
+    this.buildSky(g);
+    this.buildGround(g);
+    this.buildTrack(g);
+    this.buildRails(g);
+    this.buildMarkers(g);
+    this.buildStand(g);
+    this.buildScreen(g);
+    this.buildTower(g);
+    this.buildPaddock(g);
+    this.buildBacklot(g);
+    this.buildInfield(g);
+    this.buildScenery(g);
+    this.buildGate(g);
+    this.buildLights();
+    this.buildNight(g);
+    this.buildParticles(g);
+    g.traverse((o) => {
+      if (o.isMesh && o.material.isMeshLambertMaterial) o.receiveShadow = true;
+    });
+  }
+  buildSky(g) {
+    this.skyU = { top: { value: new THREE2.Color() }, bot: { value: new THREE2.Color() }, sunC: { value: new THREE2.Color() }, sunD: { value: new V32(0.4, 0.6, 0.5).normalize() } };
+    const m = new THREE2.ShaderMaterial({
+      uniforms: this.skyU,
+      side: THREE2.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: "varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position.z = gl_Position.w; }",
+      fragmentShader: `uniform vec3 top, bot, sunC, sunD; varying vec3 v;
+        void main(){ vec3 d = normalize(v); vec3 c = mix(bot, top, pow(clamp(d.y*1.6, 0., 1.), .7));
+          float s = max(dot(d, sunD), 0.); c += sunC * (pow(s, 900.) * 1.5 + pow(s, 24.) * .18);
+          gl_FragColor = vec4(c, 1.); #include <colorspace_fragment>
+        }`.replace("; #include", ";\n#include")
+    });
+    this.sky = mesh(new THREE2.SphereGeometry(900, 24, 12), m, 0, 0, 0, g);
+    this.sky.frustumCulled = false;
+    this.sky.renderOrder = -1;
+    const puffs = [];
+    for (let c = 0; c < 22; c++) {
+      const a = c / 22 * 6.283 + rr(-0.1, 0.1), r = rr(470, 620), cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = rr(90, 190), s = rr(9, 20);
+      for (let k = 0; k < 6; k++) puffs.push(new THREE2.IcosahedronGeometry(s * rr(0.5, 1), 2).scale(1.3, 0.7, 1).translate(cx + (k - 2.5) * s * 0.8, cy + rr(-0.15, 0.3) * s, cz + rr(-0.5, 0.5) * s));
+    }
+    this.cloudMat = lam(16777215, { emissive: 9083568, fog: false });
+    this.clouds = mesh(mergeGeometries2(puffs), this.cloudMat, 0, 0, 0, g);
+    const st = [];
+    for (let i = 0; i < 700; i++) {
+      const a = R() * 6.283, e = Math.asin(rr(0.08, 1));
+      st.push(Math.cos(a) * Math.cos(e) * 800, Math.sin(e) * 800, Math.sin(a) * Math.cos(e) * 800);
+    }
+    const sg = new THREE2.BufferGeometry();
+    sg.setAttribute("position", new THREE2.Float32BufferAttribute(st, 3));
+    this.stars = new THREE2.Points(sg, new THREE2.PointsMaterial({ color: 14674175, size: 1.8, sizeAttenuation: false, fog: false }));
+    g.add(this.stars);
+  }
+  buildGround(g) {
+    const geo = new THREE2.PlaneGeometry(1100, 1100, 220, 220).rotateX(-Math.PI / 2);
+    this.groundGeo = geo;
+    paintNoise(geo, PAL.day.ground);
+    this.ground = mesh(geo, lam(16777215, { vertexColors: true }), 0, -0.06, 0, g);
+  }
+  buildTrack(g) {
+    const m = lam(16777215, { vertexColors: true });
+    const t = COURSES.turf, d = COURSES.dirt;
+    this.turfGeo = ringGeometry(t.R, 0, t.W);
+    this.dirtGeo = ringGeometry(d.R, 0, d.W);
+    mesh(this.turfGeo, m, 0, 0, 0, g);
+    mesh(this.dirtGeo, m, 0, 0.01, 0, g);
+    const c = document.createElement("canvas");
+    c.width = 16;
+    c.height = 160;
+    const x = c.getContext("2d");
+    for (let j = 0; j < 20; j++) for (let i = 0; i < 2; i++) {
+      x.fillStyle = (i + j) % 2 ? "#fff" : "#222";
+      x.fillRect(i * 8, j * 8, 8, 8);
+    }
+    const tex = new THREE2.CanvasTexture(c);
+    tex.colorSpace = THREE2.SRGBColorSpace;
+    tex.magFilter = THREE2.NearestFilter;
+    const fx = -STRAIGHT / 2 + FINISH_S;
+    for (const co of [t, d]) {
+      const l = mesh(new THREE2.PlaneGeometry(1.2, co.W).rotateX(-Math.PI / 2), lam(16777215, { map: tex }), fx, 0.04, co.R + co.W / 2, g);
+      l.receiveShadow = true;
+    }
+    const red = lam(14233660), white = lam(16777215);
+    for (const z of [t.R - 0.9, t.R + t.W + 0.9]) {
+      mesh(new THREE2.CylinderGeometry(0.22, 0.28, 7, 10), white, fx, 3.5, z, g);
+      for (let k = 0; k < 4; k++) mesh(new THREE2.CylinderGeometry(0.3, 0.3, 0.55, 10), red, fx, 1 + k * 1.6, z, g);
+    }
+    box(0.4, 1.5, t.W + 2.2, lam(2106412), fx, 7.4, t.R + t.W / 2, g);
+    const o = { bg: "#20242c", fg: "#ffe27a", font: "bold 96px system-ui,sans-serif" };
+    sign("G O A L", 12, 1.3, o, fx - 0.22, 7.4, t.R + t.W / 2, g, -Math.PI / 2);
+    sign("G O A L", 12, 1.3, o, fx + 0.22, 7.4, t.R + t.W / 2, g, Math.PI / 2);
+  }
+  buildRails(g) {
+    const white = lam(16185332), tp = {};
+    const posts = [], lines = [[COURSES.turf.R, -0.35], [COURSES.turf.R, COURSES.turf.W + 0.35], [COURSES.dirt.R, -0.35], [COURSES.dirt.R, COURSES.dirt.W + 0.35]];
+    for (const [course, d] of lines) {
+      const L2 = lapLength(course), pts = [];
+      for (let s = 0; s < L2; s += 4) {
+        trackPoint(course, s, d, tp);
+        pts.push(new V32(tp.x, 0.85, tp.z));
+      }
+      const curve = new THREE2.CatmullRomCurve3(pts, true);
+      mesh(new THREE2.TubeGeometry(curve, pts.length * 2, 0.07, 5, true), white, 0, 0, 0, g);
+      for (let s = 0; s < L2; s += 3.2) {
+        trackPoint(course, s, d, tp);
+        posts.push([tp.x, tp.z]);
+      }
+    }
+    const im = new THREE2.InstancedMesh(new THREE2.CylinderGeometry(0.055, 0.065, 0.85, 6).translate(0, 0.425, 0), white, posts.length), m4 = new THREE2.Matrix4();
+    posts.forEach((p, i) => im.setMatrixAt(i, m4.makeTranslation(p[0], 0, p[1])));
+    g.add(im);
+  }
+  buildMarkers(g) {
+    const tp = {}, T = COURSES.turf, D = COURSES.dirt, pole = lam(3817288);
+    const put = (course, s, d, text, bg, fg) => {
+      trackPoint(course.R, s, d, tp);
+      const grp = new THREE2.Group();
+      grp.position.set(tp.x, 0, tp.z);
+      grp.rotation.y = Math.atan2(-tp.fx, -tp.fz);
+      g.add(grp);
+      mesh(new THREE2.CylinderGeometry(0.09, 0.09, 2.6, 8), pole, 0, 1.3, 0, grp);
+      const opt = { w: 256, h: 160, bg, fg, font: "bold 84px system-ui,sans-serif", border: fg };
+      sign(text, 2, 1.25, opt, 0, 3.1, 0.02, grp);
+      sign(text, 2, 1.25, opt, 0, 3.1, -0.02, grp, Math.PI);
+    };
+    for (const course of [T, D]) {
+      const L2 = lapLength(course.R), arc = Math.PI * course.R;
+      for (let m = 200; m < L2; m += 200) put(course, (FINISH_S - m + L2) % L2, -1.5, String(m), "#ffffff", "#1d3b2a");
+      [[STRAIGHT + 4, "1C"], [STRAIGHT + arc / 2, "2C"], [2 * STRAIGHT + arc + 4, "3C"], [2 * STRAIGHT + 1.5 * arc, "4C"]].forEach(([s, t]) => put(course, s, -2.4, t, "#e8a514", "#1b1d22"));
+    }
+  }
+  buildStand(g) {
+    const concrete = lam(14276303), dark = lam(5529710), roofM = lam(3104080), trim = lam(16052194), Z = STAND_Z, W = 164, rows = 10;
+    for (let i = 0; i < rows; i++) box(W, 0.7 + i * 0.75, 1.55, concrete, -4, (0.7 + i * 0.75) / 2, Z + 1 + i * 1.55, g);
+    const back = Z + 1 + rows * 1.55;
+    box(W + 2, 18, 1, lam(15196626), -4, 9, back + 0.4, g);
+    box(W + 6, 0.5, 17, roofM, -4, 16.6, Z + 9.6, g).rotation.x = -0.07;
+    box(W + 6, 1.3, 0.4, trim, -4, 16.7, Z + 1.1, g);
+    for (let x = -82; x <= 78; x += 20) {
+      box(0.45, 17, 0.45, dark, x, 8.5, back - 0.8, g);
+      box(0.3, 8.6, 0.3, dark, x, 12.6, Z + 8, g).rotation.x = -0.75;
+    }
+    sign("CHAOS RACECOURSE", 44, 3.2, { w: 1600, h: 116, bg: "#1d3b2a", fg: "#ffe9a8", font: "bold 88px Georgia,serif" }, -4, 19, Z + 1.2, g, Math.PI);
+    box(45, 3.6, 0.3, roofM, -4, 19, Z + 1.4, g);
+    const seats = [], folk = [];
+    for (let i = 0; i < rows; i++) for (let x = -82; x < 76; x += 1.05) {
+      if (Math.abs((x + 1e3) % 26 - 13) < 1) continue;
+      const p = [x, 0.7 + i * 0.75, Z + 1 + i * 1.55];
+      seats.push(p);
+      if (R() < 0.72) folk.push(p);
+    }
+    const m4 = new THREE2.Matrix4(), col = new THREE2.Color();
+    const seatI = new THREE2.InstancedMesh(mergeGeometries2([new THREE2.BoxGeometry(0.72, 0.12, 0.6).translate(0, 0.3, 0), new THREE2.BoxGeometry(0.72, 0.5, 0.1).translate(0, 0.55, 0.32)]), lam(16777215), seats.length);
+    seats.forEach((p, i) => {
+      seatI.setMatrixAt(i, m4.makeTranslation(...p));
+      seatI.setColorAt(i, col.set([3112298, 3108776, 3112298][(p[0] + 90) / 26 % 3 | 0]));
+    });
+    g.add(seatI);
+    const person = mergeGeometries2([
+      colored(new THREE2.CapsuleGeometry(0.24, 0.3, 3, 8).translate(0, 0.68, 0), 16777215),
+      colored(new THREE2.SphereGeometry(0.21, 10, 8).translate(0, 1.22, 0), 15976868)
+    ]);
+    this.crowdMat = lam(16777215, { vertexColors: true });
+    this.crowdMat.onBeforeCompile = (sh) => {
+      sh.uniforms.time = this.u.time;
+      sh.uniforms.cheer = this.u.cheer;
+      sh.vertexShader = "uniform float time, cheer;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
+        transformed.y += abs(sin(time * (3. + fract(ph) * 3.) + ph)) * (.03 + cheer * .45) * step(.01, position.y);
+        transformed.x += sin(time * 1.3 + ph) * .04;`);
+    };
+    const cI = new THREE2.InstancedMesh(person, this.crowdMat, folk.length);
+    const shirts = [15026253, 3900150, 16106776, 2269291, 15761456, 15921906, 9133302, 15760048, 3523286, 4475480];
+    folk.forEach((p, i) => {
+      cI.setMatrixAt(i, m4.makeTranslation(p[0] + rr(-0.1, 0.1), p[1], p[2] - 0.05));
+      cI.setColorAt(i, col.set(shirts[R() * shirts.length | 0]));
+    });
+    cI.frustumCulled = false;
+    g.add(cI);
+    this.folk = folk;
+    const ads = [["にんじん食堂", "#e8622a"], ["ひづめ靴店", "#24508f"], ["ふわふわ牧場", "#c2457a"], ["干し草銀行", "#2f7d44"], ["寝坊クラブ", "#4a4f88"], ["黄金ブラシ", "#8a6a10"], ["ポテト農園", "#8c5a2b"], ["CHAOS COLA", "#b3202c"]];
+    ads.forEach(([t, bg], i) => {
+      const x = -84 + i * 22;
+      sign(t, 14, 1.5, { w: 560, h: 60, bg, font: "bold 44px system-ui,sans-serif" }, x, 1, Z - 0.2, g, Math.PI);
+      box(14.2, 1.7, 0.2, dark, x, 1, Z - 0.06, g);
+    });
+    for (let x = -84; x <= 76; x += 8) {
+      box(0.08, 2.2, 0.08, dark, x, 18, Z + 1.2, g);
+      const f = mesh(new THREE2.ConeGeometry(0.5, 1.6, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.08), lam(GATE_COLORS[2 + (x + 84) / 8 % 8]), x + 0.85, 18.7, Z + 1.2, g);
+      f.name = "flag";
+    }
+  }
+  buildScreen(g) {
+    const c = document.createElement("canvas");
+    c.width = 768;
+    c.height = 384;
+    this.screenCtx = c.getContext("2d");
+    const t = this.screenTex = new THREE2.CanvasTexture(c);
+    t.colorSpace = THREE2.SRGBColorSpace;
+    const z = 20, x = -20;
+    box(31, 16.6, 1.2, lam(2106670), x, 13, z - 0.7, g);
+    mesh(new THREE2.PlaneGeometry(30, 15), new THREE2.MeshBasicMaterial({ map: t, fog: false }), x, 13, z, g);
+    for (const dx of [-11, 11]) box(1.2, 6, 1.2, lam(3817805), x + dx, 3, z - 0.8, g);
+    this.drawScreen({ title: "CHAOS RACECOURSE", lines: [], sub: "WELCOME" });
+  }
+  drawScreen({ title, sub, lines }) {
+    const x = this.screenCtx;
+    x.fillStyle = "#0f1830";
+    x.fillRect(0, 0, 768, 384);
+    x.fillStyle = "#ffd95e";
+    x.font = "bold 44px system-ui,sans-serif";
+    x.textAlign = "center";
+    x.fillText(title, 384, 54, 740);
+    x.fillStyle = "#8fe3c8";
+    x.font = "bold 28px system-ui,sans-serif";
+    x.fillText(sub || "", 384, 94, 740);
+    x.textAlign = "left";
+    x.font = "bold 30px system-ui,sans-serif";
+    lines.slice(0, 6).forEach((l, i) => {
+      const y = 146 + i * 42;
+      x.fillStyle = css(GATE_COLORS[l.no - 1]);
+      x.fillRect(150, y - 30, 40, 36);
+      x.fillStyle = inkOn(GATE_COLORS[l.no - 1]);
+      x.textAlign = "center";
+      x.fillText(l.no, 170, y - 2);
+      x.textAlign = "left";
+      x.fillStyle = "#fff";
+      x.fillText(`${i + 1}  ${l.name}`, 214, y - 2);
+    });
+    this.screenTex.needsUpdate = true;
+  }
+  buildTower(g) {
+    const steel = lam(9148070), x = 70, z = STAND_Z + 2;
+    for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
+      box(0.35, 26, 0.35, steel, x + dx + 16, 13, z + dz + 6, g);
+    }
+    for (let y = 4; y < 26; y += 5) for (const dz of [-2, 2]) box(5.4, 0.18, 0.18, steel, x + 16, y, z + 6 + dz, g).rotation.z = y / 5 % 2 ? 0.7 : -0.7;
+    box(8, 4.2, 7, lam(15789280), x + 16, 28, z + 6, g);
+    box(8.1, 1.6, 7.1, new THREE2.MeshLambertMaterial({ color: 7977176, emissive: 1917526 }), x + 16, 28.4, z + 6, g);
+    box(9.4, 0.5, 8.4, lam(13119548), x + 16, 30.4, z + 6, g);
+    mesh(new THREE2.CylinderGeometry(0.1, 0.1, 6, 6), steel, x + 16, 33.5, z + 6, g);
+    sign("放送塔", 5, 1.2, { w: 256, h: 64, bg: "#c8303c", font: "bold 46px system-ui,sans-serif" }, x + 16, 26.4, z + 2.4, g, Math.PI);
+  }
+  buildPaddock(g) {
+    const P = PADDOCK, sand = lam(PAL.day.sand), grass = lam(7977290), white = lam(16052970), wood = lam(10120003);
+    this.sandMat = sand;
+    this.padGrass = grass;
+    mesh(new THREE2.CircleGeometry(27, 48).rotateX(-Math.PI / 2), sand, P.x, 0.03, P.z, g);
+    mesh(new THREE2.CircleGeometry(12, 40).rotateX(-Math.PI / 2), grass, P.x, 0.06, P.z, g);
+    for (const [r, n] of [[12.3, 34], [27.4, 72]]) {
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.283;
+        if (r > 20 && Math.abs(a - Math.PI * 1.5) < 0.2) continue;
+        mesh(new THREE2.CylinderGeometry(0.09, 0.11, 1, 6), white, P.x + Math.cos(a) * r, 0.5, P.z + Math.sin(a) * r, g);
+        const b = a + 6.283 / n / 2;
+        if (r > 20 && Math.abs(b - Math.PI * 1.5) < 0.25) continue;
+        box(0.1, 0.12, r * 6.283 / n, white, P.x + Math.cos(b) * r, 0.85, P.z + Math.sin(b) * r, g).rotation.y = -b;
+      }
+    }
+    mesh(new THREE2.CylinderGeometry(1.6, 2.2, 0.7, 20), lam(13617338), P.x, 0.35, P.z, g);
+    mesh(new THREE2.CylinderGeometry(0.12, 0.12, 5, 8), wood, P.x, 3, P.z, g);
+    sign("PADDOCK", 6, 1.4, { w: 384, h: 90, bg: "#1d3b2a", fg: "#ffe9a8", font: "bold 66px Georgia,serif" }, P.x, 5.6, P.z, g);
+    sign("PADDOCK", 6, 1.4, { w: 384, h: 90, bg: "#1d3b2a", fg: "#ffe9a8", font: "bold 66px Georgia,serif" }, P.x, 5.6, P.z - 0.02, g, Math.PI);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * 6.283 + 0.13;
+      this.bush(g, P.x + Math.cos(a) * 9.5, P.z + Math.sin(a) * 9.5, rr(0.6, 1));
+    }
+  }
+  bush(g, x, z, s) {
+    const m = this.bushMat || (this.bushMat = lam(4164164));
+    const b = mesh(new THREE2.IcosahedronGeometry(s, 2).scale(1, 0.75, 1), m, x, s * 0.5, z, g);
+    for (let i = 0; i < 4; i++) mesh(new THREE2.SphereGeometry(0.12, 6, 5), this.flowerMat || (this.flowerMat = lam(16748464, { emissive: 3805216 })), rr(-0.7, 0.7) * s, rr(0.2, 0.7) * s, rr(-0.7, 0.7) * s, b);
+  }
+  /* 厩舎・馬券うりば・整備エリア */
+  buildBacklot(g) {
+    const wall = lam(14262374), roof = lam(10697262), door = lam(5978662), cream = lam(16182484), teal = lam(2785146), hay = lam(14728524), steel = lam(8226708), red = lam(13976890);
+    const cyl = (r0, r12, h, m, x, y, z, n = 14) => mesh(new THREE2.CylinderGeometry(r0, r12, h, n), m, x, y, z, g);
+    for (let k = 0; k < 3; k++) {
+      const x = -108, z = 118 + k * 20;
+      box(30, 5, 9, wall, x, 2.5, z, g);
+      mesh(new THREE2.CylinderGeometry(6, 6, 31, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), roof, x, 6.6, z, g).scale.y = 0.62;
+      for (let i = 0; i < 6; i++) {
+        box(3, 3.2, 0.2, door, x - 12 + i * 4.8, 1.6, z - 4.55, g);
+        box(3.2, 0.2, 0.25, cream, x - 12 + i * 4.8, 1.9, z - 4.62, g);
+      }
+    }
+    sign("厩舎　STABLES", 12, 1.8, { w: 512, h: 76, bg: "#5b3a26", font: "bold 50px system-ui,sans-serif" }, -108, 4.4, 113.3, g, Math.PI);
+    for (let i = 0; i < 14; i++) cyl(1, 1, 1.6, hay, -88 + rr(-3, 3), 0.8, 116 + i * 2.6).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 4; k++) {
+      const x = 8 + k * 9, z = 128;
+      box(7, 4.4, 5, cream, x, 2.2, z, g);
+      box(8, 0.6, 6.4, k % 2 ? teal : red, x, 4.7, z, g);
+      box(5, 1.6, 0.3, door, x, 2.2, z - 2.55, g);
+    }
+    sign("馬券うりば（ゲーム内ポイント専用）", 26, 2.2, { w: 960, h: 82, bg: "#1d3b2a", fg: "#ffe9a8", font: "bold 52px system-ui,sans-serif" }, 21.5, 6.4, 125, g, Math.PI);
+    for (const x of [9.5, 33.5]) box(0.3, 6, 0.3, steel, x, 3, 125.2, g);
+    box(18, 0.1, 14, lam(10133670), 78, 0.05, 130, g);
+    for (const [x, z, m] of [[72, 126, red], [82, 133, teal]]) {
+      box(4, 1.4, 2.4, m, x, 1.6, z, g);
+      box(2, 1.6, 2.2, cream, x - 0.6, 3, z, g);
+      for (const [dx, dz, r] of [[-1.3, -1.3, 1], [-1.3, 1.3, 1], [1.5, -1.3, 0.65], [1.5, 1.3, 0.65]]) cyl(r, r, 0.5, door, x + dx, r, z + dz).rotation.x = Math.PI / 2;
+    }
+    cyl(1.1, 1.1, 4.5, steel, 86, 1.1, 126).rotation.z = Math.PI / 2;
+    sign("整備エリア", 7, 1.3, { w: 320, h: 60, bg: "#44505e", font: "bold 42px system-ui,sans-serif" }, 78, 4.2, 137, g, Math.PI);
+  }
+  buildInfield(g) {
+    const water = lam(5814232, { emissive: 932432 });
+    this.water = water;
+    mesh(new THREE2.CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(30, 1, 13), water, -34, 0.03, -8, g);
+    mesh(new THREE2.RingGeometry(1, 1.09, 48).rotateX(-Math.PI / 2).scale(30, 1, 13), lam(15260856), -34, 0.045, -8, g);
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * 6.283;
+      this.bush(g, -34 + Math.cos(a) * 34, -8 + Math.sin(a) * 16, rr(0.7, 1.4));
+    }
+    const fl = new THREE2.InstancedMesh(new THREE2.IcosahedronGeometry(0.34, 0), lam(16777215), 900), m4 = new THREE2.Matrix4(), c = new THREE2.Color();
+    const beds = [[20, -20, 16740241], [44, -14, 16765503], [60, 10, 16777215], [4, 22, 10980346], [-62, 16, 16752451], [-72, -18, 16740241]];
+    for (let i = 0; i < 900; i++) {
+      const b = beds[i % 6], a = R() * 6.283, r = Math.sqrt(R()) * 5;
+      fl.setMatrixAt(i, m4.makeTranslation(b[0] + Math.cos(a) * r * 1.6, 0.24, b[1] + Math.sin(a) * r));
+      fl.setColorAt(i, c.set(b[2]));
+    }
+    g.add(fl);
+    const P = PODIUM, gold = lam(15909952, { emissive: 3811840 }), white = lam(16250350), stage = lam(3104080);
+    mesh(new THREE2.CylinderGeometry(9, 9.6, 0.5, 40), stage, P.x, 0.25, P.z, g);
+    [[0, 2.2, "1"], [-3.6, 1.5, "2"], [3.6, 1.1, "3"]].forEach(([dx, h, n]) => {
+      box(3.2, h, 3, white, P.x + dx, 0.5 + h / 2, P.z, g);
+      sign(n, 1.2, Math.min(1.2, h), { w: 128, h: 128, bg: "#f7f5ee", fg: "#b8860b", font: "bold 110px Georgia,serif" }, P.x + dx, 0.5 + h / 2, P.z + 1.52, g);
+    });
+    for (const dx of [-7, 7]) {
+      mesh(new THREE2.CylinderGeometry(0.15, 0.15, 7, 8), white, P.x + dx, 3.5, P.z - 4, g);
+      box(2.6, 1.5, 0.1, lam(14233660), P.x + dx + 1.4, 6.2, P.z - 4, g);
+    }
+    box(15, 0.25, 0.25, gold, P.x, 7, P.z - 4, g);
+    sign("WINNER", 8, 1.8, { w: 460, h: 104, bg: "#8a1c2b", fg: "#ffe27a", font: "bold 80px Georgia,serif", border: "#ffe27a" }, P.x, 5.7, P.z - 3.9, g);
+    const t = this.trophy = new THREE2.Group();
+    g.add(t);
+    const prof = [[0, 0], [0.55, 0], [0.55, 0.16], [0.16, 0.26], [0.12, 0.62], [0.42, 0.86], [0.62, 1.25], [0.68, 1.62], [0.58, 1.62], [0.5, 1.3], [0, 1]].map((p) => new THREE2.Vector2(...p));
+    mesh(new THREE2.LatheGeometry(prof, 24), gold, 0, 0, 0, t);
+    for (const s of [-1, 1]) mesh(new THREE2.TorusGeometry(0.26, 0.06, 8, 18, Math.PI * 1.4), gold, s * 0.72, 1.25, 0, t).rotation.z = s > 0 ? -Math.PI * 0.7 : Math.PI * 0.3;
+    t.position.set(P.x + 6.4, 0.5, P.z + 2.5);
+  }
+  buildScenery(g) {
+    const trunk = lam(8016438), leafM = lam(16777215, { vertexColors: false });
+    const pts = [];
+    const ok = (x, z) => !(Math.abs(x) < STRAIGHT / 2 + 95 && Math.abs(z) < 96) && !(Math.abs(x) < 130 && z > 80 && z < 185);
+    for (let i = 0; i < 1400 && pts.length < 520; i++) {
+      const a = R() * 6.283, r = rr(110, 340), x = Math.cos(a) * r * 1.25, z = Math.sin(a) * r;
+      if (ok(x, z)) pts.push([x, z, rr(0.8, 1.7)]);
+    }
+    for (let i = 0; i < 16; i++) pts.push([-92 + i * 12.5 + rr(-2, 2), 182 + rr(-3, 3), rr(0.9, 1.4)]);
+    for (let i = 0; i < 14; i++) pts.push([rr(-70, 80), rr(-32, -26), rr(0.45, 0.7)]);
+    const tI = new THREE2.InstancedMesh(new THREE2.CylinderGeometry(0.4, 0.65, 3, 7).translate(0, 1.5, 0), trunk, pts.length);
+    const crown = mergeGeometries2([new THREE2.IcosahedronGeometry(2.6, 1).translate(0, 4.6, 0), new THREE2.IcosahedronGeometry(1.9, 1).translate(1.6, 3.9, 0.4), new THREE2.IcosahedronGeometry(1.8, 1).translate(-1.4, 4.2, -0.6), new THREE2.IcosahedronGeometry(1.6, 1).translate(0.2, 6.4, 0.2)]);
+    const cI = new THREE2.InstancedMesh(crown, leafM, pts.length), m4 = new THREE2.Matrix4(), q = new THREE2.Quaternion(), s = new V32(), p = new V32();
+    pts.forEach(([x, z, k], i) => {
+      m4.compose(p.set(x, 0, z), q.setFromAxisAngle(new V32(0, 1, 0), R() * 6), s.setScalar(k));
+      tI.setMatrixAt(i, m4);
+      cI.setMatrixAt(i, m4);
+    });
+    g.add(tI, cI);
+    this.leafI = cI;
+    this.treeCount = pts.length;
+    const hills = [];
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * 6.283, r = rr(430, 520), h = rr(28, 80);
+      hills.push(new THREE2.SphereGeometry(1, 16, 8, 0, 6.283, 0, Math.PI / 2).scale(rr(80, 130), h, rr(60, 100)).translate(Math.cos(a) * r, -1, Math.sin(a) * r));
+    }
+    this.hillMat = lam(PAL.day.hill);
+    mesh(mergeGeometries2(hills), this.hillMat, 0, 0, 0, g);
+    const cols = [15262420, 13227747, 14924192, 12110269], towns = cols.map((c) => []);
+    for (let i = 0; i < 90; i++) {
+      const a = rr(3.6, 5.8), r = rr(285, 380), w = rr(7, 15), h = rr(8, 34);
+      towns[i % 4].push(new THREE2.BoxGeometry(w, h, w).translate(Math.cos(a) * r * 1.2, h / 2, Math.sin(a) * r));
+    }
+    this.winMats = [];
+    towns.forEach((t, i) => {
+      const m = lam(cols[i], { emissive: 0 });
+      this.winMats.push(m);
+      mesh(mergeGeometries2(t), m, 0, 0, 0, g);
+    });
+  }
+  buildGate(g) {
+    const gate = this.gate = new THREE2.Group();
+    g.add(gate);
+    this.gateDoors = [];
+    this.layoutGate(COURSES.turf, 0);
+  }
+  /* スタート地点へゲートを置く */
+  layoutGate(course, startS) {
+    const g = this.gate;
+    g.clear();
+    this.gateDoors = [];
+    this.gateOpen = 0;
+    this.gateAway = 0;
+    const W = course.W, n = 12, gap = (W - 2.2) / (n - 1), tp = {};
+    const green = this.gateMat || (this.gateMat = lam(2059088)), white = this.gateW || (this.gateW = lam(16119280));
+    trackPoint(course.R, startS, 0, tp);
+    const inner = new V32(tp.x, 0, tp.z);
+    trackPoint(course.R, startS, W, tp);
+    const across = new V32(tp.x, 0, tp.z).sub(inner).normalize(), fwd = new V32(tp.fx, 0, tp.fz);
+    g.position.copy(inner);
+    g.rotation.y = Math.atan2(fwd.x, fwd.z);
+    const side = across.dot(new V32(fwd.z, 0, -fwd.x)) > 0 ? 1 : -1;
+    const X = (d) => side * d;
+    for (let i = 0; i <= n; i++) {
+      const d = 1.1 + (i - 0.5) * gap;
+      box(0.1, 2.6, 2.4, green, X(d), 1.3, -0.2, g);
+    }
+    box(W, 0.3, 0.5, green, X(W / 2), 2.95, 0.95, g);
+    box(W, 0.3, 0.5, green, X(W / 2), 2.95, -1.35, g);
+    for (let i = 0; i < n; i++) {
+      const d = 1.1 + i * gap, col = GATE_COLORS[i];
+      const tag = mesh(new THREE2.BoxGeometry(gap * 0.7, 0.45, 0.15), new THREE2.MeshLambertMaterial({ color: col }), X(d), 3.33, 0.95, g);
+      tag.userData.no = i + 1;
+      for (const s of [-1, 1]) {
+        const hinge = new THREE2.Group();
+        hinge.position.set(X(d) + s * gap * 0.46, 0, 1.05);
+        g.add(hinge);
+        box(gap * 0.44, 1.15, 0.08, white, -s * gap * 0.22, 0.95, 0, hinge);
+        this.gateDoors.push({ hinge, s });
+      }
+    }
+  }
+  openGate() {
+    this.gateOpen = 1e-3;
+  }
+  buildLights() {
+    this.hemi = new THREE2.HemisphereLight(14478591, 10127978, 1.6);
+    this.sun = new THREE2.DirectionalLight(16773596, 1.9);
+    this.sun.castShadow = true;
+    const c = this.sun.shadow.camera;
+    c.left = c.bottom = -26;
+    c.right = c.top = 26;
+    c.near = 10;
+    c.far = 160;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -6e-4;
+    this.sun.shadow.normalBias = 0.04;
+    this.scene.add(this.hemi, this.sun, this.sun.target);
+  }
+  buildNight(g) {
+    const night = this.night = new THREE2.Group();
+    g.add(night);
+    const pole = lam(5660782), lamp = new THREE2.MeshBasicMaterial({ color: 16774872, fog: false });
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,250,225,.9)");
+    gr.addColorStop(1, "rgba(255,240,200,0)");
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 64, 64);
+    const glow = new THREE2.SpriteMaterial({ map: new THREE2.CanvasTexture(c), blending: THREE2.AdditiveBlending, depthWrite: false, fog: false });
+    const tp = {}, co = COURSES.turf, L2 = lapLength(co.R);
+    for (let i = 0; i < 12; i++) {
+      trackPoint(co.R, (i + 0.5) / 12 * L2, -4.5, tp);
+      mesh(new THREE2.CylinderGeometry(0.25, 0.4, 20, 8), pole, tp.x, 10, tp.z, night);
+      box(3.6, 1.5, 0.7, lamp, tp.x, 20.4, tp.z, night).lookAt(tp.x * 1.4, 12, tp.z * 1.4);
+      const s = new THREE2.Sprite(glow);
+      s.position.set(tp.x, 20.4, tp.z);
+      s.scale.setScalar(13);
+      night.add(s);
+      const pool = mesh(new THREE2.CircleGeometry(15, 24).rotateX(-Math.PI / 2), new THREE2.MeshBasicMaterial({ map: glow.map, transparent: true, opacity: 0.13, blending: THREE2.AdditiveBlending, depthWrite: false }), 0, 0.08 + i * 1e-3, 0, night);
+      trackPoint(co.R, (i + 0.5) / 12 * L2, 10, tp);
+      pool.position.x = tp.x;
+      pool.position.z = tp.z;
+    }
+    const pos = [], col = [], cc = new THREE2.Color();
+    this.folk.forEach((p, i) => {
+      if (i % 2) return;
+      pos.push(p[0] + 0.25, p[1] + 1.35, p[2] - 0.25);
+      cc.setHSL(R(), 0.9, 0.65);
+      col.push(cc.r, cc.g, cc.b);
+    });
+    for (let i = 0; i < 160; i++) {
+      const xx = -82 + i;
+      pos.push(xx, 15.9, STAND_Z + 1);
+      cc.setHSL(i % 8 / 8, 0.85, 0.65);
+      col.push(cc.r, cc.g, cc.b);
+    }
+    const pg = new THREE2.BufferGeometry();
+    pg.setAttribute("position", new THREE2.Float32BufferAttribute(pos, 3));
+    pg.setAttribute("color", new THREE2.Float32BufferAttribute(col, 3));
+    this.penlights = new THREE2.Points(pg, new THREE2.PointsMaterial({ size: 0.28, vertexColors: true, fog: false }));
+    night.add(this.penlights);
+  }
+  buildParticles(g) {
+    const N2 = 2200, a = new Float32Array(N2 * 3);
+    for (let i = 0; i < N2; i++) a.set([rr(-40, 40), rr(0, 28), rr(-40, 40)], i * 3);
+    const sg = new THREE2.BufferGeometry();
+    sg.setAttribute("position", new THREE2.BufferAttribute(a, 3));
+    const dot = document.createElement("canvas");
+    dot.width = dot.height = 32;
+    const dx = dot.getContext("2d"), dg = dx.createRadialGradient(16, 16, 2, 16, 16, 15);
+    dg.addColorStop(0, "#fff");
+    dg.addColorStop(1, "rgba(255,255,255,0)");
+    dx.fillStyle = dg;
+    dx.fillRect(0, 0, 32, 32);
+    this.snow = new THREE2.Points(sg, new THREE2.PointsMaterial({ color: 16777215, map: new THREE2.CanvasTexture(dot), size: 0.2, transparent: true, depthWrite: false }));
+    this.snow.frustumCulled = false;
+    g.add(this.snow);
+    const M2 = 500;
+    this.dustN = M2;
+    this.dustI = 0;
+    this.dust = new THREE2.InstancedMesh(new THREE2.IcosahedronGeometry(0.16, 0), new THREE2.MeshLambertMaterial({ color: 16777215 }), M2);
+    this.dust.frustumCulled = false;
+    this.dustP = Array.from({ length: M2 }, () => ({ life: 0, p: new V32(), v: new V32(), s: 1, g: 9 }));
+    const z = new THREE2.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < M2; i++) {
+      this.dust.setMatrixAt(i, z);
+      this.dust.setColorAt(i, new THREE2.Color(1, 1, 1));
+    }
+    g.add(this.dust);
+  }
+  puff(x, y, z, color, { vx = 0, vz = 0, up = 2, size = 1, life = 0.6, spread = 1.4, grav = 7 } = {}) {
+    const i = this.dustI = (this.dustI + 1) % this.dustN, d = this.dustP[i];
+    d.p.set(x + (R() - 0.5) * 0.5, y, z + (R() - 0.5) * 0.5);
+    d.v.set(vx + (R() - 0.5) * spread, R() * up, vz + (R() - 0.5) * spread);
+    d.life = d.max = life * (0.6 + R() * 0.7);
+    d.s = size * (0.5 + R());
+    d.g = grav;
+    this.dust.setColorAt(i, this._c || (this._c = new THREE2.Color()));
+    this.dust.setColorAt(i, this._c.set(color));
+    this.dust.instanceColor.needsUpdate = true;
+  }
+  setSurface(kind) {
+    this.kind = kind;
+    const snow = kind === "snow", night = kind === "night", P = snow ? PAL.snow : PAL.day;
+    paintRing(this.turfGeo, P.turfA, P.turfB, P.turfE);
+    paintRing(this.dirtGeo, P.dirtA, P.dirtB);
+    paintNoise(this.groundGeo, P.ground);
+    this.sandMat.color.set(P.sand);
+    this.padGrass.color.set(snow ? 15660025 : 7977290);
+    this.bushMat.color.set(snow ? 12178128 : 4164164);
+    this.hillMat.color.set(P.hill);
+    this.water.color.set(snow ? 12575472 : 5814232);
+    const c = new THREE2.Color();
+    for (let i = 0; i < this.treeCount; i++) this.leafI.setColorAt(i, c.set(P.leaf[i % 3]));
+    this.leafI.instanceColor.needsUpdate = true;
+    const sky = night ? [462116, 2438495, 9085136] : snow ? [10467286, 15331319, 16774372] : kind === "dirt" ? [5214166, 16180160, 16768160] : [4165600, 13954299, 16773320];
+    this.skyU.top.value.set(sky[0]);
+    this.skyU.bot.value.set(sky[1]);
+    this.skyU.sunC.value.set(sky[2]);
+    this.skyU.sunD.value.set(night ? -0.5 : 0.35, night ? 0.42 : 0.55, night ? -0.6 : -0.55).normalize();
+    this.scene.fog = new THREE2.Fog(sky[1], 230, snow ? 620 : 850);
+    this.hemi.color.set(night ? 9677032 : 14478591);
+    this.hemi.groundColor.set(night ? 3815e3 : snow ? 11187400 : 10127978);
+    this.hemi.intensity = night ? 1.15 : snow ? 1.45 : 1.6;
+    this.sun.color.set(night ? 16773840 : snow ? 15922431 : 16773596);
+    this.sun.intensity = night ? 1.55 : snow ? 1.25 : 1.9;
+    this.cloudMat.color.set(night ? 2765910 : 16777215);
+    this.cloudMat.emissive.set(night ? 659492 : 9083568);
+    this.winMats.forEach((m, i) => m.emissive.set(night ? [5917216, 2768992, 5913112, 2117704][i] : 0));
+    this.night.visible = this.stars.visible = night;
+    this.snow.visible = snow;
+  }
+  update(dt, camera, focus) {
+    this.time += dt;
+    this.u.time.value = this.time;
+    this.cheer = Math.max(0, this.cheer - dt * 0.25);
+    this.u.cheer.value = Math.min(1, this.cheer);
+    const f = focus || camera.position;
+    this.sun.position.set(f.x + 22, 44, f.z + 26);
+    this.sun.target.position.set(f.x, 0, f.z);
+    this.sky.position.copy(camera.position);
+    if (this.gateOpen) {
+      this.gateOpen = Math.min(1, this.gateOpen + dt * 4);
+      for (const d of this.gateDoors) d.hinge.rotation.y = d.s * this.gateOpen * 1.7;
+      this.gateAway += dt;
+      if (this.gateAway > 4.5) this.gate.visible = false;
+    }
+    if (this.snow.visible) {
+      const a = this.snow.geometry.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        let y = a.getY(i) - dt * (2 + i % 5 * 0.35);
+        if (y < 0) y += 28;
+        a.setY(i, y);
+        a.setX(i, a.getX(i) + Math.sin(this.time + i) * dt * 0.4);
+      }
+      a.needsUpdate = true;
+      this.snow.position.set(camera.position.x, Math.max(0, camera.position.y - 14), camera.position.z);
+    }
+    this.trophy.rotation.y += dt * 0.8;
+    const m4 = this._m || (this._m = new THREE2.Matrix4()), q = this._q || (this._q = new THREE2.Quaternion()), s = this._s || (this._s = new V32());
+    let dirty = false;
+    this.dustP.forEach((d, i) => {
+      if (d.life <= 0) return;
+      d.life -= dt;
+      dirty = true;
+      d.v.y -= d.g * dt;
+      d.p.addScaledVector(d.v, dt);
+      if (d.p.y < 0.03) d.p.y = 0.03;
+      const k = d.life > 0 ? d.s * Math.min(1, d.life / d.max * 2) : 0;
+      this.dust.setMatrixAt(i, m4.compose(d.p, q, s.setScalar(k)));
+    });
+    if (dirty) this.dust.instanceMatrix.needsUpdate = true;
+  }
+};
+
+// src/50_audio.js
+var N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+var midi = (n) => {
+  const m = /^([A-G])([#b]?)(\d)$/.exec(n);
+  return 12 * (+m[3] + 1) + N[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+};
+var hz = (m) => 440 * 2 ** ((m - 69) / 12);
+var chord = (s) => s.split(" ").map(midi);
+var SONGS = {
+  menu: { bpm: 112, ch: ["C3 E4 G4", "G2 D4 G4", "A2 C4 E4", "F2 C4 F4"], mel: ["G4 . C5 . E5 - D5 C5", "D5 - - G4 B4 - D5 .", "E5 . E5 F5 E5 - C5 .", "A4 - C5 - F5 E5 D5 .", "G4 . C5 . E5 - G5 E5", "D5 - G5 - F5 E5 D5 .", "C5 E5 A5 - G5 - E5 .", "F5 E5 D5 B4 C5 - - ."], lead: "brass", drum: "march" },
+  paddock: { bpm: 84, ch: ["F3 A3 C4", "D3 F3 A3", "Bb2 D3 F3", "C3 E3 G3"], mel: ["A4 - - C5 F5 - E5 -", "D5 - - - A4 - . .", "Bb4 - D5 - F5 - G5 F5", "E5 - - - C5 - . ."], lead: "flute", drum: null },
+  race: { bpm: 148, ch: ["D3 F4 A4", "Bb2 F4 Bb4", "C3 E4 G4", "A2 E4 A4"], mel: ["D5 . D5 E5 F5 . A5 .", "G5 F5 E5 F5 D5 - . .", "E5 . E5 F5 G5 . C6 .", "A5 - G5 F5 E5 - C#5 ."], lead: "brass", drum: "gallop" },
+  final: { bpm: 168, ch: ["E3 G4 B4", "F3 A4 C5", "G3 B4 D5", "B2 F#4 B4"], mel: ["E5 E5 G5 E5 B5 - A5 G5", "F5 F5 A5 F5 C6 - B5 A5", "G5 G5 B5 G5 D6 - C6 B5", "B5 - A5 - F#5 - D#5 -"], lead: "brass", drum: "gallop", tension: true },
+  win: { bpm: 120, ch: ["C3 E4 G4", "F3 A4 C5", "G3 B4 D5", "C3 E4 G4"], mel: ["C5 E5 G5 C6 - - G5 -", "A5 - F5 A5 C6 - - .", "B5 G5 D5 G5 B5 - D6 -", "C6 - - - G5 - C6 ."], lead: "brass", drum: "march" },
+  lose: { bpm: 76, ch: ["A2 C4 E4", "D3 F4 A4", "E3 G#4 B4", "A2 C4 E4"], mel: ["E5 - - D5 C5 - - .", "F5 - E5 - D5 - - .", "B4 - C5 - D5 - B4 -", "A4 - - - - - . ."], lead: "flute", drum: null }
+};
+var AudioManager = class {
+  constructor(set) {
+    this.set = set;
+    this.ctx = null;
+    this.scene = null;
+    this.want = null;
+    this.hoofT = 0;
+    this.packT = 0;
+    this.excite = 0.2;
+  }
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = this.ctx = new AC();
+    const comp = c.createDynamicsCompressor();
+    comp.connect(c.destination);
+    this.bgmG = c.createGain();
+    this.seG = c.createGain();
+    this.bgmG.connect(comp);
+    this.seG.connect(comp);
+    const len = c.sampleRate * 2, buf = this.noise = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.crowdG = c.createGain();
+    this.crowdG.gain.value = 0;
+    this.crowdG.connect(this.seG);
+    for (const [f, q, lf] of [[520, 0.7, 0.23], [1400, 1.1, 0.41]]) {
+      const s = c.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = f;
+      bp.Q.value = q;
+      const g = c.createGain();
+      g.gain.value = 0.5;
+      const l = c.createOscillator(), lg = c.createGain();
+      l.frequency.value = lf;
+      lg.gain.value = 0.18;
+      l.connect(lg);
+      lg.connect(g.gain);
+      l.start();
+      s.connect(bp);
+      bp.connect(g);
+      g.connect(this.crowdG);
+      s.start(0, Math.random());
+    }
+    this.apply();
+    setInterval(() => this.schedule(), 90);
+    if (this.want) {
+      const w = this.want;
+      this.want = null;
+      this.music(w);
+    }
+  }
+  apply() {
+    if (!this.ctx) return;
+    this.bgmG.gain.value = this.set.bgm * 0.5;
+    this.seG.gain.value = this.set.se;
+  }
+  tone(t, f, dur, { type = "sine", vol = 0.2, a = 0.01, r = 0.08, cut, out, slide, detune } = {}) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    if (detune) o.detune.value = detune;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.setValueAtTime(vol, t + Math.max(a, dur - r));
+    g.gain.linearRampToValueAtTime(0, t + dur + r);
+    let n = o;
+    if (cut) {
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(cut * 0.5, t);
+      lp.frequency.linearRampToValueAtTime(cut, t + a * 2);
+      o.connect(lp);
+      n = lp;
+    }
+    n.connect(g);
+    g.connect(out || this.seG);
+    o.start(t);
+    o.stop(t + dur + r + 0.02);
+  }
+  hiss(t, dur, { f = 1e3, q = 1, vol = 0.2, type = "bandpass", out, a = 2e-3 } = {}) {
+    const c = this.ctx, s = c.createBufferSource();
+    s.buffer = this.noise;
+    const bp = c.createBiquadFilter();
+    bp.type = type;
+    bp.frequency.value = f;
+    bp.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.exponentialRampToValueAtTime(1e-3, t + dur);
+    s.connect(bp);
+    bp.connect(g);
+    g.connect(out || this.seG);
+    s.start(t, Math.random());
+    s.stop(t + dur + 0.02);
+  }
+  music(name) {
+    if (!this.ctx) {
+      this.want = name;
+      return;
+    }
+    if (name === this.scene) return;
+    this.scene = name;
+    this.step = 0;
+    if (this.songG) {
+      const g = this.songG;
+      g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+      setTimeout(() => g.disconnect(), 900);
+    }
+    this.songG = null;
+    if (!name) return;
+    this.songG = this.ctx.createGain();
+    this.songG.connect(this.bgmG);
+    this.nextT = this.ctx.currentTime + 0.15;
+  }
+  inst(kind, t, m, dur, vol) {
+    const out = this.songG, f = hz(m);
+    if (kind === "brass") {
+      for (const d of [-7, 7]) this.tone(t, f, dur, { type: "sawtooth", vol: vol * 0.5, a: 0.03, cut: 2600, out, detune: d });
+    } else if (kind === "flute") {
+      this.tone(t, f, dur, { type: "triangle", vol: vol * 1.1, a: 0.08, r: 0.2, out });
+      this.tone(t, f * 2, dur, { vol: vol * 0.18, a: 0.1, out });
+    } else if (kind === "string") {
+      for (const d of [-9, 9]) this.tone(t, f, dur, { type: "sawtooth", vol: vol * 0.4, a: 0.25, r: 0.3, cut: 1500, out, detune: d });
+    } else if (kind === "bass") this.tone(t, f, dur, { type: "triangle", vol, a: 0.01, out });
+  }
+  schedule() {
+    const c = this.ctx;
+    if (!c || !this.songG || c.state !== "running") return;
+    const s = SONGS[this.scene], e = 60 / s.bpm / 2;
+    if (this.nextT < c.currentTime) this.nextT = c.currentTime + 0.05;
+    while (this.nextT < c.currentTime + 0.35) {
+      const t = this.nextT, i = this.step, beat = i % 8, bar = i / 8 | 0, ch = chord(s.ch[bar % s.ch.length]), mel = s.mel[bar % s.mel.length].split(" "), out = this.songG;
+      const nt = mel[beat];
+      if (nt !== "." && nt !== "-") {
+        let n = 1;
+        while (mel[beat + n] === "-") n++;
+        this.inst(s.lead, t, midi(nt), e * n * 0.95, 0.13);
+      }
+      if (beat === 0) for (const m of ch.slice(1)) this.inst("string", t, m, e * 7.6, 0.07);
+      if (beat % 2 === 0) this.inst("bass", t, ch[0] - (beat % 4 ? -7 : 0), e * 1.4, 0.22);
+      if (s.drum === "march") {
+        if (beat % 4 === 0) this.tone(t, 90, 0.16, { slide: 45, vol: 0.4, out });
+        if (beat === 2 || beat === 6 || beat === 7) this.hiss(t, 0.11, { f: 2400, vol: 0.12, out });
+        if (beat === 0 && bar % 4 === 0) this.hiss(t, 1.2, { f: 6e3, type: "highpass", vol: 0.12, out });
+      } else if (s.drum === "gallop") {
+        if (beat % 2 === 0) this.tone(t, 95, 0.13, { slide: 45, vol: 0.42, out });
+        this.hiss(t, 0.06, { f: 3200, vol: beat % 2 ? 0.09 : 0.05, out });
+        this.hiss(t + e * 0.5, 0.05, { f: 3200, vol: 0.045, out });
+        if (s.tension) {
+          this.tone(t, hz(ch[1] + 12), e * 0.4, { type: "sawtooth", vol: 0.035, cut: 3e3, out });
+          this.tone(t + e * 0.5, hz(ch[2] + 12), e * 0.4, { type: "sawtooth", vol: 0.035, cut: 3e3, out });
+        }
+      }
+      this.step++;
+      this.nextT += e;
+    }
+  }
+  /* ひづめ：速さに合わせた間隔。ground で音色が変わる */
+  clop(t, vol, ground) {
+    const f = ground === "snow" ? 500 : ground === "dirt" ? 750 : 1100;
+    this.hiss(t, 0.07, { f: f * (0.85 + Math.random() * 0.3), q: 1.6, vol: vol * 0.9 });
+    this.tone(t, ground === "snow" ? 90 : 140, 0.06, { slide: 55, vol: vol * 0.55 });
+  }
+  hooves(dt, speed, ground, packSpeed) {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const t = this.ctx.currentTime;
+    if (speed > 0.4) {
+      this.hoofT -= dt;
+      if (this.hoofT <= 0) {
+        const gallop = speed > 8, per = 1 / (gallop ? 1.55 + speed * 0.085 : 1.6 + speed * 0.16);
+        this.hoofT = per;
+        const off = gallop ? [0, 0.1, 0.24, 0.34] : [0, 0.25, 0.5, 0.75];
+        off.forEach((o) => this.clop(t + 0.02 + o * per, gallop ? 0.2 : 0.1, ground));
+      }
+    }
+    if (packSpeed > 6) {
+      this.packT -= dt;
+      if (this.packT <= 0) {
+        this.packT = 0.045 + Math.random() * 0.04;
+        this.hiss(t, 0.09, { f: 260 + Math.random() * 220, q: 0.8, vol: 0.09 });
+      }
+    }
+  }
+  crowd(level, dt) {
+    if (!this.ctx) return;
+    this.excite += (level - this.excite) * Math.min(1, dt * 1.6);
+    this.crowdG.gain.value = this.excite * 0.36;
+  }
+  sfx(name) {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const t = this.ctx.currentTime + 0.01;
+    switch (name) {
+      case "hover":
+        this.tone(t, 900, 0.03, { vol: 0.05 });
+        break;
+      case "click":
+        this.tone(t, 620, 0.05, { type: "triangle", vol: 0.18 });
+        this.tone(t + 0.05, 930, 0.07, { type: "triangle", vol: 0.16 });
+        break;
+      case "coin":
+        [1318, 1760].forEach((f, i) => this.tone(t + i * 0.07, f, 0.12, { type: "square", vol: 0.06, cut: 4e3 }));
+        break;
+      case "count":
+        this.tone(t, 660, 0.18, { type: "square", vol: 0.1, cut: 2500 });
+        break;
+      case "gate":
+        this.hiss(t, 0.35, { f: 1800, q: 0.6, vol: 0.7 });
+        [180, 247, 392].forEach((f) => this.tone(t, f, 0.25, { type: "square", vol: 0.1, cut: 1800, r: 0.3 }));
+        this.tone(t, 880, 0.5, { type: "square", vol: 0.09 });
+        break;
+      case "fanfare":
+        [["G4", 0, 0.14], ["G4", 0.16, 0.14], ["G4", 0.32, 0.14], ["C5", 0.48, 0.34], ["E5", 0.86, 0.16], ["C5", 1.04, 0.16], ["G5", 1.22, 0.7]].forEach(([n, o, d]) => {
+          const f = hz(midi(n));
+          for (const k of [1, 0.5]) this.tone(t + o, f * k, d, { type: "sawtooth", vol: 0.1, a: 0.02, cut: 3e3 });
+        });
+        break;
+      case "goal":
+        [784, 988, 1175, 1568].forEach((f, i) => this.tone(t + i * 0.06, f, 0.45, { type: "triangle", vol: 0.16, r: 0.4 }));
+        this.hiss(t, 1.4, { f: 5e3, type: "highpass", vol: 0.18 });
+        break;
+      case "trophy":
+        [1047, 1319, 1568, 2093, 2637].forEach((f, i) => {
+          this.tone(t + i * 0.11, f, 0.5, { vol: 0.12, r: 0.6 });
+          this.tone(t + i * 0.11, f * 2.01, 0.2, { vol: 0.04 });
+        });
+        break;
+      case "event":
+        this.tone(t, 300, 0.35, { type: "sawtooth", slide: 1200, vol: 0.09, cut: 3e3 });
+        this.hiss(t, 0.4, { f: 2500, vol: 0.12, a: 0.2 });
+        break;
+      case "cheer":
+        for (let i = 0; i < 14; i++) this.hiss(t + i * 0.06, 0.7, { f: 600 + Math.random() * 1500, q: 2, vol: 0.09, a: 0.2 });
+        break;
+      case "snort":
+        this.hiss(t, 0.25, { f: 380, q: 2, vol: 0.3, a: 0.03 });
+        this.hiss(t + 0.2, 0.2, { f: 300, q: 2, vol: 0.22, a: 0.03 });
+        break;
+      case "neigh":
+        this.tone(t, 900, 0.5, { type: "sawtooth", slide: 320, vol: 0.1, cut: 1800 });
+        this.tone(t, 915, 0.5, { type: "sawtooth", slide: 340, vol: 0.07, cut: 1800 });
+        break;
+    }
+  }
+  say(text, urgent) {
+    const ss = window.speechSynthesis;
+    if (!ss || !this.set.speak || !this.set.voice) return;
+    if (ss.speaking && !urgent) return;
+    ss.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/KING RUNNER/g, "キングランナー").replace(/TALL GUY/g, "トールガイ").replace(/GOLDEN BOY/g, "ゴールデンボーイ").replace(/FINAL BOSS/g, "ファイナルボス").replace(/POTATO/g, "ポテト").replace(/PRINCE/g, "プリンス").replace(/CHAOS/g, "カオス").replace(/SHORTY/g, "ショーティー").replace(/SLEEPY/g, "スリーピー").replace(/FLOOF/g, "フルーフ").replace(/MEATBALL/g, "ミートボール").replace(/SPOTTY/g, "スポッティー"));
+    u.lang = "ja-JP";
+    u.rate = 1.2;
+    u.pitch = 1.05;
+    u.volume = this.set.voice;
+    const v = ss.getVoices().find((v2) => v2.lang.startsWith("ja"));
+    if (v) u.voice = v;
+    ss.speak(u);
+  }
+  hush() {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+};
+
+// src/55_commentary.js
+var L = {
+  start: ["ゲートが開いた！各馬いっせいにスタート！", "スタートしました！{r}の始まりです！", "ゲートオープン！12頭が飛び出した！"],
+  early: ["先頭は{a}！すぐ後ろに{b}！", "まずは{a}がハナを切ります！", "{a}が前へ！{b}が追走！", "先頭争いは{a}と{b}！"],
+  mid: ["先頭は{a}！後方から{c}が接近！", "{a}がレースを引っぱる！2番手は{b}！", "隊列は落ち着いて、先頭は{a}。", "{b}が{a}をぴったりマーク！", "最後方は{z}。まだ慌てていません！", "{at}を回って先頭は{a}！"],
+  lead: ["先頭が変わった！{a}だ！", "{a}が抜け出した！", "ここで{a}がトップに立つ！", "{a}、かわして先頭！"],
+  straight: ["さあ最後の直線！先頭は{a}！", "直線に向いた！{a}が逃げる、{b}が追う！", "勝負は直線へ！{a}か、{b}か！"],
+  hundred: ["残り100メートル！ここで全馬が加速！", "あと100！{a}か！{b}か！", "残り100メートル！声援が一段と大きい！"],
+  winner: ["ゴール！！{a}が1着！！", "{a}だ！{a}が勝ちましたー！！", "決まった！勝ったのは{a}！"],
+  photo: ["ほとんど同時！写真判定は…{a}！{d}は惜しくも2着！", "際どい！ハナの差で{a}！"],
+  turbo: ["{e}にターボがかかった！！", "なんだこの加速は！{e}！！", "{e}が急に別の馬のように！"],
+  sleepy: ["{e}が動かない！{e}！！起きてください！", "ああっと{e}、ここで居眠りか！？", "{e}の脚が止まった！眠いのか！"],
+  chaos: ["{e}、様子がおかしい！大丈夫か！", "カオスだ！{e}が何かやっている！", "{e}、その動きは何だ！"],
+  comeback: ["{e}が来たあああ！！", "後ろから{e}！ものすごい脚！", "信じられない、{e}が追い上げてきた！"],
+  dash: ["{e}の本気が出た！ファイナルダッシュ！", "ついに{e}が目覚めた！"],
+  roar: ["場内は大歓声！{a}が先頭でやってくる！", "スタンドが揺れている！"],
+  you: ["あなたの{y}は現在{n}番手！", "{y}、{n}番手につけています！"],
+  result: ["確定しました。優勝は{a}！おめでとう！", "{a}の勝利で幕を閉じました！"]
+};
+var Commentator = class {
+  constructor(say) {
+    this.say = say;
+    this.last = {};
+    this.lastText = "";
+    this.next = 0;
+    this.done = {};
+    this.t = 0;
+    this.hold = 0;
+  }
+  reset() {
+    this.done = {};
+    this.next = 2.6;
+    this.t = 0;
+    this.hold = 0;
+  }
+  line(key, v = {}, pri = 1) {
+    if (pri < 2 && this.t < this.hold) return;
+    const list = L[key];
+    let i = Math.random() * list.length | 0;
+    if (list.length > 1 && i === this.last[key]) i = (i + 1) % list.length;
+    this.last[key] = i;
+    const text = list[i].replace(/\{(\w)\}|\{(at|r)\}/g, (_, a, b) => v[a || b] ?? "");
+    if (text === this.lastText) return;
+    this.lastText = text;
+    this.hold = this.t + (pri >= 2 ? 2 : 1.6);
+    this.next = this.t + 3.8;
+    this.say(text, pri >= 2);
+  }
+  names(sim) {
+    const o = sim.order;
+    return { a: o[0].h.name, b: o[1].h.name, c: o[2 + (Math.random() * 4 | 0)].h.name, z: o[o.length - 1].h.name, r: sim.name };
+  }
+  update(dt, sim, events, section) {
+    this.t += dt;
+    const v = this.names(sim), lead = sim.order[0], rem = sim.D - lead.p;
+    for (const ev of events) {
+      if (ev.type === "winner") this.line("winner", { a: ev.horse.h.name }, 3);
+      else if (ev.type === "photo") this.line("photo", { a: ev.horse.h.name, d: ev.second.h.name }, 3);
+      else if (ev.type === "lead") {
+        if (!sim.firstTime && this.t > 4) this.line("lead", v);
+      } else if (L[ev.type] && EVENT_NAMES[ev.type]) this.line(ev.type, { ...v, e: ev.horse.h.name }, 2);
+    }
+    if (sim.firstTime) return;
+    if (!this.done.straight && rem < Math.max(135, sim.D * 0.24)) {
+      this.done.straight = true;
+      this.line("straight", v, 2);
+    }
+    if (!this.done.hundred && rem < 100) {
+      this.done.hundred = true;
+      this.line("hundred", v, 2);
+    }
+    if (this.t >= this.next) {
+      const me = sim.horses.find((e) => e.player);
+      if (me && Math.random() < 0.28) this.line("you", { y: me.h.name, n: me.rank });
+      else this.line(lead.p < sim.D * 0.3 ? "early" : "mid", { ...v, at: section });
+    }
+  }
+};
+
+// src/60_camera.js
+import * as THREE3 from "three";
+var V33 = THREE3.Vector3;
+var CAM_LABEL = { grandstand: "観客席", trackside: "コース横", follow: "追走", top: "上空", finish: "ゴール前" };
+var CameraManager = class {
+  constructor(camera) {
+    this.camera = camera;
+    this.mode = "menu";
+    this.pos = new V33(0, 30, 120);
+    this.look = new V33();
+    this.p = new V33();
+    this.l = new V33();
+    this.fov = 55;
+    this.t = 0;
+    this.shake = 0;
+    this.snap = true;
+    this.fwd = new V33(1, 0, 0);
+    this.sideS = 0;
+  }
+  set(mode) {
+    if (mode !== this.mode) {
+      this.mode = mode;
+      this.snap = true;
+    }
+  }
+  /* r: {sim, focus(Horse entry), views} */
+  update(dt, r, shakeOn) {
+    this.t += dt;
+    const c = this.camera, P = this.p, L2 = this.l, t = this.t;
+    let fov = 55, kp = 5, kl = 8, shake = 0;
+    const sim = r.sim, f = r.focus;
+    const tp = {};
+    const at = (e) => trackPoint(sim.course.R, sim.startS + e.p, e.d, tp);
+    if (this.mode === "menu") {
+      const lead = sim.order[0];
+      at(lead);
+      const phase = (t / 9 | 0) % 3;
+      if (this.phaseSeen !== phase) {
+        this.phaseSeen = phase;
+        this.snap = true;
+      }
+      if (phase === 0) {
+        P.set(tp.x + tp.fx * 9 - tp.fz * 7, 2.6, tp.z + tp.fz * 9 + tp.fx * 7);
+        L2.set(tp.x - tp.fx * 3, 1.3, tp.z - tp.fz * 3);
+        fov = 50;
+      } else if (phase === 1) {
+        P.set(tp.x - tp.fx * 16 + tp.fz * 3, 9, tp.z - tp.fz * 16 - tp.fx * 3);
+        L2.set(tp.x + tp.fx * 8, 1, tp.z + tp.fz * 8);
+      } else {
+        P.set(Math.sin(t * 0.06) * 170, 48, 40 + Math.cos(t * 0.06) * 130);
+        L2.set(0, 0, 20);
+        fov = 48;
+      }
+    } else if (this.mode === "follow" || this.mode === "chase") {
+      at(f);
+      const want = new V33(tp.fx, 0, tp.fz);
+      if (this.snap) this.fwd.copy(want);
+      else this.fwd.lerp(want, 1 - Math.exp(-dt * 4)).normalize();
+      const F = this.fwd, h = r.height || 1.8, k = Math.min(1, f.v / 19), portrait = c.aspect < 1;
+      const back = (portrait ? 8.2 : 6.4) + k * 0.6 + h * 0.3, up = 2.4 + h * 0.75 + (portrait ? 0.9 : 0);
+      P.set(tp.x - F.x * back, up, tp.z - F.z * back);
+      L2.set(tp.x + F.x * 6, 0.9 + h * 0.25, tp.z + F.z * 6);
+      fov = 58 + k * 9 + (f.input.spurt || f.boostT > 0 ? 5 : 0) + (portrait ? 8 : 0);
+      kp = 14;
+      kl = 16;
+      shake = f.v > 13 ? (f.v - 13) * 6e-3 + (f.input.spurt ? 0.025 : 0) : 0;
+    } else if (this.mode === "trackside") {
+      const lead = f || sim.order[0];
+      at(lead);
+      const s = sim.startS + lead.p, seg = Math.floor((s + 25) / 90);
+      if (seg !== this.sideS) {
+        this.sideS = seg;
+        this.snap = true;
+      }
+      const cp = trackPoint(sim.course.R, seg * 90 + 20, sim.course.W + 5);
+      P.set(cp.x, 2.4, cp.z);
+      L2.set(tp.x, 1.1, tp.z);
+      const d = P.distanceTo(L2);
+      fov = Math.max(14, Math.min(55, 700 / d));
+      kp = 30;
+      kl = 20;
+    } else if (this.mode === "grandstand") {
+      let x = 0, z = 0;
+      const top = sim.order.slice(0, 5);
+      for (const e of top) {
+        at(e);
+        x += tp.x / top.length;
+        z += tp.z / top.length;
+      }
+      P.set(Math.max(-55, Math.min(55, x * 0.55)), 13.5, STAND_Z - 3);
+      L2.set(x, 0.5, z);
+      const d = P.distanceTo(L2);
+      fov = Math.max(8, Math.min(58, 900 / d)) * (c.aspect < 1 ? 1.5 : 1);
+      kp = 3;
+      kl = 6;
+    } else if (this.mode === "top") {
+      let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+      for (const e of sim.horses) {
+        at(e);
+        minx = Math.min(minx, tp.x);
+        maxx = Math.max(maxx, tp.x);
+        minz = Math.min(minz, tp.z);
+        maxz = Math.max(maxz, tp.z);
+      }
+      const cx = (minx + maxx) / 2, cz = (minz + maxz) / 2, size = Math.max(maxx - minx, (maxz - minz) * 1.6, 18);
+      const hgt = Math.min(260, 26 + size * (c.aspect < 1 ? 1.5 : 0.85));
+      P.set(cx, hgt, cz + hgt * 0.35);
+      L2.set(cx, 0, cz);
+      fov = 50;
+      kp = 3;
+      kl = 4;
+    } else if (this.mode === "finish") {
+      const fx = -STRAIGHT / 2 + FINISH_S, R2 = sim.course.R, W = sim.course.W;
+      P.set(fx + 9, 2.6, R2 + W + 4.5);
+      L2.set(fx - 3, 1.1, R2 + W * 0.4);
+      fov = c.aspect < 1 ? 78 : 56;
+      kp = 8;
+    } else if (this.mode === "fixed") {
+      P.copy(r.pos);
+      L2.copy(r.target);
+      fov = r.fov || 50;
+    } else return;
+    if (this.snap) {
+      this.pos.copy(P);
+      this.look.copy(L2);
+      this.fov = fov;
+      this.snap = false;
+    } else {
+      this.pos.lerp(P, 1 - Math.exp(-dt * kp));
+      this.look.lerp(L2, 1 - Math.exp(-dt * kl));
+      this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 4));
+    }
+    c.position.copy(this.pos);
+    if (shake && shakeOn) {
+      c.position.x += Math.sin(t * 61) * shake;
+      c.position.y += Math.sin(t * 47) * shake * 1.4;
+    }
+    c.lookAt(this.look);
+    if (Math.abs(c.fov - this.fov) > 0.01) {
+      c.fov = this.fov;
+      c.updateProjectionMatrix();
+    }
+  }
+};
+
+// src/80_betting.js
+var BET_TYPES = {
+  win: { name: "単勝", en: "WIN", n: 1, help: "1着になる馬を当てる" },
+  place: { name: "複勝", en: "PLACE", n: 1, help: "3着までに入る馬を当てる" },
+  exacta: { name: "2連単", en: "EXACTA", n: 2, help: "1着と2着を順番どおりに当てる" },
+  trifecta: { name: "3連単", en: "TRIFECTA", n: 3, help: "1着・2着・3着を順番どおりに当てる" }
+};
+var STAKES = [10, 50, 100, 500];
+var clamp3 = (v, a, b) => Math.max(a, Math.min(b, v));
+var r1 = (v) => Math.floor(v * 10 + 1e-6) / 10;
+var BettingManager = class {
+  constructor() {
+    this.bets = [];
+    this.table = null;
+  }
+  open(table) {
+    this.table = table;
+    this.bets = [];
+    this.closed = false;
+  }
+  get staked() {
+    return this.bets.reduce((a, b) => a + b.stake, 0);
+  }
+  /* picks は馬番の配列 */
+  odds(type, picks) {
+    const { pw, pp } = this.table, q = picks.map((no) => pw[no - 1]);
+    if (type === "win") return r1(clamp3(0.85 / q[0], 1.1, 99.9));
+    if (type === "place") return r1(clamp3(0.85 / pp[picks[0] - 1], 1.1, 20));
+    let p = q[0] * q[1] / (1 - q[0]);
+    if (type === "exacta") return r1(clamp3(0.85 / p, 1.5, 500));
+    p *= q[2] / (1 - q[0] - q[1]);
+    return r1(clamp3(0.85 / p, 2, 3e3));
+  }
+  add(type, picks, stake, points) {
+    if (this.closed) return "発走後は予想できません";
+    if (picks.length !== BET_TYPES[type].n) return `馬を${BET_TYPES[type].n}頭選んでください`;
+    if (new Set(picks).size !== picks.length) return "同じ馬は選べません";
+    if (stake + this.staked > points) return "ポイントが足りません";
+    if (this.bets.length >= 8) return "予想は8件までです";
+    this.bets.push({ type, picks: picks.slice(), stake, odds: this.odds(type, picks) });
+    return "";
+  }
+  remove(i) {
+    if (!this.closed) this.bets.splice(i, 1);
+  }
+  close() {
+    this.closed = true;
+  }
+  /* order: 着順の馬番 */
+  settle(order) {
+    let payout = 0;
+    const rows = this.bets.map((b) => {
+      const hit = b.type === "place" ? order.slice(0, 3).includes(b.picks[0]) : b.picks.every((no, i) => order[i] === no);
+      const get = hit ? Math.round(b.stake * b.odds) : 0;
+      payout += get;
+      return { ...b, hit, get };
+    });
+    return { rows, payout, stake: this.staked, gain: payout - this.staked };
+  }
+};
+
+// src/70_ui.js
+var $ = (s) => document.querySelector(s);
+var chip = (no) => `<b class="chip" style="background:${css(GATE_COLORS[no - 1])};color:${inkOn(GATE_COLORS[no - 1])}">${no}</b>`;
+var fmt = (t) => `${t / 60 | 0}:${(t % 60).toFixed(2).padStart(5, "0")}`;
+var logText = (id) => {
+  const h = Store.data.horses[id];
+  return h && h.log.length ? h.log.slice(0, 5).map((r) => r + "着").join(" ") : "初出走";
+};
+var bars = (stats) => `<div class="bars">${STAT_KEYS.map((k) => `<span><i>${STAT_LABEL[k]}</i><em><u style="width:${stats[k]}%"></u></em><s>${stats[k]}</s></span>`).join("")}</div>`;
+var betLabel = (b) => `${BET_TYPES[b.type].name} ${b.picks.join("→")}`;
+var UIManager = class {
+  constructor(act) {
+    this.act = act;
+    this.el = $("#screen");
+    this.hud = $("#hud");
+    this.thumbs = {};
+    this.sub = $("#sub");
+    this.subT = 0;
+    this.banT = 0;
+    this.toastT = 0;
+    const handle = (e) => {
+      const b = e.target.closest("[data-act]");
+      if (b && !b.disabled) act(b.dataset.act, b.dataset.arg, b);
+    };
+    for (const r of [this.el, this.hud, $("#modal")]) r.addEventListener("click", handle);
+    document.addEventListener("pointerover", (e) => {
+      const b = e.target.closest("button");
+      if (b && b !== this.hovered && e.pointerType === "mouse") {
+        this.hovered = b;
+        act("hover");
+      }
+    });
+    for (const r of [this.el, $("#modal")]) r.addEventListener("input", (e) => {
+      const b = e.target.closest("[data-set]");
+      if (b) act("set", b.dataset.set, b);
+    });
+  }
+  show(cls, html) {
+    this.el.className = cls;
+    const sc = this.el.querySelector(".scroll"), top = sc && this.kind === cls ? sc.scrollTop : 0;
+    this.kind = cls;
+    this.el.innerHTML = html;
+    const n = this.el.querySelector(".scroll");
+    if (n) n.scrollTop = top;
+  }
+  clear() {
+    this.el.className = "";
+    this.el.innerHTML = "";
+    this.kind = "";
+  }
+  modal(html) {
+    const m = $("#modal");
+    m.innerHTML = html ? `<div class="panel">${html}</div>` : "";
+    m.classList.toggle("on", !!html);
+  }
+  toast(text) {
+    const t = $("#toast");
+    t.textContent = text;
+    t.classList.add("on");
+    this.toastT = 2.2;
+  }
+  banner(type, name) {
+    const b = $("#banner");
+    b.innerHTML = `<strong>${EVENT_NAMES[type]}</strong><span>${name || ""}</span>`;
+    b.className = "on " + type;
+    this.banT = 2;
+  }
+  subtitle(text) {
+    this.sub.textContent = text;
+    this.sub.classList.toggle("on", !!text && Store.data.set.subs);
+    this.subT = 3.8;
+  }
+  tick(dt) {
+    if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub.classList.remove("on");
+    if (this.banT > 0 && (this.banT -= dt) <= 0) $("#banner").className = "";
+    if (this.toastT > 0 && (this.toastT -= dt) <= 0) $("#toast").classList.remove("on");
+  }
+  menu() {
+    this.show("menu", `
+      <div class="title"><h1>HORSE RACING<em>CHAOS</em></h1><p>A SERIOUS RACECOURSE. A RIDICULOUS HORSE RACE.</p></div>
+      <nav>
+        <button class="big" data-act="start">START RACE<small>レース場へ</small></button>
+        <button data-act="start" data-arg="jockey">JOCKEY MODE<small>自分で乗る</small></button>
+        <button data-act="start" data-arg="spectator">SPECTATOR MODE<small>予想して観戦</small></button>
+        <button data-act="collection">HORSE COLLECTION<small>馬の図鑑</small></button>
+        <button data-act="history">RACE HISTORY<small>戦績</small></button>
+        <button data-act="settings">SETTINGS<small>設定</small></button>
+      </nav>
+      <div class="pts">所持ポイント <b>${Store.data.points.toLocaleString()}</b> pt<small>ゲーム内だけのポイントです（購入・換金はできません）</small></div>`);
+  }
+  setup(s) {
+    const opt = (act, key, label, sub, on) => `<button class="opt${on ? " sel" : ""}" data-act="${act}" data-arg="${key}">${label}<small>${sub}</small></button>`;
+    this.show("setup", `<div class="panel scroll">
+      <header><button class="back" data-act="menu">← メニュー</button><h2>レースを選ぶ</h2></header>
+      <h3>遊び方</h3><div class="opts two">
+        ${opt("mode", "jockey", "JOCKEY MODE", "自分の馬に乗って走る", s.mode === "jockey")}
+        ${opt("mode", "spectator", "SPECTATOR MODE", "着順を予想して観戦する", s.mode === "spectator")}</div>
+      <h3>コース</h3><div class="opts">${Object.values(SURFACES).map((f) => opt("surface", f.key, f.title, f.desc, s.surface === f.key)).join("")}</div>
+      <h3>距離</h3><div class="opts three">${Object.values(DISTANCES).map((d) => opt("distance", d.key, d.en, `${d.name} ${d.m}m`, s.distance === d.key)).join("")}</div>
+      <button class="go" data-act="toEntry">出走表を見る →</button></div>`);
+  }
+  entry(g, phase) {
+    const s = g.sel, rows = g.entries, jockey2 = s.mode === "jockey", predict = phase === "predict";
+    const body = rows.map((e) => {
+      const sel = jockey2 ? g.myNo === e.no : g.picks.includes(e.no), ord = !jockey2 ? g.picks.indexOf(e.no) : -1;
+      return `<tr class="${sel ? "sel" : ""}" data-act="${jockey2 ? "ride" : "pick"}" data-arg="${e.no}">
+        <td>${chip(e.no)}${ord >= 0 ? `<span class="ord">${ord + 1}</span>` : ""}</td>
+        <td class="th"><img src="${this.thumbs[e.h.id]}" alt=""></td>
+        <td class="nm"><b>${e.h.name}</b><span>${STYLES[e.h.style]}・<i class="cond c${["絶好調", "好調", "普通", "不調"].indexOf(conditionLabel(e.form))}">${conditionLabel(e.form)}</i></span><small>${logText(e.h.id)}</small></td>
+        <td class="st">${bars(e.h.stats)}</td>
+        <td class="od">${g.betting.table ? `<b>${g.betting.odds("win", [e.no]).toFixed(1)}</b><small>複 ${g.betting.odds("place", [e.no]).toFixed(1)}</small>` : "…"}</td></tr>`;
+    }).join("");
+    let side = "";
+    if (jockey2) {
+      const e = rows[g.myNo - 1];
+      side = e ? `<div class="mine">${chip(e.no)}<b>${e.h.name}</b><p>${e.h.bio}</p></div>` : `<div class="mine"><p>表から乗る馬を1頭選んでください。</p></div>`;
+    } else {
+      const t = BET_TYPES[g.betType], B = g.betting;
+      const ready = B.table && g.picks.length === t.n;
+      side = `<div class="bet">
+        <div class="tabs">${Object.entries(BET_TYPES).map(([k, v]) => `<button class="${k === g.betType ? "sel" : ""}" data-act="betType" data-arg="${k}">${v.name}<small>${v.en}</small></button>`).join("")}</div>
+        <p>${t.help}${t.n > 1 ? "（表を順に押してください）" : ""}</p>
+        <div class="stakes">${STAKES.map((v) => `<button class="${v === g.stake ? "sel" : ""}" data-act="stake" data-arg="${v}">${v}pt</button>`).join("")}</div>
+        <button class="add" data-act="addBet" ${ready ? "" : "disabled"}>${ready ? `${betLabel({ type: g.betType, picks: g.picks })} ×${B.odds(g.betType, g.picks).toFixed(1)} を予想する` : `馬を${t.n}頭選ぶ`}</button>
+        <ul>${B.bets.map((b, i) => `<li><span>${betLabel(b)}</span><span>${b.stake}pt ×${b.odds.toFixed(1)}</span><button data-act="delBet" data-arg="${i}">取消</button></li>`).join("")}</ul>
+      </div>`;
+    }
+    const pts = Store.data.points - g.betting.staked;
+    this.show("entry" + (predict ? " predict" : ""), `<div class="panel wide">
+      <header><button class="back" data-act="${predict || phase === "after" ? "toEntry" : "setup"}">← 戻る</button>
+        <h2>${raceName(s.surface, s.distance)}<small>${SURFACES[s.surface].title}・${DISTANCES[s.distance].m}m・${jockey2 ? "騎乗" : predict ? "予想" : "出走表"}</small></h2>
+        <span class="pt">${pts.toLocaleString()}pt</span></header>
+      <div class="cols"><div class="scroll"><table><thead><tr><th>番</th><th></th><th>馬名・脚質・調子・近走</th><th class="st">能力</th><th>単勝</th></tr></thead><tbody>${body}</tbody></table></div>
+      <aside>${g.betting.table ? "" : `<p class="calc">予想倍率を計算中… ${Math.round((g.oddsProgress || 0) * 100)}%</p>`}${side}
+        <div class="acts">
+          <button data-act="paddock">パドックで見る</button>
+          <button class="go" data-act="toGate" ${!g.betting.table || jockey2 && !g.myNo ? "disabled" : ""}>${jockey2 ? "ゲートへ →" : g.betting.bets.length ? "締め切って発走 →" : "予想せずに観戦 →"}</button>
+        </div></aside></div></div>`);
+  }
+  paddock(g) {
+    this.show("paddock", `<div class="bar"><button data-act="paddockBack">← 出走表</button><b>PADDOCK</b><button class="go" data-act="toPredict">${g.sel.mode === "jockey" ? "ゲートへ →" : "予想へ →"}</button></div>
+      <p class="help">${matchMedia("(pointer:coarse)").matches ? "左下をスライドで歩く／画面をなぞって見回す／馬をタップ" : "WASDで歩く／ドラッグで見回す／馬をクリック（Shiftで速歩き）"}</p>
+      <div id="tags">${g.entries.map((e) => `<span data-no="${e.no}">${chip(e.no)}${e.h.name}</span>`).join("")}</div>
+      <div id="card"></div>`);
+  }
+  card(g, e) {
+    const c = $("#card");
+    if (!c) return;
+    if (!e) {
+      c.innerHTML = "";
+      return;
+    }
+    const h = e.h, rec = Store.data.horses[h.id];
+    c.innerHTML = `<div class="panel"><button class="x" data-act="cardClose">✕</button><h3>${chip(e.no)} ${h.name}</h3>
+      <p>${h.bio}</p><p class="meta">${STYLES[h.style]}／調子：${conditionLabel(e.form)}<br>戦績：${rec ? `${rec.runs}戦${rec.wins}勝` : "初出走"}<br>しぐさ：${h.quirk}</p>${bars(h.stats)}
+      <button data-act="quirk" data-arg="${e.no}">しぐさを見せて</button></div>`;
+  }
+  raceHud(g) {
+    const jockey2 = g.sel.mode === "jockey";
+    this.clear();
+    this.hud.className = "on " + g.sel.mode;
+    this.hud.innerHTML = `
+      <div class="top"><button data-act="pause">Ⅱ</button><div><b id="hName">${g.sim.name}</b><span>残り <strong id="hRem">${g.sim.D}</strong>m</span><span id="hTime">0:00.00</span></div></div>
+      <ol id="hOrder"></ol>
+      <div class="right"><canvas id="mini" width="220" height="130"></canvas></div>
+      <div class="bottom">
+        ${jockey2 ? `<div class="mepanel"><span id="hMe"></span><div class="sta"><i id="hSta"></i><em>STAMINA</em></div><span id="hSpd"></span></div>
+          <div class="pad left"><button data-hold="left">◀</button><button data-hold="right">▶</button></div>
+          <div class="pad rightp"><button data-hold="crouch">前傾<small>SHIFT</small></button><button data-hold="spurt" class="spurt">SPURT<small>SPACE</small></button><button data-hold="down">減速<small>S</small></button><button data-hold="up" class="acc">加速<small>W</small></button></div>` : `<div class="cams">${["auto", ...Object.keys(CAM_LABEL)].map((k) => `<button data-act="cam" data-arg="${k}">${CAM_LABEL[k] || "AUTO"}</button>`).join("")}</div>
+          <div class="mybets" id="hBets">${g.betting.bets.map((b) => `<span>${betLabel(b)}　${b.stake}pt</span>`).join("")}</div>`}
+        <button id="skip" data-act="skip" hidden>結果へ →</button>
+      </div>
+      <div id="count"></div>
+      ${jockey2 ? '<p id="hint">コーナーは内側が近道。加速しすぎると後半でばてます。<br>SPURTは最後の直線まで取っておこう。</p>' : ""}`;
+    this.orderKey = "";
+    this.hudT = 0;
+  }
+  hideHud() {
+    this.hud.className = "";
+    this.hud.innerHTML = "";
+    this.sub.classList.remove("on");
+    $("#banner").className = "";
+  }
+  count(text) {
+    const c = $("#count");
+    if (c) {
+      c.textContent = text;
+      c.className = text ? "on" : "";
+      void c.offsetWidth;
+    }
+  }
+  updateHud(g, dt) {
+    const sim = g.sim, me = sim.horses.find((e) => e.player), watch = me || g.spectator.followEntry(sim);
+    this.miniDraw(sim, watch);
+    if ((this.hudT -= dt) > 0) return;
+    this.hudT = 0.12;
+    $("#hRem").textContent = Math.max(0, Math.ceil(sim.D - (me ? me.p : sim.order[0].p)));
+    $("#hTime").textContent = fmt(me && me.done ? me.time : sim.t);
+    const key = sim.order.map((e) => e.no).join() + watch.no + g.spectator.cam;
+    if (key !== this.orderKey) {
+      this.orderKey = key;
+      $("#hOrder").innerHTML = sim.order.map((e, i) => `<li class="${e === watch ? "me" : ""}${i > 4 && e !== watch ? " low" : ""}" data-act="follow" data-arg="${e.no}"><i>${i + 1}</i>${chip(e.no)}<span>${e.h.name}</span></li>`).join("");
+    }
+    if (me) {
+      $("#hMe").innerHTML = `<b>${me.rank}</b>番手 ${chip(me.no)} ${me.h.name}`;
+      const st = $("#hSta");
+      st.style.width = me.sta * 100 + "%";
+      st.className = me.sta < 0.2 ? "low" : me.sta < 0.45 ? "mid" : "";
+      $("#hSpd").textContent = `${Math.round(me.v * 3.6)} km/h`;
+    } else for (const b of this.hud.querySelectorAll(".cams button")) b.classList.toggle("sel", b.dataset.arg === g.spectator.cam);
+    const hint = $("#hint");
+    if (hint) {
+      const low = me && me.sta < 0.12 && !me.done;
+      hint.classList.toggle("low", low);
+      if (low) hint.textContent = "スタミナ切れ！";
+      hint.hidden = !low && sim.t > 7;
+    }
+    $("#skip").hidden = !(sim.firstTime && (!me || me.done || sim.t - sim.firstTime > 4));
+  }
+  miniDraw(sim, watch) {
+    const c = $("#mini");
+    if (!c) return;
+    const x = c.getContext("2d"), w = c.width, h = c.height, R2 = sim.course.R, W = sim.course.W, k = Math.min(w / (170 + 2 * (R2 + W) + 14), h / (2 * (R2 + W) + 14)), tp = {};
+    const P = (s, d) => {
+      trackPoint(R2, s, d, tp);
+      return [w / 2 + tp.x * k, h / 2 + tp.z * k];
+    };
+    x.clearRect(0, 0, w, h);
+    x.lineWidth = W * k;
+    x.strokeStyle = sim.surface.key === "dirt" ? "rgba(200,160,110,.85)" : sim.surface.key === "snow" ? "rgba(230,238,248,.85)" : "rgba(120,190,90,.85)";
+    x.beginPath();
+    for (let s = 0; s <= 340 + 6.2832 * R2; s += 8) {
+      const p = P(s, W / 2);
+      s ? x.lineTo(...p) : x.moveTo(...p);
+    }
+    x.closePath();
+    x.stroke();
+    x.lineWidth = 2;
+    x.strokeStyle = "#fff";
+    x.beginPath();
+    x.moveTo(...P(FINISH_S, -1));
+    x.lineTo(...P(FINISH_S, W + 1));
+    x.stroke();
+    for (const e of sim.order.slice().reverse()) {
+      const [px, py] = P(sim.startS + e.p, e.d);
+      x.beginPath();
+      x.arc(px, py, e === watch ? 6 : 3.8, 0, 7);
+      x.fillStyle = css(GATE_COLORS[e.no - 1]);
+      x.fill();
+      x.lineWidth = e === watch ? 2.5 : 1;
+      x.strokeStyle = e === watch ? "#ff2d55" : "#000a";
+      x.stroke();
+    }
+  }
+  results(g) {
+    const R2 = g.res, win = R2.order[0], wh = horseById(win.id);
+    const rows = R2.order.map((r, i) => `<tr class="${r.player ? "sel" : ""}"><td>${i + 1}</td><td>${chip(r.no)}</td><td class="nm"><b>${horseById(r.id).name}</b></td><td>${fmt(r.time)}</td><td>${i ? "+" + (r.time - win.time).toFixed(2) : "—"}</td></tr>`).join("");
+    let prize = "";
+    if (R2.mode === "jockey") prize = `<div class="prize"><b>あなたは ${R2.playerRank}着</b><span>獲得 +${R2.gain}pt</span></div>`;
+    else if (R2.bet.rows.length) prize = `<div class="prize"><b>予想結果　${R2.bet.rows.some((b) => b.hit) ? "的中！" : "はずれ"}</b>
+      ${R2.bet.rows.map((b) => `<span class="${b.hit ? "hit" : ""}">${b.hit ? "◎" : "×"} ${betLabel(b)}　${b.hit ? `+${b.get}pt` : `-${b.stake}pt`}</span>`).join("")}
+      <span>収支 ${R2.bet.gain >= 0 ? "+" : ""}${R2.bet.gain}pt</span></div>`;
+    else prize = `<div class="prize"><b>観戦しました</b><span>予想するとポイントが増減します</span></div>`;
+    this.show("results", `<div class="winner"><small>WINNER</small><b>${chip(win.no)} ${wh.name}</b><span>${fmt(win.time)}${R2.isRecord ? "　<em>NEW RECORD!</em>" : ""}</span></div>
+      <div class="panel scroll">${prize}${R2.refill ? `<p class="meta">ポイントが少なくなったので ${R2.refill}pt を補充しました。</p>` : ""}
+        <table><thead><tr><th>着</th><th>番</th><th>馬名</th><th>タイム</th><th>差</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="meta">所持ポイント ${Store.data.points.toLocaleString()}pt</p>
+        <div class="acts"><button data-act="menu">メニュー</button><button class="go" data-act="next">NEXT RACE →</button></div></div>`);
+  }
+  collection(g) {
+    const h = horseById(g.viewId), rec = Store.data.horses[h.id];
+    this.show("collection", `<header><button class="back" data-act="menu">← メニュー</button><h2>HORSE COLLECTION</h2></header>
+      <div class="list">${HORSES.map((o) => `<button class="${o.id === h.id ? "sel" : ""}" data-act="view" data-arg="${o.id}"><img src="${this.thumbs[o.id]}" alt=""><span>${o.name}</span></button>`).join("")}</div>
+      <div class="panel scroll info"><h3>${h.name}</h3><p>${h.bio}</p>
+        <p class="meta">走り方：${STYLES[h.style]}／しぐさ：${h.quirk}<br>
+        出走 ${rec ? rec.runs : 0}回　勝利 ${rec ? rec.wins : 0}回　最高順位 ${rec && rec.best ? rec.best + "着" : "—"}<br>近走：${logText(h.id)}</p>${bars(h.stats)}
+        <div class="anims">${[["idle", "待機"], ["walk", "歩く"], ["trot", "速歩"], ["run", "疾走"], ["win", "勝利"], ["lose", "しょんぼり"]].map(([k, n]) => `<button class="${g.viewAnim === k ? "sel" : ""}" data-act="anim" data-arg="${k}">${n}</button>`).join("")}<button data-act="viewQuirk">しぐさ</button></div></div>`);
+  }
+  history() {
+    const d = Store.data, keys = Object.keys(d.best);
+    this.show("history", `<div class="panel scroll"><header><button class="back" data-act="menu">← メニュー</button><h2>RACE HISTORY</h2></header>
+      <h3>コースレコード</h3>${keys.length ? `<ul class="rec">${keys.map((k) => {
+      const [s, x] = k.split("_");
+      return `<li><span>${raceName(s, x)}</span><span>${horseById(d.best[k].id).name}</span><b>${fmt(d.best[k].time)}</b></li>`;
+    }).join("")}</ul>` : "<p>まだ記録がありません。</p>"}
+      <h3>最近のレース</h3>${d.history.length ? d.history.map((r) => `<div class="hist"><div><b>${r.name}</b><small>${new Date(r.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}・${r.mode === "jockey" ? "騎乗" : "観戦"}</small></div>
+        <ol>${r.order.slice(0, 3).map(([id, t, no]) => `<li>${chip(no)} ${horseById(id).name} <small>${fmt(t)}</small></li>`).join("")}</ol>
+        <p>${r.player ? `あなた：${horseById(r.player.id).name} ${r.player.rank}着　` : ""}${r.gain ? (r.gain > 0 ? "+" : "") + r.gain + "pt" : ""}</p></div>`).join("") : "<p>まだレースをしていません。</p>"}</div>`);
+  }
+  settings(g) {
+    const s = Store.data.set;
+    const range = (k, n) => `<label><span>${n}</span><input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"></label>`;
+    const seg = (k, n, list) => `<label><span>${n}</span><div class="seg">${list.map(([v, t]) => `<button class="${String(s[k]) === String(v) ? "sel" : ""}" data-act="seg" data-arg="${k}:${v}">${t}</button>`).join("")}</div></label>`;
+    this.show("settings", `<div class="panel scroll"><header><button class="back" data-act="menu">← メニュー</button><h2>SETTINGS</h2></header>
+      ${range("bgm", "BGM")}${range("se", "効果音・歓声")}${range("voice", "実況の声の大きさ")}
+      ${seg("speak", "実況の音声", [[true, "あり"], [false, "なし"]])}
+      ${seg("subs", "実況の字幕", [[true, "あり"], [false, "なし"]])}
+      ${seg("events", "ハプニング", [[0, "なし"], [0.5, "少なめ"], [1, "普通"], [2, "多め"]])}
+      ${seg("quality", "画質", [["auto", "自動"], ["high", "高"], ["low", "軽量"]])}
+      ${seg("shake", "画面の揺れ・ぶれ", [[true, "あり"], [false, "なし"]])}
+      <button class="danger" data-act="reset">${g.confirmReset ? "もう一度押すと消去します" : "戦績とポイントを最初に戻す"}</button>
+      <p class="meta">操作：W/↑ 加速　S/↓ 減速　A/← 左　D/→ 右　SPACE スパート　SHIFT 前傾<br>ポイントはゲーム内だけのもので、現金の賭け・購入・換金はありません。</p></div>`);
+  }
+};
+
+// src/85_modes.js
+import * as THREE4 from "three";
+var V34 = THREE4.Vector3;
+var KEYMAP = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "spurt", ShiftLeft: "crouch", ShiftRight: "crouch" };
+var Keys = class {
+  constructor() {
+    this.k = /* @__PURE__ */ new Set();
+    this.b = /* @__PURE__ */ new Map();
+    addEventListener("keydown", (e) => {
+      const a = KEYMAP[e.code];
+      if (a) {
+        this.k.add(a);
+        if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+      }
+    });
+    addEventListener("keyup", (e) => {
+      const a = KEYMAP[e.code];
+      if (a) {
+        this.k.delete(a);
+        if (e.code === "Space") e.preventDefault();
+      }
+    });
+    addEventListener("blur", () => this.clear());
+  }
+  /* 画面ボタン：data-hold を持つ要素。指ごとに管理する */
+  bind(root) {
+    const up = (e) => {
+      const el = this.b.get(e.pointerId);
+      if (el) {
+        el.classList.remove("on");
+        this.b.delete(e.pointerId);
+      }
+    };
+    root.addEventListener("pointerdown", (e) => {
+      const el = e.target.closest("[data-hold]");
+      if (!el) return;
+      e.preventDefault();
+      this.b.set(e.pointerId, el);
+      el.classList.add("on");
+    });
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+    root.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  has(a) {
+    if (this.k.has(a)) return true;
+    for (const el of this.b.values()) if (el.dataset.hold === a) return true;
+    return false;
+  }
+  clear() {
+    this.k.clear();
+    for (const el of this.b.values()) el.classList.remove("on");
+    this.b.clear();
+  }
+};
+var JockeyController = class {
+  constructor(keys) {
+    this.keys = keys;
+  }
+  apply(entry) {
+    const k = this.keys, i = entry.input;
+    i.throttle = k.has("up") ? 1 : k.has("down") ? -1 : 0;
+    i.lat = (k.has("right") ? 1 : 0) - (k.has("left") ? 1 : 0);
+    i.spurt = k.has("spurt");
+    i.crouch = k.has("crouch");
+  }
+};
+var PaddockWalk = class {
+  constructor(keys, dom) {
+    this.keys = keys;
+    this.active = false;
+    this.pos = new V34();
+    this.yaw = 0;
+    this.pitch = -0.08;
+    this.stick = { x: 0, y: 0 };
+    this.onTap = null;
+    this.horses = [];
+    this.t = 0;
+    let look = null, stick = null;
+    dom.addEventListener("pointerdown", (e) => {
+      if (!this.active) return;
+      if (e.pointerType === "touch" && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.45 && !stick) stick = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now() };
+      else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now() };
+    });
+    addEventListener("pointermove", (e) => {
+      if (!this.active) return;
+      if (look && e.pointerId === look.id) {
+        const k = e.pointerType === "touch" ? 52e-4 : 38e-4;
+        this.yaw -= (e.clientX - look.x) * k;
+        this.pitch = Math.max(-0.9, Math.min(0.7, this.pitch - (e.clientY - look.y) * k));
+        look.x = e.clientX;
+        look.y = e.clientY;
+      } else if (stick && e.pointerId === stick.id) {
+        this.stick.x = Math.max(-1, Math.min(1, (e.clientX - stick.sx) / 56));
+        this.stick.y = Math.max(-1, Math.min(1, (e.clientY - stick.sy) / 56));
+        stick.x = e.clientX;
+        stick.y = e.clientY;
+      }
+    });
+    const end = (e) => {
+      const tap = (q) => q && e.pointerId === q.id && Math.hypot(e.clientX - q.sx, e.clientY - q.sy) < 9 && performance.now() - q.at < 450;
+      if (this.active && e.type === "pointerup" && (tap(look) || tap(stick))) this.onTap?.(e.clientX, e.clientY);
+      if (look && e.pointerId === look.id) look = null;
+      if (stick && e.pointerId === stick.id) {
+        stick = null;
+        this.stick.x = this.stick.y = 0;
+      }
+    };
+    addEventListener("pointerup", end);
+    addEventListener("pointercancel", end);
+    this.release = () => {
+      look = stick = null;
+      this.stick.x = this.stick.y = 0;
+    };
+  }
+  /* views: [{view(Horse3D), entry}] を周回させる */
+  open(list) {
+    this.active = true;
+    this.release();
+    this.t = 0;
+    this.horses = list.map((h, i) => ({ ...h, a: i / list.length * Math.PI * 2, stopped: false, q: 0 }));
+    this.pos.set(PADDOCK.x, 1.75, PADDOCK.z - 26);
+    this.yaw = 0;
+    const tall = innerHeight > innerWidth;
+    this.pitch = tall ? -0.1 : -0.05;
+    if (tall) this.pos.z += 2;
+  }
+  close() {
+    this.active = false;
+    this.release();
+  }
+  update(dt) {
+    this.t += dt;
+    const k = this.keys;
+    let mx = (k.has("right") ? 1 : 0) - (k.has("left") ? 1 : 0) + this.stick.x, mz = (k.has("up") ? 1 : 0) - (k.has("down") ? 1 : 0) - this.stick.y;
+    const n = Math.hypot(mx, mz);
+    if (n > 1) {
+      mx /= n;
+      mz /= n;
+    }
+    const sp = (k.has("crouch") ? 10 : 6) * dt, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    this.pos.x += (s * mz - c * mx) * sp;
+    this.pos.z += (c * mz + s * mx) * sp;
+    const dx = this.pos.x - PADDOCK.x, dz = this.pos.z - PADDOCK.z, r = Math.hypot(dx, dz);
+    if (r > 38) {
+      this.pos.x = PADDOCK.x + dx * 38 / r;
+      this.pos.z = PADDOCK.z + dz * 38 / r;
+    }
+    const stop = this.t % 24 > 17;
+    for (const h of this.horses) {
+      if (!stop) h.a += dt * 1.55 / 19.5;
+      const x = PADDOCK.x + Math.cos(h.a) * 19.5, z = PADDOCK.z + Math.sin(h.a) * 19.5;
+      h.view.root.position.set(x, 0, z);
+      const walk = Math.atan2(-Math.sin(h.a), Math.cos(h.a)), face = Math.atan2(this.pos.x - x, this.pos.z - z);
+      const want = stop && Math.hypot(this.pos.x - x, this.pos.z - z) < 14 ? face : walk;
+      let d = want - h.view.root.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      h.view.root.rotation.y += d * Math.min(1, dt * 4);
+      h.q -= dt;
+      if (stop && h.q <= 0 && Math.random() < dt * 0.25) {
+        h.view.quirk = 2.6;
+        h.q = 5;
+      }
+      h.view.update(dt, { speed: stop ? 0 : 1.55, state: stop ? "idle" : "run" });
+    }
+  }
+  camera(cam) {
+    cam.position.copy(this.pos);
+    cam.rotation.set(0, 0, 0, "YXZ");
+    cam.rotation.order = "YXZ";
+    cam.rotation.y = this.yaw + Math.PI;
+    cam.rotation.x = this.pitch;
+  }
+  /* 画面の点にいる馬を返す */
+  pick(x, y, cam) {
+    const ray = new THREE4.Raycaster();
+    ray.setFromCamera(new THREE4.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), cam);
+    let best = null, bd = 1e9;
+    const c = new V34();
+    for (const h of this.horses) {
+      c.copy(h.view.root.position);
+      c.y += h.view.height * 0.5;
+      if (ray.ray.distanceSqToPoint(c) > (h.view.height * 0.62) ** 2) continue;
+      const d = c.distanceTo(cam.position);
+      if (d < bd) {
+        bd = d;
+        best = h;
+      }
+    }
+    return best;
+  }
+};
+var SpectatorController = class {
+  constructor() {
+    this.cam = "auto";
+    this.follow = 1;
+  }
+  pick(sim) {
+    if (this.cam !== "auto") return this.cam;
+    const rem = sim.D - sim.order[0].p;
+    if (sim.firstTime) return "finish";
+    if (rem < 55) return "finish";
+    if (sim.t < 6) return "trackside";
+    return ["grandstand", "follow", "top", "trackside"][((sim.t - 6) / 7 | 0) % 4];
+  }
+  followEntry(sim) {
+    return this.cam === "auto" ? sim.order[0] : sim.horses[this.follow - 1];
+  }
+};
+
+// src/90_main.js
+var V35 = THREE5.Vector3;
+var PRIZE = [300, 180, 120];
+var MOBILE = matchMedia("(pointer:coarse)").matches;
+var DEV = location.hash.includes("dev");
+var GameManager = class {
+  async boot() {
+    Store.load();
+    const canvas = document.querySelector("#gl");
+    this.renderer = new THREE5.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE5.PCFSoftShadowMap;
+    this.scene = new THREE5.Scene();
+    this.camera = new THREE5.PerspectiveCamera(55, 1, 0.3, 1500);
+    const pm = new THREE5.PMREMGenerator(this.renderer);
+    this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    initHorseMaterials(this.env);
+    this.ui = new UIManager((a, b, el) => this.act(a, b, el));
+    this.audio = new AudioManager(Store.data.set);
+    this.commentator = new Commentator((t, urgent) => {
+      this.ui.subtitle(t);
+      this.audio.say(t, urgent);
+      this.lines.push(t);
+    });
+    this.lines = [];
+    this.betting = new BettingManager();
+    this.keys = new Keys();
+    this.keys.bind(this.ui.hud);
+    this.jockey = new JockeyController(this.keys);
+    this.spectator = new SpectatorController();
+    this.paddockWalk = new PaddockWalk(this.keys, canvas);
+    this.paddockWalk.onTap = (x, y) => {
+      const h = this.paddockWalk.pick(x, y, this.camera);
+      this.ui.card(this, h && h.entry);
+      if (h) {
+        h.view.quirk = 2.6;
+        this.audio.sfx("snort");
+      }
+    };
+    this.cam = new CameraManager(this.camera);
+    this.sel = { mode: "jockey", surface: "grass", distance: "short" };
+    this.stake = 50;
+    this.betType = "win";
+    this.picks = [];
+    this.myNo = 0;
+    this.viewId = "king";
+    this.viewAnim = "idle";
+    this.entries = [];
+    this.state = "loading";
+    this.time = 0;
+    const bar = document.querySelector("#loadbar"), tick = () => new Promise((r) => setTimeout(r, 0));
+    this.world = new World(this.scene);
+    this.world.setSurface("grass");
+    HorseManager.opts = { cell: MOBILE ? 0.052 : 0.044 };
+    for (let i = 0; i < HORSES.length; i++) {
+      bar.style.width = (i + 1) / HORSES.length * 100 + "%";
+      await tick();
+      HorseManager.get(HORSES[i].id);
+    }
+    this.buildStudio();
+    this.buildPost();
+    this.resize();
+    addEventListener("resize", () => this.resize());
+    this.makeThumbs();
+    this.bindInput(canvas);
+    document.querySelector("#loading").remove();
+    this.toMenu();
+    this.last = performance.now();
+    this.fpsT = 0;
+    this.fpsN = 0;
+    if (!DEV) this.renderer.setAnimationLoop(() => this.frame());
+    window.__game = this;
+  }
+  buildStudio() {
+    const s = this.studio = new THREE5.Scene();
+    s.background = new THREE5.Color(12574962);
+    s.add(new THREE5.HemisphereLight(16777215, 9075302, 1.7));
+    const sun = new THREE5.DirectionalLight(16773853, 1.8);
+    sun.position.set(4, 8, 5);
+    sun.castShadow = true;
+    const c = sun.shadow.camera;
+    c.left = c.bottom = -4;
+    c.right = c.top = 4;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.normalBias = 0.04;
+    s.add(sun);
+    const floor = this.studioFloor = new THREE5.Mesh(new THREE5.CircleGeometry(2.2, 48).rotateX(-Math.PI / 2), new THREE5.MeshLambertMaterial({ color: 10473322 }));
+    floor.receiveShadow = true;
+    s.add(floor);
+    this.viewYaw = 0.7;
+    this.viewPitch = 0.2;
+  }
+  makeThumbs() {
+    const r = this.renderer, cam = new THREE5.PerspectiveCamera(30, 1.2, 0.1, 50), W = 144, H = 120, pr = r.getPixelRatio();
+    const out = document.createElement("canvas");
+    out.width = 216;
+    out.height = 180;
+    const x = out.getContext("2d");
+    this.studioFloor.visible = false;
+    for (const h of HORSES) {
+      const v = HorseManager.get(h.id);
+      v.dress(0);
+      this.studio.add(v.root);
+      v.root.position.set(0, 0, 0);
+      v.root.rotation.y = 0.75;
+      v.update(0.016, { state: "idle" });
+      const hh = v.height;
+      cam.position.set(0, hh * 0.66, hh * 1.5 + 2.1);
+      cam.lookAt(0, hh * 0.5, 0);
+      r.setViewport(0, 0, W, H);
+      r.setScissor(0, 0, W, H);
+      r.setScissorTest(true);
+      r.render(this.studio, cam);
+      x.drawImage(r.domElement, 0, r.domElement.height - H * pr, W * pr, H * pr, 0, 0, out.width, out.height);
+      this.ui.thumbs[h.id] = out.toDataURL("image/jpeg", 0.85);
+      this.studio.remove(v.root);
+    }
+    this.studioFloor.visible = true;
+    r.setScissorTest(false);
+    r.setViewport(0, 0, innerWidth, innerHeight);
+  }
+  buildPost() {
+    const rt = new THREE5.WebGLRenderTarget(4, 4, { type: THREE5.HalfFloatType, samples: 4 });
+    const c = this.composer = new EffectComposer(this.renderer, rt);
+    c.addPass(new RenderPass(this.scene, this.camera));
+    this.blur = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, amount: { value: 0 } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv;
+        void main(){ vec2 d = vUv - vec2(.5, .48); float k = smoothstep(.18, .7, length(d)) * amount; vec3 c = vec3(0.);
+          for (int i = 0; i < 7; i++) c += texture2D(tDiffuse, vUv - d * k * float(i) / 7.).rgb;
+          gl_FragColor = vec4(c / 7., 1.); }`
+    });
+    c.addPass(this.blur);
+    c.addPass(new OutputPass());
+    this.quality = 1;
+  }
+  resize() {
+    const q = Store.data.set.quality, max = q === "low" ? 1 : MOBILE ? 1.6 : 2;
+    const pr = Math.min(devicePixelRatio || 1, max) * (q === "auto" ? this.quality || 1 : 1);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.composer.setPixelRatio(pr);
+    this.composer.setSize(innerWidth, innerHeight);
+    const shadows = q !== "low" && !(q === "auto" && this.quality < 0.7);
+    if (this.world) this.world.sun.castShadow = shadows;
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+  }
+  bindInput(canvas) {
+    const unlock = () => this.audio.unlock();
+    addEventListener("pointerdown", unlock);
+    addEventListener("keydown", unlock);
+    let drag = null;
+    canvas.addEventListener("pointerdown", (e) => {
+      if (this.state === "collection") drag = { x: e.clientX, y: e.clientY };
+    });
+    addEventListener("pointerup", () => drag = null);
+    addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      this.viewYaw -= (e.clientX - drag.x) * 8e-3;
+      this.viewPitch = Math.max(-0.05, Math.min(0.9, this.viewPitch + (e.clientY - drag.y) * 5e-3));
+      drag = { x: e.clientX, y: e.clientY };
+    });
+    addEventListener("keydown", (e) => {
+      if (e.code === "Escape" && (this.state === "race" || this.state === "countdown")) this.act(this.paused ? "resume" : "pause");
+      if (this.state === "race" && this.sel.mode === "spectator" && /^Digit[1-6]$/.test(e.code)) this.spectator.cam = ["auto", "grandstand", "trackside", "follow", "top", "finish"][+e.code[5] - 1];
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.audio.hush();
+        this.keys.clear();
+        if (this.state === "race" && !this.paused) this.act("pause");
+        this.audio.ctx?.suspend();
+      } else this.audio.ctx?.resume();
+    });
+  }
+  /* ---------- 出走の準備 ---------- */
+  newEntries() {
+    const r = rng(this.seed = Math.random() * 1e9 | 0);
+    const list = HORSES.slice(0, 12);
+    if (HORSES.length > 12) list.splice(0, 12, ...HORSES.map((h) => [r(), h]).sort((a, b) => a[0] - b[0]).slice(0, 12).map((x) => x[1]));
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = r() * (i + 1) | 0;
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    const myId = this.entries[this.myNo - 1]?.h.id;
+    this.entries = list.map((h, i) => ({ h, no: i + 1, form: rollForm(h, r), player: false }));
+    this.myNo = myId ? this.entries.find((e) => e.h.id === myId).no : 0;
+    this.picks = [];
+    this.startOdds();
+  }
+  /* 予想倍率は何度も模擬レースをして出すので、少しずつ計算する */
+  startOdds() {
+    this.betting.open(null);
+    this.oddsJob = oddsSteps(this.entries, this.sel.surface, this.sel.distance, 160);
+    this.oddsProgress = 0;
+  }
+  oddsWork(ms = 12) {
+    if (!this.oddsJob) return;
+    const t0 = performance.now();
+    let r;
+    do {
+      r = this.oddsJob.next();
+      if (!r.done) this.oddsProgress = r.value;
+    } while (!r.done && performance.now() - t0 < ms);
+    if (r.done) {
+      this.oddsJob = null;
+      const { pw, pp } = r.value;
+      const k = this.entries.map((e) => {
+        const l = Store.data.horses[e.h.id]?.log.slice(0, 5);
+        return l && l.length ? 1 + (6.5 - l.reduce((a, b) => a + b, 0) / l.length) / 30 : 1;
+      });
+      const w = pw.map((v, i) => v * k[i]), sum = w.reduce((a, b) => a + b, 0);
+      this.betting.open({ pw: w.map((v) => v / sum), pp: pp.map((v, i) => Math.min(0.97, v * k[i])) });
+      if (this.state === "entry" || this.state === "predict") this.ui.entry(this, this.state);
+    } else if ((this.state === "entry" || this.state === "predict") && (this.oddsShown || 0) < performance.now() - 400) {
+      this.oddsShown = performance.now();
+      const el = document.querySelector(".calc");
+      if (el) el.textContent = `予想倍率を計算中… ${Math.round(this.oddsProgress * 100)}%`;
+    }
+  }
+  /* ---------- 画面の切り替え ---------- */
+  leaveScene() {
+    this.ui.hideHud();
+    this.ui.modal("");
+    this.paused = false;
+    this.paddockWalk.close();
+    this.keys.clear();
+    this.audio.hush();
+    this.camera.clearViewOffset();
+    this.camera.rotation.order = "XYZ";
+    for (const h of HORSES) {
+      const v = HorseManager.get(h.id);
+      v.root.removeFromParent();
+      v.quirk = 0;
+      v.root.rotation.set(0, 0, 0);
+      v.root.scale.setScalar(1);
+    }
+    this.world.gate.visible = false;
+  }
+  toMenu() {
+    this.leaveScene();
+    this.state = "menu";
+    this.world.setSurface("grass");
+    this.startDemo();
+    this.cam.set("menu");
+    this.cam.snap = true;
+    this.ui.menu();
+    this.audio.music("menu");
+  }
+  startDemo() {
+    this.sim = new RaceSim({ entries: HORSES.slice(0, 12).map((h) => ({ h })), surface: "grass", distance: "long", seed: Math.random() * 1e9 | 0, eventRate: 0 });
+    this.views = this.sim.horses.map((e) => {
+      const v = HorseManager.get(e.id);
+      v.dress(e.no);
+      this.scene.add(v.root);
+      return v;
+    });
+    for (let i = 0; i < 240; i++) this.sim.step(1 / 30);
+  }
+  act(a, arg, el) {
+    if (a === "hover") return this.audio.sfx("hover");
+    this.audio.unlock();
+    if (a !== "set" && a !== "skip") this.audio.sfx(a === "addBet" ? "coin" : "click");
+    if (a !== "reset") this.confirmReset = false;
+    switch (a) {
+      case "menu":
+        this.entries = [];
+        this.myNo = 0;
+        this.toMenu();
+        break;
+      case "start":
+        if (arg) this.sel.mode = arg;
+        this.state = "setup";
+        this.ui.setup(this.sel);
+        break;
+      case "setup":
+        this.backToDemo();
+        this.state = "setup";
+        this.ui.setup(this.sel);
+        break;
+      case "mode":
+        this.sel.mode = arg;
+        this.ui.setup(this.sel);
+        break;
+      case "surface":
+        this.sel.surface = arg;
+        this.ui.setup(this.sel);
+        break;
+      case "distance":
+        this.sel.distance = arg;
+        this.ui.setup(this.sel);
+        break;
+      case "toEntry": {
+        const fresh = this.state === "setup";
+        if (fresh) this.newEntries();
+        this.showEntry("entry");
+        break;
+      }
+      case "ride":
+        this.myNo = +arg;
+        this.ui.entry(this, this.state);
+        break;
+      case "pick": {
+        const n = BET_TYPES[this.betType].n, i = this.picks.indexOf(+arg);
+        if (i >= 0) this.picks.splice(i, 1);
+        else {
+          if (this.picks.length >= n) this.picks.shift();
+          this.picks.push(+arg);
+        }
+        this.ui.entry(this, this.state);
+        break;
+      }
+      case "betType":
+        this.betType = arg;
+        this.picks = this.picks.slice(0, BET_TYPES[arg].n);
+        this.ui.entry(this, this.state);
+        break;
+      case "stake":
+        this.stake = +arg;
+        this.ui.entry(this, this.state);
+        break;
+      case "addBet": {
+        const err = this.betting.add(this.betType, this.picks, this.stake, Store.data.points);
+        if (err) this.ui.toast(err);
+        else this.picks = [];
+        this.ui.entry(this, this.state);
+        break;
+      }
+      case "delBet":
+        this.betting.remove(+arg);
+        this.ui.entry(this, this.state);
+        break;
+      case "paddock":
+        this.toPaddock();
+        break;
+      case "paddockBack":
+        this.showEntry("entry");
+        break;
+      case "toPredict":
+        if (this.sel.mode === "jockey") {
+          if (this.myNo && this.betting.table) this.toGate();
+          else this.showEntry("entry");
+        } else this.showEntry("predict");
+        break;
+      case "toGate":
+        if (this.betting.table && (this.sel.mode !== "jockey" || this.myNo)) this.toGate();
+        break;
+      case "cardClose":
+        this.ui.card(this, null);
+        break;
+      case "quirk": {
+        const h = this.paddockWalk.horses.find((h2) => h2.entry.no === +arg);
+        if (h) {
+          h.view.quirk = 2.6;
+          this.audio.sfx("neigh");
+        }
+        break;
+      }
+      case "cam":
+        this.spectator.cam = arg;
+        this.ui.hudT = 0;
+        break;
+      case "follow":
+        if (this.sel.mode === "spectator") {
+          this.spectator.follow = +arg;
+          this.spectator.cam = "follow";
+          this.ui.hudT = 0;
+        }
+        break;
+      case "pause":
+        if (this.state !== "race" && this.state !== "countdown") break;
+        this.paused = true;
+        this.keys.clear();
+        this.audio.hush();
+        this.ui.modal(`<h3>一時停止</h3><button class="go" data-act="resume">レースに戻る</button><button data-act="restart">最初からやり直す</button><button data-act="menu">メニューへ（このレースは無効）</button>`);
+        break;
+      case "resume":
+        this.paused = false;
+        this.ui.modal("");
+        break;
+      case "restart":
+        this.ui.modal("");
+        this.paused = false;
+        this.toGate();
+        break;
+      case "skip":
+        this.skipToEnd();
+        break;
+      case "next":
+        this.newEntries();
+        this.showEntry("entry");
+        break;
+      case "collection":
+        this.toCollection();
+        break;
+      case "view":
+        this.viewId = arg;
+        this.showViewed();
+        break;
+      case "anim":
+        this.viewAnim = arg;
+        this.ui.collection(this);
+        break;
+      case "viewQuirk":
+        HorseManager.get(this.viewId).quirk = 2.6;
+        this.audio.sfx("neigh");
+        break;
+      case "history":
+        this.state = "history";
+        this.ui.history();
+        break;
+      case "settings":
+        this.state = "settings";
+        this.ui.settings(this);
+        break;
+      case "set":
+        Store.data.set[arg] = +el.value;
+        this.audio.apply();
+        Store.save();
+        break;
+      case "seg": {
+        const [k, v] = arg.split(":");
+        Store.data.set[k] = v === "true" ? true : v === "false" ? false : isNaN(+v) ? v : +v;
+        Store.save();
+        if (k === "quality") {
+          this.quality = 1;
+          this.resize();
+        }
+        if (k === "speak") this.audio.hush();
+        this.ui.settings(this);
+        break;
+      }
+      case "reset":
+        if (this.confirmReset) {
+          Store.reset();
+          this.confirmReset = false;
+          this.ui.toast("最初の状態に戻しました");
+        } else this.confirmReset = true;
+        this.ui.settings(this);
+        break;
+    }
+  }
+  backToDemo() {
+    if (this.state !== "menu") {
+      this.leaveScene();
+      this.world.setSurface("grass");
+      this.startDemo();
+      this.cam.set("menu");
+      this.cam.snap = true;
+      this.audio.music("menu");
+    }
+  }
+  showEntry(phase) {
+    if (this.state === "paddock" || this.state === "results") {
+      this.leaveScene();
+      this.world.setSurface(this.sel.surface);
+      this.startDemo();
+      this.cam.set("menu");
+      this.cam.snap = true;
+      this.audio.music("paddock");
+    }
+    this.state = phase;
+    this.audio.music("paddock");
+    this.ui.entry(this, phase);
+  }
+  toPaddock() {
+    this.leaveScene();
+    this.state = "paddock";
+    this.world.setSurface(this.sel.surface);
+    const list = this.entries.map((e) => {
+      const v = HorseManager.get(e.h.id);
+      v.dress(e.no, false);
+      this.scene.add(v.root);
+      return { view: v, entry: e };
+    });
+    this.paddockWalk.open(list);
+    this.ui.paddock(this);
+    this.audio.music("paddock");
+  }
+  toGate() {
+    this.leaveScene();
+    this.state = "countdown";
+    const jockey2 = this.sel.mode === "jockey";
+    if (!jockey2) this.myNo = 0;
+    const entries = this.entries.map((e) => ({ h: e.h, form: e.form, player: jockey2 && e.no === this.myNo }));
+    this.world.setSurface(this.sel.surface);
+    this.sim = new RaceSim({ entries, surface: this.sel.surface, distance: this.sel.distance, seed: Math.random() * 1e9 | 0, eventRate: Store.data.set.events });
+    this.views = this.sim.horses.map((e) => {
+      const v = HorseManager.get(e.id);
+      v.dress(e.no);
+      this.scene.add(v.root);
+      return v;
+    });
+    this.world.gate.visible = true;
+    this.world.layoutGate(this.sim.course, this.sim.startS);
+    this.betting.close();
+    this.spectator.cam = "auto";
+    this.spectator.follow = this.picks[0] || this.betting.bets[0]?.picks[0] || 1;
+    this.count = 4.6;
+    this.countShown = "";
+    this.acc = 0;
+    this.finT = 0;
+    this.phaseName = "start";
+    this.slow = 0;
+    this.photoShown = false;
+    this.commentator.reset();
+    this.lines.length = 0;
+    this.ui.raceHud(this);
+    this.cam.set(jockey2 ? "chase" : "fixed");
+    this.cam.snap = true;
+    this.placeHorses(0);
+    this.world.drawScreen({ title: this.sim.name, sub: "まもなく発走", lines: this.sim.horses.map((e) => ({ no: e.no, name: e.h.name })) });
+    this.audio.music(null);
+    this.audio.sfx("fanfare");
+    this.ui.subtitle(`${this.sim.name}、まもなく発走です。`);
+  }
+  skipToEnd() {
+    if (this.state !== "race" || !this.sim.firstTime) return;
+    let guard = 0;
+    for (const e of this.sim.horses) if (e.player && !e.done) e.player = false, e.wasPlayer = true;
+    while (!this.sim.over && guard++ < 4e3) {
+      this.sim.step(1 / 30);
+      this.sim.events.length = 0;
+    }
+    for (const e of this.sim.horses) if (e.wasPlayer) e.player = true;
+    this.finishRace();
+  }
+  finishRace() {
+    if (this.state !== "race") return;
+    const sim = this.sim, order = sim.order.map((e) => ({ id: e.id, no: e.no, time: e.time, player: e.player }));
+    const me = order.findIndex((r) => r.player), jockey2 = this.sel.mode === "jockey";
+    const bet = this.betting.settle(order.map((r) => r.no));
+    const gain = jockey2 ? PRIZE[me] ?? 30 : bet.gain;
+    Store.data.points += gain;
+    let refill = 0;
+    if (Store.data.points < 100) {
+      refill = 500 - Store.data.points;
+      Store.data.points = 500;
+    }
+    const isRecord = Store.record({ surface: this.sel.surface, distance: this.sel.distance, name: sim.name, mode: this.sel.mode, order, player: me >= 0 ? { id: order[me].id, rank: me + 1 } : null, gain });
+    this.res = { order, mode: this.sel.mode, playerRank: me + 1, bet, gain, isRecord, refill };
+    this.betting.bets = [];
+    this.toResults();
+  }
+  toResults() {
+    this.leaveScene();
+    this.state = "results";
+    const R2 = this.res, P = PODIUM, spots = [[0, 2.7, 0], [-3.6, 2, 0], [3.6, 1.6, 0]];
+    this.views = R2.order.slice(0, 3).map((r, i) => {
+      const v = HorseManager.get(r.id);
+      v.dress(r.no, false);
+      this.scene.add(v.root);
+      v.root.position.set(P.x + spots[i][0], spots[i][1], P.z + spots[i][2]);
+      v.root.rotation.y = [0, 0.3, -0.3][i];
+      v.root.scale.setScalar(i ? 1.4 : 1.7);
+      return v;
+    });
+    const last = R2.order[R2.order.length - 1], lv = HorseManager.get(last.id);
+    lv.dress(last.no, false);
+    this.scene.add(lv.root);
+    lv.root.position.set(P.x - 7.4, 0.5, P.z + 2.6);
+    lv.root.rotation.y = 0.7;
+    this.views.push(lv);
+    this.ui.results(this);
+    this.cam.set("fixed");
+    this.cam.snap = true;
+    const mine = R2.mode === "jockey" ? R2.playerRank <= 3 : R2.bet.rows.length ? R2.bet.rows.some((b) => b.hit) : true;
+    this.audio.music(mine ? "win" : "lose");
+    this.audio.sfx("trophy");
+    this.audio.sfx("cheer");
+    this.world.cheer = 3;
+    this.confettiT = 4;
+    this.commentator.hold = 0;
+    this.commentator.line("result", { a: horseById(R2.order[0].id).name }, 3);
+  }
+  toCollection() {
+    this.leaveScene();
+    this.state = "collection";
+    this.audio.music("paddock");
+    this.showViewed();
+  }
+  showViewed() {
+    for (const h of HORSES) HorseManager.get(h.id).root.removeFromParent();
+    const v = HorseManager.get(this.viewId);
+    v.dress(0);
+    v.root.position.set(0, 0, 0);
+    v.root.rotation.set(0, 0, 0);
+    v.quirk = 0;
+    this.studio.add(v.root);
+    this.ui.collection(this);
+  }
+  /* ---------- 毎フレーム ---------- */
+  placeHorses(dt) {
+    const sim = this.sim, tp = {}, surf = sim.surface.key, cam = this.camera.position;
+    for (let i = 0; i < sim.horses.length; i++) {
+      const e = sim.horses[i], v = this.views[i];
+      trackPoint(sim.course.R, sim.startS + e.p, e.d, tp);
+      const dd = dt > 0 ? (e.d - (e.pd ?? e.d)) / dt : 0;
+      e.pd = e.d;
+      e.side = (e.side || 0) + (dd - (e.side || 0)) * Math.min(1, dt * 8);
+      v.root.position.set(tp.x, 0, tp.z);
+      const sp = Math.max(e.v, 6);
+      v.root.rotation.y = Math.atan2(tp.fx * sp - tp.fz * e.side, tp.fz * sp + tp.fx * e.side);
+      const pre = this.state === "countdown";
+      let state = pre ? "gate" : "run";
+      if (e.done && e.v < 7) state = e.rank === 1 ? "win" : e.rank >= 10 ? "lose" : "run";
+      v.update(dt, { speed: pre ? 0 : state === "win" || state === "lose" ? 0 : e.v, state, weird: e.weird > 0 || e.dragT > 0 && false, spurt: e.input.spurt || e.boostT > 0, crouch: e.input.crouch, turn: -tp.curve * e.v / 19 * 0.09 });
+      if (dt > 0 && e.v > 6 && Math.abs(tp.x - cam.x) + Math.abs(tp.z - cam.z) < 70) {
+        const rate = (surf === "dirt" ? 16 : surf === "snow" ? 14 : 5) * (e.boostT > 0 || e.input.spurt ? 2 : 1);
+        if (Math.random() < rate * dt) this.world.puff(tp.x - tp.fx * 0.6, 0.15, tp.z - tp.fz * 0.6, surf === "dirt" ? 13213808 : surf === "snow" ? 16777215 : 9420626, { vx: -tp.fx * 2, vz: -tp.fz * 2, size: surf === "grass" || surf === "night" ? 0.4 : 0.55, up: surf === "grass" || surf === "night" ? 3 : 2, grav: surf === "snow" ? 4 : 7 });
+        if (e.boostT > 0 && Math.random() < 20 * dt) this.world.puff(tp.x - tp.fx, 0.9, tp.z - tp.fz, 16765503, { vx: -tp.fx * 6, vz: -tp.fz * 6, size: 0.7, grav: 1, up: 1.5 });
+      }
+    }
+  }
+  raceUpdate(dt) {
+    const sim = this.sim, me = sim.horses.find((e) => e.player);
+    if (this.state === "countdown") {
+      this.count -= dt;
+      const c = this.count > 3.2 ? "" : this.count > 2.2 ? "3" : this.count > 1.2 ? "2" : this.count > 0.2 ? "1" : "GO!";
+      if (c !== this.countShown) {
+        this.countShown = c;
+        this.ui.count(c);
+        if (c && c !== "GO!") this.audio.sfx("count");
+      }
+      if (this.count <= 0.2) {
+        this.state = "race";
+        this.world.openGate();
+        this.audio.sfx("gate");
+        this.audio.music("race");
+        this.world.cheer = 1.2;
+        this.commentator.line("start", { r: sim.name }, 3);
+        this.goT = 0.9;
+      }
+    } else {
+      if (this.goT > 0 && (this.goT -= dt) <= 0) this.ui.count("");
+      if (me) this.jockey.apply(me);
+      const a = sim.order[0], b = sim.order[1];
+      if (!sim.firstTime && !this.photoShown && sim.D - a.p < 9 && a.p - b.p < 0.7) {
+        this.photoShown = true;
+        if (Store.data.set.events) {
+          this.slow = 1.3;
+          this.ui.banner("photo", `${a.h.name} × ${b.h.name}`);
+          this.audio.sfx("event");
+        }
+      }
+      if (this.slow > 0) this.slow -= dt;
+      this.acc += Math.min(dt, 0.1) * (this.slow > 0 ? 0.4 : 1);
+      while (this.acc >= 1 / 60) {
+        sim.step(1 / 60);
+        this.acc -= 1 / 60;
+      }
+    }
+    const events = sim.events.splice(0);
+    for (const ev of events) {
+      if (ev.type === "winner") {
+        this.audio.sfx("goal");
+        this.world.cheer = 3;
+        this.audio.sfx("cheer");
+      } else if (ev.type !== "lead" && ev.type !== "over" && ev.type !== "photo") {
+        this.ui.banner(ev.type, ev.horse.h.name);
+        this.audio.sfx("event");
+        if (ev.type === "roar" || ev.type === "comeback") {
+          this.world.cheer = 2;
+          this.audio.sfx("cheer");
+        }
+        if (ev.type === "chaos") this.audio.sfx("neigh");
+      }
+    }
+    const lead = sim.order[0], rem = sim.D - lead.p;
+    if (this.state === "race") {
+      this.commentator.update(dt, sim, events, sectionName(sim.course.R, sim.startS + lead.p));
+      if (this.phaseName === "start" && rem < Math.max(110, sim.D * 0.2)) {
+        this.phaseName = "final";
+        this.audio.music("final");
+      }
+      if (sim.firstTime) {
+        const waitDone = sim.over || me && me.done && sim.t - me.time > 6 && sim.t - sim.firstTime > 4;
+        if (waitDone && (this.finT += dt) > 2.6) {
+          if (!sim.over) this.skipToEnd();
+          else this.finishRace();
+          return;
+        }
+      }
+    }
+    this.placeHorses(this.slow > 0 ? dt * 0.4 : dt);
+    if ((this.screenT = (this.screenT || 0) - dt) <= 0) {
+      this.screenT = 0.5;
+      this.world.drawScreen({ title: sim.name, sub: sim.firstTime ? "FINISH" : `残り ${Math.ceil(Math.max(0, rem))}m`, lines: sim.order.slice(0, 6).map((e) => ({ no: e.no, name: e.h.name })) });
+    }
+    const focus = me || this.spectator.followEntry(sim), fv = this.views[focus.no - 1];
+    let shake = Store.data.set.shake;
+    if (this.sel.mode === "jockey") {
+      this.cam.set(me.done && sim.t - me.time > 1.4 ? "finish" : "chase");
+    } else if (this.state === "countdown") {
+      const tp = trackPoint(sim.course.R, sim.startS, sim.course.W / 2);
+      this.camPos ||= new V35();
+      this.camTgt ||= new V35();
+      this.camPos.set(tp.x + tp.fx * 17 - tp.fz * 7, 6, tp.z + tp.fz * 17 + tp.fx * 7);
+      this.camTgt.set(tp.x, 1.2, tp.z);
+      this.cam.set("fixed");
+    } else this.cam.set(this.spectator.pick(sim));
+    this.cam.update(dt, { sim, focus: this.sel.mode === "jockey" || this.spectator.cam !== "auto" ? focus : sim.order[0], height: fv.height, pos: this.camPos, target: this.camTgt, fov: this.camera.aspect < 1 ? 72 : 46 }, shake);
+    this.ui.updateHud(this, dt);
+    const near = this.camera.position.distanceTo(fv.root.position) < 40;
+    let avg = 0;
+    for (const e of sim.horses) avg += e.v / sim.horses.length;
+    if (this.state === "race") {
+      this.audio.hooves(dt, near ? focus.v : 0, sim.surface.key, lead.done ? 0 : avg);
+      if (near) this.hoofSpeed = focus.v;
+    }
+    this.audio.crowd(this.state === "countdown" ? 0.25 : sim.firstTime ? 0.8 : rem < 120 ? 0.7 : 0.3 + this.world.cheer * 0.2, dt);
+    this.blurAmt = shake && this.sel.mode === "jockey" && this.state === "race" && !me.done ? Math.max(0, me.v - 14) * 6e-3 + (me.input.spurt && me.sta > 0.02 ? 0.035 : 0) : 0;
+  }
+  update(dt) {
+    this.time += dt;
+    this.ui.tick(dt);
+    this.oddsWork(this.state === "menu" ? 4 : 14);
+    this.blurAmt = 0;
+    const st = this.state;
+    if (st === "race" || st === "countdown") {
+      if (this.paused) return;
+      this.raceUpdate(dt);
+      if (this.state === "results") return;
+    } else if (st === "paddock") {
+      this.paddockWalk.update(dt);
+      this.paddockWalk.camera(this.camera);
+      if (this.camera.fov !== 62) {
+        this.camera.fov = 62;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.updateMatrixWorld();
+      this.placeTags();
+      this.audio.crowd(0.15, dt);
+    } else if (st === "collection") {
+      const v = HorseManager.get(this.viewId), a = this.viewAnim;
+      v.update(dt, { speed: { walk: 1.5, trot: 5, run: 15 }[a] || 0, state: a === "win" || a === "lose" ? a : a === "idle" ? "idle" : "run" });
+      const d = v.height * 1.6 + 2.6, c = this.camera, portrait = c.aspect < 1;
+      const dist = portrait ? d * 1.25 : d;
+      c.position.set(Math.sin(this.viewYaw) * Math.cos(this.viewPitch) * dist, v.height * 0.5 + Math.sin(this.viewPitch) * dist, Math.cos(this.viewYaw) * Math.cos(this.viewPitch) * dist);
+      c.lookAt(0, v.height * 0.5, 0);
+      if (c.fov !== 36) c.fov = 36;
+      c.setViewOffset(innerWidth, innerHeight, portrait ? 0 : innerWidth * 0.08, portrait ? innerHeight * 0.2 : 0, innerWidth, innerHeight);
+      this.audio.crowd(0, dt);
+    } else if (st === "results") {
+      this.views.forEach((v, i) => v.update(dt, { state: i === 0 ? "win" : i === 3 ? "lose" : "idle" }));
+      const c = this.camera, portrait = c.aspect < 1, P = PODIUM;
+      this.camPos ||= new V35();
+      this.camTgt ||= new V35();
+      this.camPos.set(P.x + Math.sin(this.time * 0.25) * 2.5, 5.6, P.z + (portrait ? 27 : 17));
+      this.camTgt.set(P.x - (portrait ? 0 : 0.5), portrait ? 3.4 : 4.1, P.z);
+      this.cam.update(dt, { sim: this.sim, pos: this.camPos, target: this.camTgt, fov: portrait ? 50 : 42 });
+      c.setViewOffset(innerWidth, innerHeight, portrait ? 0 : innerWidth * 0.2, portrait ? innerHeight * 0.17 : 0, innerWidth, innerHeight);
+      if (this.confettiT > 0) {
+        this.confettiT -= dt;
+        for (let i = 0; i < 4; i++) this.world.puff(P.x + (Math.random() - 0.5) * 9, 8, P.z + (Math.random() - 0.5) * 3, [16736143, 16765503, 3526848, 9133302, 16777215][Math.random() * 5 | 0], { size: 0.6, grav: 2.2, life: 2.6, up: 0.4, spread: 2 });
+      }
+      this.audio.crowd(0.45, dt);
+    } else {
+      this.sim.step(Math.min(dt, 0.05));
+      this.sim.events.length = 0;
+      if (this.sim.over || this.sim.order[0].p > this.sim.D - 40) this.startDemo();
+      this.placeHorses(dt);
+      this.cam.update(dt, { sim: this.sim }, false);
+      this.audio.crowd(st === "menu" ? 0.12 : 0.06, dt);
+    }
+    const focus = st === "paddock" ? this.camera.position : st === "results" ? PODIUM : this.views && this.views[0] ? this.focusPos() : this.camera.position;
+    this.world.update(dt, this.camera, focus);
+  }
+  focusPos() {
+    if (this.state === "race" || this.state === "countdown") {
+      const me = this.sim.horses.find((e) => e.player) || this.spectator.followEntry(this.sim);
+      return this.views[me.no - 1].root.position;
+    }
+    return this.views[this.sim.order[0].no - 1]?.root.position || this.camera.position;
+  }
+  placeTags() {
+    const box2 = document.querySelector("#tags");
+    if (!box2) return;
+    const p = this._tv || (this._tv = new V35());
+    for (const h of this.paddockWalk.horses) {
+      const el = box2.children[h.entry.no - 1];
+      p.copy(h.view.root.position);
+      p.y += h.view.height + 0.25;
+      const d = p.distanceTo(this.camera.position);
+      p.project(this.camera);
+      const on = p.z < 1 && d < 30 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
+      el.style.display = on ? "" : "none";
+      if (on) el.style.transform = `translate(-50%,-100%) translate(${(p.x + 1) / 2 * innerWidth}px,${(1 - p.y) / 2 * innerHeight}px)`;
+    }
+  }
+  draw() {
+    const r = this.renderer;
+    if (this.state === "collection") r.render(this.studio, this.camera);
+    else if (this.blurAmt > 4e-3 && Store.data.set.quality !== "low" && this.quality > 0.75) {
+      this.blur.uniforms.amount.value = Math.min(0.09, this.blurAmt);
+      this.composer.render();
+    } else r.render(this.scene, this.camera);
+  }
+  frame() {
+    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1e3);
+    this.last = now;
+    this.update(dt);
+    this.draw();
+    this.fpsT += dt;
+    this.fpsN++;
+    if (this.fpsT > 3) {
+      const fps = this.fpsN / this.fpsT;
+      this.fpsT = this.fpsN = 0;
+      if (Store.data.set.quality === "auto" && fps < 33 && this.quality > 0.55 && !document.hidden) {
+        this.quality -= 0.15;
+        this.resize();
+      }
+    }
+  }
+  /* 検証用（#dev のときは描画ループを回さず手で進める） */
+  tick(sec, draw = true, step = 1 / 30) {
+    for (let t = 0; t < sec - 1e-9; t += step) this.update(step);
+    if (draw) this.draw();
+    return this.state;
+  }
+};
+var game = new GameManager();
+game.boot().catch((e) => {
+  console.error(e);
+  const l = document.querySelector("#loading p");
+  if (l) l.textContent = "この端末では3D表示を始められませんでした：" + e.message;
+});
+
+</script>
+</body>
+</html>

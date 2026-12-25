@@ -1,10 +1,10 @@
-# あそびば — ななじゅうななの扉
+# あそびば — ななじゅうきゅうの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — ななじゅうななの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — ななじゅうきゅうの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -89,3 +89,4 @@
 | `enchantedtower/` | THE ENCHANTED TOWER — 深い森に立つ蔦と花の石塔を眺める 3D 景観。塔の石と屋根板は一枚ずつ、窓の奥に部屋、手前に映り込む小川。固定カメラ、揺れる葉・雲・花びら。Three.js(テクスチャ・岩・草は CC0 素材を assets/ に同梱、スマホ対応) |
 | `santadelivery/` | SANTA DELIVERY CHAOS — 全自動で飛ぶトナカイのソリから、雪のクリスマス都市の煙突へプレゼントを投げ込む 3D アクション。放物線と屋根の跳ね返り、コンボ、急加速・突風などの出来事、120秒で達成率を評価。Three.js、モデルと音はすべてコードで生成（PC・スマホ・ゲームパッド対応） |
 | `realms/` | REALMS OF ETERNITY（古の森の塔）— 蔦の塔と小屋、赤い小舟の小川を眺め、歩き、飛ぶ 3D 景観。時間帯と天気の切り替え、竜、祭壇、遠くの5地方。Three.js（素材は CC0、ソースは `realms/src`、`sh realms/build.sh`） |
+| `horseracingchaos/` | HORSE RACING CHAOS — 本格的な競馬場で、まるい12頭の馬が走る 3D 競馬ゲーム。騎乗（加速・左右・スパート・前傾）と観戦（単勝・複勝・2連単・3連単、ゲーム内ポイントのみ）、芝・ダート・ナイター・雪、短中長距離、パドック散歩、図鑑、戦績。Three.js、モデル・音はすべてコードで生成（PC・スマホ対応、`build.py` で `src/` から組み立て） |
