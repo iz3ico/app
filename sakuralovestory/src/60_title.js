@@ -19,19 +19,30 @@ function castLayer(list) {
 
 /* ---- 第一タイトル（偽装） ---- */
 /* 立ち絵は依頼者提供の画像（assets/fake/）。絵そのものは変えず、反転・位置・大きさだけ指定する。
-   [名前, 中央%, 上端px, 高さpx, 左右反転, 左右の切れ目をぼかす] 後ろに立つ順に並べる */
+   元の画像は1枚ごとに顔の写る大きさが違うので、目と顎を実測して頭の大きさをそろえる。
+   [拡大率（女子2人は男子よりわずかに小顔）, 顔の中心の横位置, 目の高さ]（後ろ2つは画像に対する割合） */
+const FACE = {
+  masaomi: [.96, .476, .335], genzo: [1.152, .425, .327], soichiro: [.887, .415, .359],
+  charlie: [1.064, .386, .296], hanako: [.942, .491, .331], fumi: [.936, .4875, .378],
+};
 function fakeArts(P, H) {
+  /* [名前, 顔の中心%, 目の高さpx, 基準の高さpx, 左右反転, 左右の切れ目をぼかす] 後ろに立つ順に並べる */
   let list;
-  if (!P) list = [['genzo', 12, 172, 505, 1], ['charlie', 88, 176, 505, 0], ['hanako', 27.5, 188, 505, 1, 1], ['fumi', 72.5, 192, 500, 0], ['soichiro', 42, 160, 550, 1, 1], ['masaomi', 58.5, 160, 550, 0, 1]];
+  if (!P) {
+    const k = Math.min(1, .35 + .65 * $('#stage').offsetWidth / 1280);   // 4:3などの狭い横画面は全員を同じ比率で縮める
+    list = [['genzo', 13.5, 352, 545, 1], ['hanako', 28, 362, 545, 1, 1], ['fumi', 71.5, 362, 545, 0], ['charlie', 86.5, 352, 545, 0], ['soichiro', 42.5, 344, 560, 1, 1], ['masaomi', 57.5, 344, 560, 0, 1]]
+      .map(([id, x, eye, base, flip, fade]) => [id, x, eye, base * k, flip, fade]);
+  }
   else {
-    const A = H - 660, h = Math.min(480, Math.max(400, A * .72)), y = 322 + Math.max(0, (A - h * 1.6) / 2), y2 = y + h * .57;
-    list = [['genzo', 18, y, h * .9, 1], ['charlie', 82, y, h * .9, 0], ['hanako', 50, y - 8, h * .92, 1, 1], ['soichiro', 19, y2, h, 1, 1], ['fumi', 81, y2 + 6, h, 0], ['masaomi', 50, y2 - 4, h * 1.03, 0, 1]];
+    const A = H - 660, h = Math.min(480, Math.max(400, A * .72)), y = 322 + Math.max(0, (A - h * 1.6) / 2);
+    const e1 = y + h * .29, e2 = e1 + h * .57, b = h * .91;
+    list = [['genzo', 19, e1, b, 1], ['charlie', 81, e1, b, 0], ['hanako', 50, e1 + 4, b, 1, 1], ['soichiro', 19, e2, h, 1, 1], ['fumi', 81, e2 + 8, h, 0], ['masaomi', 50, e2, h * 1.01, 0, 1]];
   }
   const box = el('div', 'arts');
-  const waits = list.map(([id, x, top, h, flip, fade]) => {
+  const waits = list.map(([id, x, eye, base, flip, fade]) => {
     const d = el('div', 'art' + (fade ? ' sidefade' : '')), span = el('span'), img = new Image();
-    const w = h * 880 / 1136;
-    d.style.cssText = `left:calc(${x}% - ${w / 2}px);top:${top}px;width:${w}px;height:${h}px`;
+    const [k, fx, ey] = FACE[id], h = base * k, w = h * 880 / 1136;
+    d.style.cssText = `left:calc(${x}% - ${w * (flip ? 1 - fx : fx)}px);top:${eye - h * ey}px;width:${w}px;height:${h}px`;
     img.alt = ''; img.src = `assets/fake/${id}.webp`; if (flip) img.className = 'flip';
     span.appendChild(img); d.appendChild(span); box.appendChild(d);
     return img.decode().catch(() => {});
