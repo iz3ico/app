@@ -134,7 +134,8 @@ def scene(W,H,seed=7):
     base=over(base,arr(s),2.5*S)
     return np.clip(base,0,255).astype(np.uint8)
 
-import pathlib
-out=str(pathlib.Path(__file__).resolve().parent)+'/'
-cv2.imwrite(out+'bg_wide.webp',scene(1560,720),[cv2.IMWRITE_WEBP_QUALITY,88])
-cv2.imwrite(out+'bg_tall.webp',scene(720,1560,11),[cv2.IMWRITE_WEBP_QUALITY,88])
+if __name__ == '__main__':
+    import pathlib
+    out=str(pathlib.Path(__file__).resolve().parent)+'/'
+    cv2.imwrite(out+'bg_wide.webp',scene(1560,720),[cv2.IMWRITE_WEBP_QUALITY,88])
+    cv2.imwrite(out+'bg_tall.webp',scene(720,1560,11),[cv2.IMWRITE_WEBP_QUALITY,88])

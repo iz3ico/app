@@ -92,7 +92,20 @@ function html(id, tod = 'day') {
 }
 
 /* ---------------- イベントCG ---------------- */
-const at = (cid, ex, x, y, w, h, crop = 'bust', opt = {}) => Art.svg(cid, ex, Object.assign({ crop, par: 'xMidYMax meet' }, opt)).replace('<svg ', `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
+const at = (cid, ex, x, y, w, h, crop = 'bust', opt = {}) => {
+  // 画像の立ち絵は胸から上なので、下端を画面の下にそろえて置く
+  if (Art.PHOTO[cid]) { const cx = x + w / 2; w = 1170; h = 720; x = cx - w / 2; y = 900 - h; crop = 'bust'; opt = Object.assign({ noEmote: true }, opt); }
+  return Art.svg(cid, ex, Object.assign({ crop, par: 'xMidYMax meet' }, opt)).replace('<svg ', `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
+};
+/* 大感謝祭の集合絵：後ろに3人、手前に3人と千代 [名前, 中央x, 下端y, 高さ] */
+const ENSEMBLE = [['soichiro', 360, 710, 460], ['masaomi', 800, 700, 470], ['charlie', 1240, 710, 460], ['genzo', 190, 905, 470], ['hanako', 580, 905, 470], ['fumi', 1420, 905, 470], ['chiyo', 1050, 935, 560]];
+const hedge = () => { const q = rng(77); let t = R(0, 690, 1600, 210, '#5f8f55'); for (let k = 0; k <= 24; k++) t += E(k * 68, 690 + (k % 3) * 8, 56, 46 + (k % 2) * 10, ['#6fa15f', '#5f8f55', '#79ab66'][k % 3]); for (let k = 0; k < 110; k++) { const x = q() * 1600, y = 680 + q() * 200, r = 5 + q() * 9; t += E(x, y, r, r, ['#ff8fa3', '#fff3dc', '#ffd36b', '#d9a6e8'][k % 4]) + E(x, y, r * .35, r * .35, '#fff8c8'); } return t; };
+const one = ([cid, cx, b, h]) => {
+  const w = Art.PHOTO[cid] ? h * 1.625 : h * .77;
+  return Art.svg(cid, 'smile', { crop: 'bust', par: 'xMidYMax meet', noEmote: true }).replace('<svg ', `<svg x="${cx - w / 2}" y="${b - h}" width="${w}" height="${h}" `);
+};
+/* 奥の3人 → 花壇（奥の人物の切れ目を隠す） → 手前の4人 */
+const ensemble = () => ENSEMBLE.slice(0, 3).map(one).join('') + hedge() + ENSEMBLE.slice(3).map(one).join('');
 const chiyoBack = (x, y, s = 1) => G(P('M-190 330 C-180 130 -90 90 0 90 C90 90 180 130 190 330Z', '#b488c4') + P('M-40 60 h80 v60 q-40 22 -80 0Z', '#edbba5') + [[0, -20, 98], [-70, 20, 46], [70, 20, 46], [-38, 62, 36], [38, 62, 36]].map(([a, b, r]) => E(a, b, r, r * .92, '#e9e4ee', 'stroke="#bfb5c6" stroke-width="3"')).join('') + L('M-60 -50 q50 -46 116 -6 M-76 -6 q30 -30 60 -30', '#fff', 8) + flower(62, -48, 26, '#ff8b7e', '#ffe9a6'), `transform="translate(${x} ${y}) scale(${s})"`);
 const petals = (col, seed, cnt = 60) => { const q = rng(seed); let s = ''; for (let k = 0; k < cnt; k++) { const x = q() * 1600, y = q() * 900, r = 6 + q() * 12; s += E(x, y, r, r * .55, col, `opacity="${.45 + q() * .5}" transform="rotate(${q() * 180} ${x} ${y})"`); } return s; };
 const bokeh = (col, seed, cnt = 36) => { const q = rng(seed); let s = ''; for (let k = 0; k < cnt; k++) { const r = 8 + q() * 46; s += E(q() * 1600, q() * 900, r, r, col, `opacity="${.08 + q() * .22}"`); } return s; };
@@ -150,7 +163,7 @@ function cg(id) {
     + G(inner(bg, tod, i), `filter="url(#${i}blur)" transform="translate(-80 -45) scale(1.1)"`)
     + (fx === 'fireworks' ? fireworks() : '')
     + `<ellipse cx="800" cy="330" rx="640" ry="440" fill="url(#${i}glow)" opacity=".4"/>`
-    + who.map(([cid, ex, x, y, w, h]) => at(cid, ex, x, y, w, h, id === 'grand' ? 'full' : 'bust')).join('')
+    + (id === 'grand' ? ensemble() : who.map(([cid, ex, x, y, w, h]) => at(cid, ex, x, y, w, h)).join(''))
     + R(0, 0, 1600, 900, tintCol, 'opacity=".12" style="mix-blend-mode:multiply"')
     + (fg[front] || fg.none)()
     + (back ? chiyoBack(who[0][2] > 560 ? 300 : 1310, 660, 1.35) : '')

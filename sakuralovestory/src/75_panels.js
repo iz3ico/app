@@ -72,7 +72,7 @@ function chars() {
   open('人物紹介', wrap('g3', items));
 }
 function detail(c) {
-  const d = el('div', '', `<div class="full">${Art.html(c.id, 'gentle')}</div><h3 style="font:700 30px var(--mincho);color:#7c2a4b">${c.full}（${c.age}歳）</h3><p>${c.job}</p><p>好きなもの：${c.like}</p><p>ひみつ：${c.secret}</p><p style="font-family:var(--mincho);font-size:1.15em">「${c.line}」</p><div class="exprs">${Art.EXPR.map((e, i) => `<figure><div>${Art.html(c.id, e, { crop: 'face', par: 'xMidYMid slice' })}</div>${['通常', '笑顔', '微笑み', '驚き', '困惑', '怒り', '悲しみ', '照れ'][i]}</figure>`).join('')}</div>`);
+  const d = el('div', '', `<div class="full">${Art.html(c.id, 'gentle')}</div><h3 style="font:700 30px var(--mincho);color:#7c2a4b">${c.full}（${c.age}歳）</h3><p>${c.job}</p><p>好きなもの：${c.like}</p><p>ひみつ：${c.secret}</p><p style="font-family:var(--mincho);font-size:1.15em">「${c.line}」</p><div class="exprs" ${Art.PHOTO[c.id] ? 'hidden' : ''}>${Art.EXPR.map((e, i) => `<figure><div>${Art.html(c.id, e, { crop: 'face', par: 'xMidYMid slice' })}</div>${['通常', '笑顔', '微笑み', '驚き', '困惑', '怒り', '悲しみ', '照れ'][i]}</figure>`).join('')}</div>`);
   const r = el('div', 'row'); r.style.clear = 'both'; r.appendChild(btn('一覧へ戻る', chars, 'sub')); d.appendChild(r);
   open('人物紹介', d);
 }

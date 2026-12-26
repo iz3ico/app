@@ -52,7 +52,7 @@ const VN = (() => {
     expr = expr || exprs[id] || 'normal';
     let e = $(`#sprites [data-id="${id}"]`);
     const key = expr + (id === 'masaomi' && glassesUp ? 'G' : '');
-    if (!e) { e = el('div', 'sp enter'); e.dataset.id = id; $('#sprites').appendChild(e); shown.push(id); if (shown.length > 4) hide(shown[0]); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.remove('enter'))); }
+    if (!e) { e = el('div', Art.PHOTO[id] ? 'sp photo enter' : 'sp enter'); e.dataset.id = id; $('#sprites').appendChild(e); shown.push(id); if (shown.length > 4) hide(shown[0]); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.remove('enter'))); }
     if (e.dataset.key !== key) { e.innerHTML = Art.html(id, expr, { crop: 'waist', glassesUp: id === 'masaomi' && glassesUp }); e.dataset.key = key; }
     exprs[id] = expr; layout();
   }

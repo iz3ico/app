@@ -291,9 +291,39 @@ function body(c, id) {
 }
 const CLOTH = { suit: ['#3d4a74', '#252d4c'], jinbei: ['#2f4a78', '#1f3052'], cardigan: ['#6d6878', '#47424f'], leather: ['#35303d', '#121016'], kimono: ['#7a3f8e', '#3f1f55'], apron: ['#f2b5ab', '#d98f87'], blouse: ['#cda3d8', '#a070b4'], polo: ['#55b3a2', '#358a7b'], blazer: ['#3c477a', '#262d52'] };
 
+/* ---------- 画像の立ち絵（依頼者提供の攻略対象6人） ----------
+   assets/chars/<id>.webp は全員 1300x800、目の高さ y=265、顔の中心 x=650 にそろえてある。
+   絵は描き変えず、表情の違いは顔の外に置く漫符で表す。
+   表情の差分画像ができたら manifest に chars/<id>/<表情> を登録すれば使う。 */
+const PHOTO = { masaomi: 1, genzo: 1, soichiro: 1, charlie: 1, hanako: 1, fumi: 1 };
+const mark = (x, y, inner) => `<g transform="translate(${x} ${y})"><g class="emote">${inner}</g></g>`;
+const txt = (t, fill, size) => `<text text-anchor="middle" font-size="${size}" font-weight="900" fill="${fill}" stroke="#fff" stroke-width="10" paint-order="stroke" font-family="sans-serif">${t}</text>`;
+const EMOTE = {
+  normal: '', gentle: mark(868, 120, txt('✿', '#f08bad', 70)),
+  smile: mark(868, 130, txt('♪', '#f0628f', 96)),
+  surprise: mark(445, 110, L('M0 0 l-34 -34 M26 -22 l-14 -46 M-20 30 l-48 -8', '#fff', 22) + L('M0 0 l-34 -34 M26 -22 l-14 -46 M-20 30 l-48 -8', '#f59a1c', 12)),
+  confused: mark(862, 140, txt('？', '#4a86c8', 120)),
+  angry: mark(852, 92, L('M-36 -12 q22 2 24 -24 M12 -36 q2 22 24 24 M36 12 q-22 -2 -24 24 M-12 36 q-2 -22 -24 -24', '#fff', 22) + L('M-36 -12 q22 2 24 -24 M12 -36 q2 22 24 24 M36 12 q-22 -2 -24 24 M-12 36 q-2 -22 -24 -24', '#e0364c', 12)),
+  sad: mark(440, 70, L('M0 0 v86 M34 -10 v104 M68 0 v70', '#fff', 20) + L('M0 0 v86 M34 -10 v104 M68 0 v70', '#5c6fae', 10)),
+  blush: mark(868, 140, txt('♥', '#f4587f', 88) + `<g transform="translate(46 -62) scale(.6)">${txt('♥', '#ff8fab', 88)}</g>`),
+};
+const READING = mark(650, 92, '<g transform="rotate(-6)">' + L('M-86 0 h62 v36 h-62Z M24 0 h62 v36 h-62Z M-24 14 q24 -18 48 0 M-86 8 l-28 -10 M86 8 l28 -10', '#fff', 16) + L('M-86 0 h62 v36 h-62Z M24 0 h62 v36 h-62Z M-24 14 q24 -18 48 0 M-86 8 l-28 -10 M86 8 l28 -10', '#a06a22', 8) + '</g>');
+function photo(cid, ex, opt) {
+  const id = 'p' + (++uid), own = ext[`chars/${cid}/${ex}`];
+  const href = 'assets/' + (own || ext[`chars/${cid}/all`] || `chars/${cid}.webp`);
+  const vb = opt.crop === 'face' ? `505 ${opt.tall ? 60 : 85} 290 ${opt.tall ? 350 : 320}` : opt.crop === 'full' ? '325 0 650 800' : '0 0 1300 800';
+  const marks = opt.crop === 'face' || opt.noEmote ? '' : (opt.glassesUp ? READING : '') + (own ? '' : EMOTE[ex] || '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" preserveAspectRatio="${opt.par || 'xMidYMax meet'}">`
+    + `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset=".86" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1300" height="800"><rect width="1300" height="800" fill="url(#${id}g)"/></mask></defs>`
+    + `<image href="${href}" width="1300" height="800" mask="url(#${id}m)"/>${marks}</svg>`;
+}
+/* 読み込みを先に済ませ、場面の切り替えで絵が遅れて出ないようにする */
+function preload() { Object.keys(PHOTO).forEach(k => { const i = new Image(); i.src = `assets/chars/${k}.webp`; }); }
+
 /* ---------- 全体 ---------- */
 function svg(cid, ex = 'normal', opt = {}) {
   const c = C[cid]; if (!c) return '';
+  if (PHOTO[cid]) return photo(cid, EXPR.includes(ex) ? ex : 'normal', opt);
   if (!EXPR.includes(ex)) ex = 'normal';
   const id = 'k' + (++uid);
   const [sk, sk2] = c.skin, cl = CLOTH[c.body];
@@ -344,9 +374,9 @@ function probe() {
   return Promise.resolve(want);
 }
 function html(cid, ex = 'normal', opt = {}) {
-  const f = ext[`chars/${cid}/${ex}`] || ext[`chars/${cid}/all`];
+  const f = !PHOTO[cid] && (ext[`chars/${cid}/${ex}`] || ext[`chars/${cid}/all`]);
   if (f) return `<img src="assets/${f}" alt="" draggable="false">`;
   return svg(cid, ex, opt);
 }
-return { C, EXPR, svg, html, probe, ext, flower, P, L, E, G, grad };
+return { C, EXPR, PHOTO, preload, svg, html, probe, ext, flower, P, L, E, G, grad };
 })();

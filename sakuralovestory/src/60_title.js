@@ -10,13 +10,6 @@ function petals(host, n) {
   for (let i = 0; i < n; i++) { const e = el('i'); const s = .6 + Math.random() * 1.1; e.style.cssText = `left:${Math.random() * 115}%;animation-duration:${6 + Math.random() * 8}s;animation-delay:${-Math.random() * 14}s;width:${16 * s}px;height:${11 * s}px;opacity:${.6 + Math.random() * .4}`; p.appendChild(e); }
   host.appendChild(p);
 }
-/* cast: [id, 表情, 左%, 高さpx, 幅px, 下px] */
-function castLayer(list) {
-  const c = el('div', 'cast fill');
-  list.forEach(([id, ex, x, h, w, b]) => { const d = el('div', '', Art.html(id, ex, { crop: 'waist' })); d.style.cssText = `left:${x}%;height:${h}px;width:${w}px;bottom:${b || 0}px`; c.appendChild(d); });
-  return c;
-}
-
 /* ---- 第一タイトル（偽装） ---- */
 /* 立ち絵は依頼者提供の画像（assets/fake/）。絵そのものは変えず、反転・位置・大きさだけ指定する。
    元の画像は1枚ごとに顔の写る大きさが違うので、目と顎を実測して頭の大きさをそろえる。
@@ -38,12 +31,32 @@ function fakeArts(P, H) {
     const e1 = y + h * .29, e2 = e1 + h * .57, b = h * .91;
     list = [['genzo', 19, e1, b, 1], ['charlie', 81, e1, b, 0], ['hanako', 50, e1 + 4, b, 1, 1], ['soichiro', 19, e2, h, 1, 1], ['fumi', 81, e2 + 8, h, 0], ['masaomi', 50, e2, h * 1.01, 0, 1]];
   }
+  return placeArts(list.map(([id, x, eye, base, flip, fade]) => {
+    const [k, fx, ey] = FACE[id], h = base * k;
+    return { src: `assets/fake/${id}.webp`, x, top: eye - h * ey, w: h * 880 / 1136, h, fx, flip, fade };
+  }));
+}
+/* 本タイトルの6人。偽タイトルと同じ立ち位置に、30日ではなく60年ほど経った姿で立つ。
+   画像は頭の大きさと目の高さをそろえてある（1300x800）。着物の合わせが逆にならないよう華子は反転しない。 */
+function realArts(P, H) {
+  let list;
+  if (!P) {
+    const k = Math.min(1, .35 + .65 * $('#stage').offsetWidth / 1280);
+    list = [['genzo', 12.5, 352, 1, 1], ['charlie', 88, 352, 1, 0], ['hanako', 27.5, 362, 1, 0], ['soichiro', 42, 345, 1.03, 1], ['masaomi', 56.5, 345, 1.03, 0], ['fumi', 72.5, 372, 1, 0]]
+      .map(([id, x, eye, m, flip]) => [id, x, eye, 505 * m * k, flip]);
+  } else {
+    const A = H - 660, h = Math.min(480, Math.max(400, A * .72)), y = 322 + Math.max(0, (A - h * 1.6) / 2);
+    const e1 = y + h * .29, e2 = e1 + h * .57, b = h * .86;
+    list = [['genzo', 18, e1, b, 1], ['charlie', 82, e1, b, 0], ['hanako', 50, e1 + 4, b, 0], ['soichiro', 19, e2, h * .93, 1], ['masaomi', 49, e2, h * .95, 0], ['fumi', 81, e2 + 8, h * .93, 0]];
+  }
+  return placeArts(list.map(([id, x, eye, h, flip]) => ({ src: `assets/chars/${id}.webp`, x, top: eye - h * 265 / 800, w: h * 1.625, h, fx: .5, flip })));
+}
+function placeArts(list) {
   const box = el('div', 'arts');
-  const waits = list.map(([id, x, eye, base, flip, fade]) => {
+  const waits = list.map(({ src, x, top, w, h, fx, flip, fade }) => {
     const d = el('div', 'art' + (fade ? ' sidefade' : '')), span = el('span'), img = new Image();
-    const [k, fx, ey] = FACE[id], h = base * k, w = h * 880 / 1136;
-    d.style.cssText = `left:calc(${x}% - ${w * (flip ? 1 - fx : fx)}px);top:${eye - h * ey}px;width:${w}px;height:${h}px`;
-    img.alt = ''; img.src = `assets/fake/${id}.webp`; if (flip) img.className = 'flip';
+    d.style.cssText = `left:calc(${x}% - ${w * (flip ? 1 - fx : fx)}px);top:${top}px;width:${w}px;height:${h}px`;
+    img.alt = ''; img.src = src; if (flip) img.className = 'flip';
     span.appendChild(img); d.appendChild(span); box.appendChild(d);
     return img.decode().catch(() => {});
   });
@@ -56,6 +69,7 @@ function fake() {
   const P = portrait(), H = $('#stage').offsetHeight;
   const bg = el('img', 'fbg'); bg.alt = ''; bg.src = `assets/fake/bg_${P ? 'tall' : 'wide'}.webp`; f.appendChild(bg);
   petals(f, 34);                                   // 立ち絵の後ろに舞う分
+  Art.preload();                                   // 本タイトルの絵は演出の前に読んでおく
   f.appendChild(fakeArts(P, H));
   f.appendChild(el('div', 'veil'));
   f.appendChild(el('div', 'frame'));
@@ -108,13 +122,12 @@ function real(first) {
   document.title = 'GRAND LOVE DAYS';
   VN.reset(); $('#game').hidden = true; $('#panel').hidden = true;
   const r = $('#real'); r.innerHTML = ''; r.hidden = false; r.classList.remove('on');
-  r.appendChild(el('div', 'fill', BG.html('exterior', 'day')));
   const P = portrait(), H = $('#stage').offsetHeight;
-  r.appendChild(el('div', 'wash'));
-  r.appendChild(castLayer(P
-    ? [['soichiro', 'gentle', 20, H * .58 - 310, 300, H * .42], ['hanako', 'gentle', 50, H * .57 - 310, 300, H * .43], ['charlie', 'smile', 80, H * .58 - 305, 300, H * .42], ['genzo', 'smile', 19, H * .37, 320, H * .23], ['fumi', 'smile', 81, H * .35, 300, H * .23], ['masaomi', 'gentle', 50, H * .40, 350, H * .22]]
-    : [['soichiro', 'gentle', 9, 420, 215, 52], ['charlie', 'smile', 91, 440, 225, 52], ['genzo', 'smile', 24, 455, 235, 40], ['fumi', 'smile', 76, 425, 220, 40], ['hanako', 'gentle', 62, 470, 245, 30], ['masaomi', 'gentle', 40, 495, 255, 30]]));
-  petals(r, 18);
+  const bg = el('img', 'fbg'); bg.alt = ''; bg.src = `assets/title/bg_${P ? 'tall' : 'wide'}.webp`; r.appendChild(bg);
+  petals(r, 16);
+  r.appendChild(realArts(P, H));
+  r.appendChild(el('div', 'veil'));
+  r.appendChild(el('div', 'frame'));
   r.appendChild(el('div', 'logoR', '<h1>GRAND<br class="pbr"> LOVE DAYS</h1><p>〜人生最後のモテ期、到来！？〜</p>'));
   if (!P) r.querySelector('.pbr').remove();
   const menu = el('div', 'menuR');

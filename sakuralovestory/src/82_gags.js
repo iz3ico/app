@@ -35,11 +35,11 @@ ma.normal: いや、慌ててはいない。状況を整理しているだけだ
 @glasses on
 @show masaomi confused
 @se boing
-雅臣の頭の上で、眼鏡がきらりと光っている。
+雅臣の頭の上で、老眼鏡がきらりと光っている。
 @show soichiro normal
 so.normal: ……。
 宗一郎は一度だけ頭の上を見て、静かに本へ戻った。
-ma.confused: {n}さん。私の眼鏡を見なかったかね。
+ma.confused: {n}さん。私の老眼鏡を見なかったかね。
 * 「頭の上で、休憩中よ」
 @aff ma 5
 ma.surprise: ……。
@@ -424,7 +424,7 @@ ha.normal: 膝が、三年分出ております。
 ch.smile: 俺は完璧だろ？
 ha.confused: 足し算しかご存じないのね。一つ引きなさいな。
 ch.sad: スカーフは俺の命だ……。
-ha.smile: では、サングラスを。二つ目の。
+ha.smile: では、首飾りを。二本目の。
 そして、視線がこちらへ。
 ha.normal: {n}さん。そのお召し物は……。
 * 「お気に入りなの。どうかしら？」
