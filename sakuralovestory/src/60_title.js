@@ -42,7 +42,7 @@ function realArts(P, H) {
   let list;
   if (!P) {
     const k = Math.min(1, .35 + .65 * $('#stage').offsetWidth / 1280);
-    list = [['genzo', 12.5, 352, 1, 1], ['charlie', 88, 352, 1, 0], ['hanako', 27.5, 362, 1, 0], ['soichiro', 42, 345, 1.03, 1], ['masaomi', 56.5, 345, 1.03, 0], ['fumi', 72.5, 372, 1, 0]]
+    list = [['genzo', 12.5, 352, 1, 1], ['charlie', 89.5, 352, 1, 0], ['hanako', 27.5, 362, 1, 0], ['soichiro', 40.5, 345, 1.03, 1], ['masaomi', 57.3, 345, 1.03, 0], ['fumi', 72.5, 372, 1, 0]]
       .map(([id, x, eye, m, flip]) => [id, x, eye, 505 * m * k, flip]);
   } else {
     const A = H - 660, h = Math.min(480, Math.max(400, A * .72)), y = 322 + Math.max(0, (A - h * 1.6) / 2);
