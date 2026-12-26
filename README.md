@@ -1,10 +1,10 @@
-# あそびば — はちじゅういちの扉
+# あそびば — はちじゅうにの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — はちじゅういちの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — はちじゅうにの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -91,3 +91,4 @@
 | `realms/` | REALMS OF ETERNITY（古の森の塔）— 蔦の塔と小屋、赤い小舟の小川を眺め、歩き、飛ぶ 3D 景観。時間帯と天気の切り替え、竜、祭壇、遠くの5地方。Three.js（素材は CC0、ソースは `realms/src`、`sh realms/build.sh`） |
 | `horseracingchaos/` | HORSE RACING CHAOS — 本格的な競馬場で、まるい12頭の馬が走る 3D 競馬ゲーム。騎乗（加速・左右・スパート・前傾）と観戦（単勝・複勝・2連単・3連単、ゲーム内ポイントのみ）、芝・ダート・ナイター・雪、短中長距離、パドック散歩、図鑑、戦績。Three.js、モデル・音はすべてコードで生成（PC・スマホ対応、`build.py` で `src/` から組み立て） |
 | `onceuponanight/` | THE ONCE UPON A NIGHT — 満月の下の城・旧市街・森・湖・薔薇の庭・隠された塔をひとつながりに作った、おとぎ話の夜の 3D 景観。七つの固定視点、水面の映り込み、霧、オーケストラ風の音楽と環境音。`onceuponanight/src/` を `build.py` で 1 ファイルにまとめる |
+| `clionelife/` | CLIONE LIFE — すきとおったクリオネたちが舞う青い海を眺める 3D 観察ゲーム。タップすると近くで見られ、ときどき天使の輪やハートができる。Three.js、形・質感・音はコードで作成（岩の表面に Poly Haven CC0 の画像 1 枚、スマホ対応） |

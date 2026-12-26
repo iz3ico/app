@@ -1,0 +1,143 @@
+/* ================= クリオネの材質：すける体・中でともる赤いおなか・霜のような毛羽・うすい羽 ================= */
+const DEFORM = `
+uniform float uPulse, uTail, uTailPh, uSquash;
+uniform vec3 uJig;            // x:ゆれの大きさ y:ゆれの位相 z:未使用
+vec3 deform(vec3 q){
+  float low = max(-q.y - .25, 0.);
+  q.x += low * low * (uTail * sin(uTailPh - low * 1.7) + .06);      // しっぽが、あとからゆれる
+  q.z += low * low * uTail * .5 * cos(uTailPh * .8 - low);
+  float belly = exp(-pow((q.y + .3) * 2.1, 2.));
+  q.xz *= 1. + uPulse * belly * .07;
+  float j = uJig.x;
+  q.x *= 1. + j * .08 * sin(uJig.y - q.y * 3.4) + uSquash * .5;
+  q.z *= 1. + j * .07 * sin(uJig.y * 1.13 - q.y * 2.9 + 1.4) + uSquash * .5;
+  q.y *= 1. + j * .045 * sin(uJig.y * 1.21 + q.x * 2.6) - uSquash + uPulse * .025;
+  return q;
+}
+`;
+const BODY_VERT = DEFORM + `
+uniform float uPuff;
+varying vec3 vRest, vO, vN, vW, vNo;
+void main(){
+  vec3 q = deform(position) + normalize(normal) * uPuff;
+  vRest = position; vO = q; vNo = normalize(normal);
+  vec4 wp = modelMatrix * vec4(q, 1.); vW = wp.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+const BODY_COMMON = `
+uniform vec3 uHead, uBodyCol, uTailCol, uCore, uCoreTop; uniform vec3 uCamL; uniform float uSeed, uGlow, uFade, uPuff, uMsaaK;
+varying vec3 vRest, vO, vN, vW, vNo;
+/* 視線が、体の中の光る玉のどれだけ近くを通るか（どの向きから見ても中に見える） */
+float through(vec3 c, vec3 r){
+  vec3 o = (uCamL - c) / r, d = normalize(vO - uCamL) / r;
+  float t = -dot(o, d) / dot(d, d);
+  return length(o + d * t);
+}
+`;
+const BODY_FRAG = BODY_COMMON + `
+void main(){
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+  float nv = clamp(dot(N, V), 0., 1.), fr = pow(1. - nv, 1.7);
+  float head = smoothstep(-.02, .30, vRest.y), tail = smoothstep(-.45, -1.15, vRest.y);
+  vec3 base = mix(mix(uBodyCol, uTailCol, tail), uHead, head);
+  float grain = vn(vRest * 46. + uSeed), fine = vn(vRest * 95.), big = vn(vRest * 5. + uSeed);
+  base *= 1. + (grain - .5) * .075 + (fine - .5) * .055 + (big - .5) * .05;
+  vec3 L = normalize(vec3(-.20, .80, .50));
+  float wrap = clamp((dot(N, L) + .7) / 1.7, 0., 1.);
+  vec3 col = base * mix(vec3(.80, .83, .99) * uShade, vec3(1.05, 1.02, 1.03) * uLight, wrap * wrap * (3. - 2. * wrap));
+  /* 下は、まわりの水の青がすける */
+  col = mix(col, col * .55 + uWMid * .55, smoothstep(.25, -.85, N.y) * .42 * (1. - head * .7) + tail * .10);
+  /* ひたいの、ほんのり桃色 */
+  float blush = smoothstep(1.25, .15, through(vec3(0., .72, .06), vec3(.42, .34, .36)));
+  col = mix(col, uCoreTop * vec3(1.02, .98, 1.08), blush * .25);
+  /* 体の中の、赤くともるおなか */
+  float m = through(vec3(.0, -.28, .02), vec3(.47, .57, .43));
+  float core = smoothstep(1.40, .20, m) * (1. - smoothstep(.06, .40, vRest.y) * .9);
+  vec3 cc = mix(uCore, uCoreTop, smoothstep(-.50, -.04, vRest.y + (vn(vRest * 3.5 + uSeed) - .5) * .25));
+  cc *= 1. + (vn(vRest * 9. + uSeed) - .5) * .10 + (grain - .5) * .08;
+  col = mix(col, cc * (1.0 + uGlow * .22), clamp(core * (.94 + uGlow * .2), 0., 1.));
+  col += uCore * smoothstep(2.1, .4, m) * uGlow * .22;
+  /* 霜のような、きらきらした縁 */
+  vec3 edge = mix(vec3(.90, .93, 1.0), vec3(1.), head) * uLight;
+  col = mix(col, edge, clamp(fr * 1.05, 0., 1.) * (.62 + .3 * grain));
+  col += vec3(1., .98, .95) * step(.93, h3(floor(vRest * 70.) + uSeed)) * (.05 + fr * .22);
+  col += vec3(.95, .98, 1.) * pow(max(N.y, 0.), 3.) * .10 * uLight;
+  col += vec3(.95, .98, 1.) * caustic(vW) * .08 * max(N.y, 0.);
+  float a = mix(mix(.74, .60, tail), .97, head);
+  a = max(a, core * .97);
+  a = mix(a, .93, fr * .8);
+  col = mix(col, fogged(col, vW), .6);
+  gl_FragColor = vec4(col, a * uFade);
+}
+`;
+/* 毛羽：ひとまわり大きく描いて、縁にだけ細かな点を残す */
+const FUZZ_FRAG = BODY_COMMON + `
+void main(){
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+  float nv = abs(dot(N, V));
+  float speck = smoothstep(.30, .85, vn(vRest * 75. + uSeed + uPuff * 90.));
+  float a = smoothstep(.62, .16, nv) * smoothstep(.0, .14, nv) * speck * .78;
+  if (a < .02) discard;
+  vec3 col = mix(vec3(.90, .93, 1.), vec3(1., .97, .99), smoothstep(-.02, .3, vRest.y)) * uLight;
+  gl_FragColor = vec4(mix(col, fogged(col, vW), .6), a * uFade);
+}
+`;
+/* 羽：はばたくと、先があとから追いかける */
+const WING_VERT = `
+uniform float uFlap, uFlapPh, uAmp, uSide, uSweep, uSquash; uniform vec3 uRoot;
+attribute vec2 ws;
+varying vec3 vN, vW, vRest; varying vec2 vS;
+void main(){
+  float s = ws.x;
+  float a = uFlap + uAmp * sin(uFlapPh - s * 1.35) * (.35 + .75 * s);
+  float b = uSweep + uAmp * .55 * cos(uFlapPh - s * 1.1) * s;
+  float ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
+  vec3 q = position, n = normal;
+  q.xy = mat2(ca, sa, -sa, ca) * q.xy; n.xy = mat2(ca, sa, -sa, ca) * n.xy;
+  q.xz = mat2(cb, -sb, sb, cb) * q.xz; n.xz = mat2(cb, -sb, sb, cb) * n.xz;
+  q.x *= uSide; n.x *= uSide;
+  q += vec3(uRoot.x * uSide, uRoot.y - uSquash * .2, uRoot.z);
+  vRest = position; vS = ws;
+  vec4 wp = modelMatrix * vec4(q, 1.); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * n);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+const WING_FRAG = `
+uniform vec3 uWingCol, uCoreTop; uniform float uSeed, uFade;
+varying vec3 vN, vW, vRest; varying vec2 vS;
+void main(){
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+  float nv = abs(dot(N, V)), fr = pow(1. - nv, 2.);
+  float grain = vn(vRest * 52. + uSeed), fine = vn(vRest * 110.);
+  float vein = smoothstep(.55, .95, vn(vec3(vRest.x * 2.5, vRest.y * 24. - vRest.x * 7., uSeed)));
+  float edge = smoothstep(.30, .97, vS.y + (grain - .5) * .35);
+  vec3 col = uWingCol * (.94 + (grain - .5) * .12 + (fine - .5) * .08);
+  col = mix(col, uCoreTop, smoothstep(.34, .0, vS.x) * .22);
+  col = mix(col, vec3(.95, .97, 1.), clamp(edge * .80 + fr * .5 + vein * .16 + .22, 0., 1.));
+  col += vec3(1.) * step(.955, h3(floor(vRest * 80.) + uSeed)) * .10;
+  col *= mix(vec3(.90, .93, 1.0) * uShade, vec3(1.05) * uLight, smoothstep(-.5, .8, abs(N.z) * .6 + N.y * .5));
+  float a = (.60 + edge * .30 + fr * .2 + (grain - .5) * .10 + vein * .06) * smoothstep(.0, .26, vS.x);
+  col = mix(col, fogged(col, vW), .6);
+  gl_FragColor = vec4(col, clamp(a, 0., .95) * uFade);
+}
+`;
+const DEPTH_FRAG = `void main(){ gl_FragColor = vec4(0.); }`;
+/* 目：つやのある黒。小さな映りこみ */
+const eyeMat = mat(`
+  varying vec3 vN, vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`, `
+  varying vec3 vN, vW;
+  void main(){
+    vec3 n = normalize(vN), v = normalize(cameraPosition - vW), r = reflect(-v, n);
+    vec3 col = vec3(.075, .072, .105);
+    col += vec3(.12, .18, .32) * smoothstep(.0, .95, r.y);
+    col += vec3(.16, .12, .18) * smoothstep(-.1, -.9, r.y);
+    col += vec3(.66) * smoothstep(.962, .993, dot(r, normalize(vec3(-.30, .66, .68))));
+    col += vec3(.20) * smoothstep(.983, .998, dot(r, normalize(vec3(.38, -.30, .86))));
+    col += uWTop * pow(1. - clamp(dot(n, v), 0., 1.), 3.) * .45;
+    gl_FragColor = vec4(fogged(col, vW), 1.);
+  }`);
+const lineMat = mat(`
+  varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
+  varying vec3 vW; void main(){ gl_FragColor = vec4(fogged(vec3(.22, .16, .30), vW), 1.); }`);
