@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>JELLYFISH LIFE</title>
+<meta name="description" content="ぷるんと透きとおるクラゲたちが漂う、明るい海を眺める3D観察ゲーム。目的もスコアもない。">
+<style>
+  * { -webkit-tap-highlight-color: transparent; box-sizing:border-box; }
+  html,body{margin:0;height:100%;overflow:hidden;background:#3aa4ea;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","Nunito",system-ui,sans-serif;color:#2c5182;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab}
+  canvas.drag{cursor:grabbing}
+  button{font:inherit;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+  /* ---- タイトル（原画の配置） ---- */
+  #title{position:fixed;inset:0;z-index:2;pointer-events:none;transition:opacity 1.1s,visibility 1.1s;opacity:0;visibility:hidden}
+  body.title #title{opacity:1;visibility:visible}
+  #logo{position:absolute;left:5.4%;top:10.3%;width:min(37.7vw,67vh)}
+  #logo svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 2px 12px rgba(36,100,184,.55))}
+  #menu{position:absolute;left:3.9%;top:51.4%;display:flex;flex-direction:column;align-items:flex-start;pointer-events:auto}
+  #menu button{background:none;border:0;padding:0 0 0 1.5em;height:max(4.55vh,32px);color:#fff;font-weight:700;font-size:max(2.5vh,14px);letter-spacing:.09em;text-shadow:0 1px 3px rgba(16,56,130,.75),0 0 12px rgba(16,56,130,.45);position:relative;opacity:.93}
+  #menu button::before{content:"";position:absolute;left:.1em;top:50%;transform:translateY(-50%);border-left:.82em solid #fff;border-top:.52em solid transparent;border-bottom:.52em solid transparent;opacity:0;filter:drop-shadow(0 1px 2px rgba(16,56,130,.6))}
+  #menu button.sel{opacity:1;font-size:max(2.7vh,15px)} #menu button.sel::before{opacity:1}
+  @media (max-aspect-ratio:1/1){
+    #logo{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 5vh);width:min(86vw,520px)}
+    #menu{left:6vw;top:auto;bottom:calc(env(safe-area-inset-bottom) + 3vh)}
+    #title::after{content:"";position:absolute;left:0;bottom:0;width:70%;height:34%;background:radial-gradient(120% 100% at 0 100%,rgba(34,110,200,.5),rgba(34,110,200,0) 68%);z-index:-1}
+    #menu button{font-size:16px;height:38px} #menu button.sel{font-size:17px}
+  }
+  /* ---- 観察中 ---- */
+  #bar,#cap,#msg,#hint,#load,.sheet{z-index:3}
+  #bar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;transition:opacity 1s,visibility 1s}
+  #bar button,.seg button{font-size:12px;color:#2f5688;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.8);border-radius:999px}
+  #bar button{padding:8px 13px;min-height:38px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  #bar button.on{background:#fff;color:#1d3f6c}
+  body.title #bar{opacity:0;visibility:hidden}
+  .pill{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.8);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .8s,visibility .8s}
+  .pill.show{opacity:1;visibility:visible}
+  #hint,#msg{top:calc(env(safe-area-inset-top) + 16px);font-size:12px;letter-spacing:.1em;padding:7px 16px;border-radius:999px}
+  #msg.show ~ #hint{opacity:0}
+  #cap{bottom:calc(env(safe-area-inset-bottom) + 58px);cursor:pointer;padding:6px 20px 7px;border-radius:18px}
+  #cap.show{pointer-events:auto}
+  #cap b{display:block;font-size:16px;letter-spacing:.2em;text-indent:.2em}
+  #cap small{display:block;font-size:10px;letter-spacing:.06em;margin:1px 0 2px}
+  #cap span{font-size:11px;letter-spacing:.12em}
+  @media (max-width:560px){ #cap{bottom:calc(env(safe-area-inset-bottom) + 102px)} }
+  .sheet{z-index:4;position:fixed;left:50%;transform:translate(-50%,8px);bottom:calc(env(safe-area-inset-bottom) + 58px);width:min(370px,calc(100vw - 20px));max-height:min(64vh,540px);overflow-y:auto;background:rgba(244,249,255,.95);border:1px solid #fff;border-radius:18px;padding:8px;box-shadow:0 10px 34px rgba(20,60,120,.22);opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s;-webkit-overflow-scrolling:touch;color:#2c5182}
+  .sheet.open{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  body.title .sheet{bottom:auto;top:50%;transform:translate(-50%,-48%);max-height:86vh} body.title .sheet.open{transform:translate(-50%,-50%)}
+  @media (max-width:560px){ body:not(.title) .sheet{bottom:calc(env(safe-area-inset-bottom) + 102px)} }
+  .head{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 4px;font-weight:700;font-size:13px;letter-spacing:.12em;position:sticky;top:-8px;background:rgba(244,249,255,.97)}
+  .x{border:0;background:none;font-size:20px;color:#2c5182;min-width:36px;min-height:36px}
+  #list button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:12px;background:transparent;padding:7px 8px;text-align:left;min-height:46px;color:#2c5182}
+  #list button.on{background:#e2ecfb}
+  #list i{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(40,70,120,.18) inset}
+  #list span{flex:1;min-width:0;white-space:normal} #list b{display:block;font-size:13px;letter-spacing:.1em} #list small{display:block;font-size:10px;opacity:.75}
+  #list em{font-style:normal;font-size:10px;opacity:.75;flex:0 1 38%;text-align:right;white-space:normal}
+  #set,#credits{padding:8px 14px 14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;font-size:12px;padding:2px 0}
+  .row>span:first-child{white-space:nowrap}
+  .row input[type=range]{width:180px;max-width:46vw;accent-color:#5a8fd8}
+  .seg{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.seg button{padding:6px 11px;min-height:32px;border-color:rgba(60,100,160,.22)}
+  .seg button.on{background:#5a8fd8;color:#fff}
+  #credits p{font-size:12px;line-height:1.8;margin:6px 4px}
+  body.idle #bar{opacity:.34}
+  body.noui #bar,body.noui .pill,body.noui .sheet{opacity:0!important;visibility:hidden!important}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.3em;pointer-events:none;background:#3aa4ea;color:#fff;transition:opacity 1s}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body class="title">
+<div id="load">海の中へ もぐっています</div>
+<div id="title">
+  <div id="logo"><svg viewBox="140 150 970 400" role="img" aria-label="JELLYFISH LIFE — A LITTLE WORLD OF JELLYFISH"><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="31"><g stroke="rgba(52,124,214,.30)" transform="translate(0 8)"><path transform="translate(170.0 167) scale(1.31 1.45) rotate(-5 19.0 52)" d="M38 15V68C38 98 3 98 0 74"/><path transform="translate(276.1 160) scale(1.31 1.45) rotate(1 18.5 52)" d="M0 15V90M0 15H36M0 52H30M0 90H37"/><path transform="translate(380.9 159) scale(1.31 1.45) rotate(-1 19.0 52)" d="M0 15V90H38"/><path transform="translate(487.0 161) scale(1.31 1.45) rotate(1 19.0 52)" d="M0 15V90H38"/><path transform="translate(593.1 163) scale(1.31 1.45) rotate(0 26.0 52)" d="M0 15L26 52L52 15M26 52V90"/><path transform="translate(717.6 165) scale(1.31 1.45) rotate(2 19.0 52)" d="M0 90V15H38M0 52H30"/><path transform="translate(823.7 167) scale(1.31 1.45) rotate(1 0.0 52)" d="M0 15V90"/><path transform="translate(880.0 169) scale(1.31 1.45) rotate(-1 21.5 52)" d="M41 23C30 7 1 11 3 32C5 52 43 47 43 70C43 95 10 98 0 82"/><path transform="translate(992.7 175) scale(1.31 1.45) rotate(3 22.0 52)" d="M0 15V90M44 15V90M0 52H44"/><path transform="translate(493.0 334) scale(1.45 1.32) rotate(-2 19.0 52)" d="M0 15V90H38"/><path transform="translate(619.1 333) scale(1.45 1.32) rotate(0 0.0 52)" d="M0 15V90"/><path transform="translate(690.2 334) scale(1.45 1.32) rotate(1 19.0 52)" d="M0 90V15H38M0 52H30"/><path transform="translate(816.3 336) scale(1.45 1.32) rotate(3 18.5 52)" d="M0 15V90M0 15H36M0 52H30M0 90H37"/></g><g stroke="#fff"><path transform="translate(170.0 167) scale(1.31 1.45) rotate(-5 19.0 52)" d="M38 15V68C38 98 3 98 0 74"/><path transform="translate(276.1 160) scale(1.31 1.45) rotate(1 18.5 52)" d="M0 15V90M0 15H36M0 52H30M0 90H37"/><path transform="translate(380.9 159) scale(1.31 1.45) rotate(-1 19.0 52)" d="M0 15V90H38"/><path transform="translate(487.0 161) scale(1.31 1.45) rotate(1 19.0 52)" d="M0 15V90H38"/><path transform="translate(593.1 163) scale(1.31 1.45) rotate(0 26.0 52)" d="M0 15L26 52L52 15M26 52V90"/><path transform="translate(717.6 165) scale(1.31 1.45) rotate(2 19.0 52)" d="M0 90V15H38M0 52H30"/><path transform="translate(823.7 167) scale(1.31 1.45) rotate(1 0.0 52)" d="M0 15V90"/><path transform="translate(880.0 169) scale(1.31 1.45) rotate(-1 21.5 52)" d="M41 23C30 7 1 11 3 32C5 52 43 47 43 70C43 95 10 98 0 82"/><path transform="translate(992.7 175) scale(1.31 1.45) rotate(3 22.0 52)" d="M0 15V90M44 15V90M0 52H44"/><path transform="translate(493.0 334) scale(1.45 1.32) rotate(-2 19.0 52)" d="M0 15V90H38"/><path transform="translate(619.1 333) scale(1.45 1.32) rotate(0 0.0 52)" d="M0 15V90"/><path transform="translate(690.2 334) scale(1.45 1.32) rotate(1 19.0 52)" d="M0 90V15H38M0 52H30"/><path transform="translate(816.3 336) scale(1.45 1.32) rotate(3 18.5 52)" d="M0 15V90M0 15H36M0 52H30M0 90H37"/></g></g><g transform="translate(286 337)"><path fill="#fff" d="M63 0C25 0 0 30 0 60C0 72 10 78 24 76C40 80 86 80 102 76C116 78 126 72 126 60C126 30 101 0 63 0Z"/><path fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" d="M30 78C30 98 14 100 18 116M52 80C52 102 40 108 46 124M76 80C76 102 88 108 80 124M98 78C98 98 114 100 108 116"/><ellipse cx="42" cy="45" rx="6" ry="7" fill="#4f86d0"/><ellipse cx="82" cy="42" rx="6" ry="7" fill="#4f86d0"/><path d="M54 56Q63 66 72 55" fill="none" stroke="#4f86d0" stroke-width="4.5" stroke-linecap="round"/></g><circle cx="203" cy="395" r="18" fill="rgba(255,255,255,0.12)" stroke="#fff" stroke-width="2.5"/><circle cx="238" cy="434" r="7" fill="rgba(255,255,255,0.7)" stroke="#fff" stroke-width="2.5"/><circle cx="960" cy="418" r="17" fill="rgba(255,255,255,0.45)" stroke="#fff" stroke-width="2.5"/><circle cx="996" cy="380" r="10" fill="rgba(255,255,255,0.7)" stroke="#fff" stroke-width="2.5"/><g stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M224 522h44M962 522h44"/></g><text x="289" y="534" textLength="651" lengthAdjust="spacing" fill="#fff" font-size="34" font-weight="700" style="filter:drop-shadow(0 1px 3px rgba(20,90,180,.5))">A LITTLE WORLD OF JELLYFISH</text></svg></div>
+  <nav id="menu">
+    <button id="mStart" class="sel">START</button>
+    <button id="mSet">SETTINGS</button>
+    <button id="mCredit">CREDITS</button>
+    <button id="mQuit">QUIT</button>
+  </nav>
+</div>
+<div id="msg" class="pill"></div>
+<div id="hint" class="pill">ドラッグで見まわす・クラゲをタップ</div>
+<div id="cap" class="pill"><b></b><small></small><span></span></div>
+<div id="list" class="sheet"></div>
+<div id="set" class="sheet">
+  <div class="head"><span>設定</span><button class="x" aria-label="閉じる">×</button></div>
+  <div class="row"><span>おんがく</span><input id="vBgm" type="range" min="0" max="100" aria-label="おんがくの音量"></div>
+  <div class="row"><span>海の音</span><input id="vSe" type="range" min="0" max="100" aria-label="海の音の音量"></div>
+  <div class="row"><span>海の明るさ</span><span class="seg"><button data-l="bright">あかるい海</button><button data-l="deep">ふかい海</button><button data-l="night">夜の海</button></span></div>
+  <div class="row"><span>画質</span><span class="seg"><button data-q="auto">自動</button><button data-q="high">きれい</button><button data-q="mid">ふつう</button><button data-q="low">軽い</button></span></div>
+  <div class="row"><span>クラゲ <output id="nOut"></output></span><input id="vN" type="range" min="6" max="12" step="1" aria-label="メンダコの数"></div>
+  <div class="row"><span>観察モード</span><span class="seg"><button id="mFree" class="on">じぶんで</button><button id="mAuto">おまかせ</button><button id="mHide">ボタンを隠す</button></span></div>
+  <div class="row"><span>カメラ</span><span class="seg"><button data-v="home">はじめ</button><button data-v="over">全体を見おろす</button><button data-v="floor">海底の近く</button><button data-v="far">遠くから</button></span></div>
+</div>
+<div id="credits" class="sheet">
+  <div class="head"><span>CREDITS</span><button class="x" aria-label="閉じる">×</button></div>
+  <p><b>JELLYFISH LIFE</b> — A LITTLE WORLD OF JELLYFISH<br>
+  クラゲ・珊瑚・海藻・貝・泡・題字：プログラムで制作<br>
+  音楽と海の音：ブラウザ内で合成<br>
+  岩の表面の写真素材：Poly Haven（CC0）<br>
+  3D描画：three.js（MIT License）</p>
+</div>
+<div id="bar">
+  <button id="bTitle">タイトル</button>
+  <button id="bHome">はじめの眺め</button>
+  <button id="bNext">つぎの子</button>
+  <button id="bList">みんな</button>
+  <button id="bAuto">おまかせ</button>
+  <button id="bSet">設定</button>
+  <button id="bSound" class="on">音 あり</button>
+</div>
+<script type="module">
+/*__JS__*/
+</script>
+</body>
+</html>
