@@ -1,10 +1,10 @@
-# あそびば — はちじゅうの扉
+# あそびば — はちじゅういちの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — はちじゅうの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — はちじゅういちの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
