@@ -1,10 +1,10 @@
-# あそびば — はちじゅうよんの扉
+# あそびば — はちじゅうごの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — はちじゅうよんの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — はちじゅうごの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -94,3 +94,4 @@
 | `clionelife/` | CLIONE LIFE — すきとおったクリオネたちが舞う青い海を眺める 3D 観察ゲーム。タップすると近くで見られ、ときどき天使の輪やハートができる。Three.js、形・質感・音はコードで作成（岩の表面に Poly Haven CC0 の画像 1 枚、スマホ対応） |
 | `jellyfishlife/` | JELLYFISH LIFE — すきとおったかさのクラゲたちが漂う青い海を眺める 3D 観察ゲーム。タップすると近くで見られ、ときどき輪やハートができる。Three.js、形・質感・音はコードで作成（岩の表面に Poly Haven CC0 の画像 1 枚、スマホ対応）。`jellyfishlife/src/` を `build.py` で 1 ファイルにまとめる |
 | `sakuralovestory/` | SAKURA LOVE STORY（君と過ごす最後の春）— 六人との恋の物語を読み進める恋愛ノベルゲーム。縦画面。`sakuralovestory/src/` を `build.py` で 1 ファイルにまとめる |
+| `bbcleanup/` | BB CLEANUP（倉庫のBB弾そうじ）— 倉庫のBB弾を集めて売り、道具を育てて100%きれいにする一人称3Dゲーム。`bbcleanup/src/` を `npm run build` で 1 ファイルにまとめる |
