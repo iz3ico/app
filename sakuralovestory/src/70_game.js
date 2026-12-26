@@ -18,6 +18,10 @@ const GAGS = [
   ['g_snack', 'おやつ争奪戦', 'lounge', 4], ['g_karaoke', 'カラオケ大暴走', 'karaoke', 5], ['g_dish', 'ふみの謎料理', 'dining', 5], ['g_call', '職員さん呼びすぎ事件', 'eve', 5],
   ['g_nap', '昼寝選手権', 'terrace', 6], ['g_fashion', '華子のファッションチェック', 'courtyard', 6], ['g_bonsai', '盆栽移動事件', 'garden', 7], ['g_shogi', '将棋王決定戦', 'hobby', 8],
   ['g_shippu', '湿布交換会議', 'rehab', 9], ['g_calendar', 'カレンダー勘違い事件', 'entrance', 10], ['g_select', 'カラオケ選曲問題', 'eve', 12],
+  ['g_hear', '聞き間違い伝言ゲーム', 'lounge', 2], ['g_why', '何しに来たんだっけ事件', 'hall', 2], ['g_candy', '飴ちゃん無限事件', 'lunch', 2],
+  ['g_teeth2', '入れ歯ロケット事件', 'lunch', 5], ['g_same', '武勇伝、七回目', 'lunch', 5], ['g_remote', '冷えたリモコン事件', 'eve', 3], ['g_early', '早起き競争', 'eve', 6],
+  ['g_yokkora', '「よっこいしょ」選手権', 'rehab', 4], ['g_radio', 'ラジオ体操、盆踊り事件', 'garden', 4], ['g_loupe', '虫眼鏡争奪戦', 'library', 6],
+  ['g_photo', '記念写真、天井事件', 'courtyard', 7], ['g_order', '通販まとめ買い事件', 'entrance', 8], ['g_brag', '体のガタ自慢大会', 'bath', 9],
 ].map(([id, name, place, min]) => ({ id, name, place, min }));
 /* 章の条件：[好感度, 日, ルート必須] */
 const CHAP = { 1: [0, 1, false], 2: [12, 4, false], 3: [25, 15, true], 4: [35, 19, true], 5: [48, 23, true] };
@@ -105,6 +109,7 @@ const G = {
       case 2: {
         AU.bgm('daily'); VN.bg('dining', 'day'); await G.wait(400);
         if (s.day === 1) { await G.play('d1_lunch'); break; }
+        if (s.day === 2) { await G.playGag('g_teeth'); break; }
         if (s.day === 3) { await G.playGag('g_seat'); break; }
         const g = G.pickGag(x => x.place === 'lunch' || (s.day >= 16));
         if (g && G.rand() < .7) await G.playGag(g.id); else await G.play(G.pool('lunch', G.ids('lunch')));

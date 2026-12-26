@@ -1,4 +1,4 @@
-/* ===== 15のシュールな事件（笑いの対象は出来事。人柄と尊厳は守る） ===== */
+/* ===== シュールな日常の事件（笑いの対象は出来事。人柄と尊厳は守る） ===== */
 SC`
 ::g_teeth 入れ歯失踪事件
 @bg dining day
@@ -470,5 +470,382 @@ so.blush: ……別に。
 @aff ge 3
 ge.surprise: わしが毒味役か！
 ge.smile: ……うまい！　おかわり！
+*end
+`;
+/* ===== シニアならではの事件（追加分） ===== */
+SC`
+::g_teeth2 入れ歯ロケット事件
+@bg dining day
+@show genzo smile
+ge.smile: そこで棟梁が言うたんじゃ。「お前の柱は……」
+ge.surprise: は……は……はっくしょーーい！！
+@se boing
+@fx shake
+@big 発射
+白いものが、きれいな放物線を描いて飛んでいった。
+@show hanako surprise
+ha.surprise: わたくしの茶碗蒸しに、着水いたしましたわ！
+ge.sad: ふがふが。ふがふがふが。
+me.confused: 何て？
+@show soichiro normal
+so.normal: ……「話の続きが気になるだろう」と言っている。
+* 「箸で救出するわ」
+@aff ge 5
+@se don
+千代の箸さばきで、無事に引き上げられた。
+ge.gentle: 恩に着るぞい。{n}ちゃんは命の恩人、いや歯の恩人じゃ。
+* 「華子さん、新しいのをもらってくるわね」
+@aff ha 5
+ha.gentle: まあ。わたくしの茶碗蒸しを一番に心配してくださるのね。
+ge.sad: ふがぁ……。
+* 宗一郎に通訳を続けてもらう
+@aff so 4
+@aff ge 2
+so.normal: ……「柱は曲がっているが、心はまっすぐだ」。
+so.gentle: 三回聞いたから、覚えた。
+*end
+
+::g_hear 聞き間違い伝言ゲーム
+@bg lounge day
+@show staff smile
+st.smile: 源三さん、皆さんに「三時にお茶会です」と伝えてください。
+@show genzo smile
+ge.smile: まかせとけ！　三時にお茶会じゃな！
+@show fumi smile
+fu.smile: 三時に、お魚を焼くのね。
+@hide all
+@show charlie smile
+ch.smile: 三時にライブだって！？
+@show hanako smile
+ha.smile: 三時に、おはぎ。承りましたわ。
+三時。
+@se don
+@big 全員、本気
+食堂には、七輪と、ギターと、大量のおはぎが並んでいた。
+@show staff confused
+st.confused: お茶は……？
+* 「全部まとめてお茶会にしましょう」
+@aff fu 3
+@aff ch 3
+@aff ha 3
+焼き魚とおはぎと生演奏。史上いちばん豪華なお茶会になった。
+* 「次は紙に書いて回しましょう」
+@aff ha 4
+紙は回った。ただし、字が小さくて誰も読めなかった。
+ha.smile: 読めないときは、勘ですわ。
+* 一番近くで、もう一度ゆっくり伝える
+@aff ge 4
+ge.gentle: おお、{n}ちゃんの声はよう聞こえるのう。
+ge.smile: で、何時にお花見じゃ？
+*end
+
+::g_why 何しに来たんだっけ事件
+@bg hall day
+@show masaomi normal
+雅臣が、廊下の真ん中で立ち止まっている。
+ma.normal: ……{n}さん。私は、何をしにここへ来たのだろう。
+me.confused: 哲学の話？
+ma.confused: いや。部屋を出たときは、たしかに用事があった。
+@show fumi smile
+fu.smile: そういうときは、戻るといいのよう。
+三人で部屋まで戻った。
+ma.surprise: 思い出した！
+@show masaomi smile
+ma.smile: トイレだ。……失礼。
+数分後。
+ma.confused: ところで、二人はなぜ私の部屋に？
+fu.confused: ……なんだったかしら。
+* 「お茶を飲みに来たのよ」
+@aff ma 5
+ma.gentle: そうだったのか。では、とっておきの葉をいれよう。
+思いつきの言葉が、いちばんいい用事になった。
+* 「次から手の甲に書きましょう」
+@aff ma 3
+@aff fu 2
+翌日、雅臣の手の甲には「紅茶」と達筆で書かれていた。
+ma.confused: ……紅茶を、どうするのだったかな。
+* 「私も分からないわ」
+@aff fu 5
+fu.blush: まあ、お仲間ねえ。
+三人で廊下を往復して、万歩計だけが喜んだ。
+*end
+
+::g_yokkora 「よっこいしょ」選手権
+@bg rehab day
+@big 第二回　よっこいしょ選手権
+立ち上がるときの掛け声の、美しさを競う大会である。
+@show genzo smile
+ge.smile: どっこい、しょういち！
+@show charlie smile
+ch.smile: イェーーイ、ロックンロール！
+ch.sad: ……腰が。
+@show hanako smile
+ha.smile: わたくしは声など出しませんわ。
+ha.normal: ……ふんぬ。
+@se boing
+全員が、聞こえないふりをした。
+* 華子の「ふんぬ」に一票
+@aff ha 3
+@aff ge 3
+ha.blush: 空耳ですわ！　優勝などいりません！
+優勝トロフィー（湯のみ）は、華子の部屋に飾られている。
+* 「チャーリー、まず座りましょう」
+@aff ch 6
+ch.gentle: ……{n}。そういう優しさ、歌にしていいか。
+* お手本を見せようとして噛む
+@aff ge 2
+@aff ch 2
+me.smile: よっこら……せ、せ、世界平和！
+ge.surprise: 規模がでかい！
+*end
+
+::g_same 武勇伝、七回目
+@bg terrace day
+@se tea
+@show genzo smile
+ge.smile: これは話したかのう。わしが一晩で蔵を建てた話。
+@show soichiro normal
+so.normal: ……七回目だ。
+ge.smile: そうか、まだ七回か！
+so.confused: 前回は「一週間」だった。
+ge.normal: 話は育つもんじゃ。
+* 初めて聞くように相づちを打つ
+@aff ge 6
+ge.smile: じゃろ！？　そこで屋根の上から……
+蔵は三階建てになり、最後には天守閣がついた。
+* 「十回目には、お城になりそうね」
+@aff so 4
+@aff ge 2
+so.gentle: ……記録をつけておこう。教師の性分だ。
+* 宗一郎に続きを言ってもらう
+@aff so 5
+so.normal: 「そこで棟梁が言った。お前は日本一だ、と」
+ge.surprise: なんで知っとる！
+so.blush: ……嫌でも覚える。友人の話は。
+ge.gentle: ……友人、のう。
+*end
+
+::g_remote 冷えたリモコン事件
+@bg lounge evening
+@show charlie confused
+ch.confused: 緊急事態だ！　歌番組まであと三分なのに、リモコンがない！
+ソファの下、花瓶の中、将棋盤の裏。どこにもない。
+@show fumi smile
+fu.smile: あら、リモコンなら冷やしておいたわよ。
+@se gaan
+@big 冷蔵庫
+プリンの隣で、リモコンがきんきんに冷えていた。
+@show genzo surprise
+ge.surprise: じゃあ、わしがさっきまで冷蔵庫に向けとったのは！？
+ge.confused: ……ようかんじゃった。
+* 「番組は間に合うわ、急いで！」
+@aff ch 5
+@se karaoke
+ch.smile: サンキュー！　冷えたリモコン、握り心地がクールだぜ！
+* 「ようかんも冷やしておきましょう」
+@aff fu 4
+@aff ge 3
+fu.smile: そうね。テレビの前に出しっぱなしは、よくないものね。
+* ようかんをテレビに向けて押してみる
+@aff ge 5
+ピッ。なぜかテレビがついた。
+ge.surprise: 名品じゃ！！
+ちょうど後ろで、華子が本物を押していた。
+*end
+
+::g_order 通販まとめ買い事件
+@bg entrance day
+玄関に、細長い箱が六つ積まれている。
+@show staff confused
+st.confused: 高枝切りばさみが、六本届きました。
+ゆうべのテレビ通販を、全員が別々の部屋で見ていたらしい。
+@show masaomi normal
+ma.normal: 私は冷静な判断で購入した。二本目が半額だったのでね。
+@show hanako normal
+ha.normal: わたくし、庭の高い枝が気になっておりましたの。
+施設の庭の木は、いちばん高いもので胸の高さである。
+* 「お月さまでも取りましょうか」
+@aff ma 4
+@aff ha 3
+ma.gentle: ……君のためなら、試してみる価値はある。
+その夜、六本の枝切りばさみが夜空を向いた。
+* 「返品の電話、手伝うわ」
+@aff ma 5
+ma.gentle: 助かるよ。番号の字が小さくてね。
+電話の向こうの人と仲良くなり、なぜか七本目が届いた。
+* 「干し柿を取る道具にしましょう」
+@aff ha 3
+@aff fu 4
+ふみが柿を吊るし、高枝切りばさみは無事に天職を見つけた。
+*end
+
+::g_loupe 虫眼鏡争奪戦
+@bg library day
+@big 字が、小さい
+新しい回覧板は、米粒のような文字で印刷されていた。
+@show soichiro normal
+so.normal: ……読める。
+宗一郎は、腕をいっぱいに伸ばしている。
+@show masaomi confused
+ma.confused: 君、それは廊下の先まで離れているが。
+so.angry: 読めると言った。
+@show genzo smile
+ge.smile: ここに虫眼鏡が一つだけあるぞい。
+三人の目が光った。
+* 「私が読んで聞かせるわ」
+@aff so 5
+@aff ma 3
+@aff ge 3
+so.gentle: ……君の朗読は、聞きやすい。
+回覧板の内容は「次回から文字を大きくします」だった。
+* 虫眼鏡を宗一郎に渡す
+@aff so 6
+so.blush: ……必要ない。だが、断るのも悪い。
+虫眼鏡は、夕食まで返ってこなかった。
+* 虫眼鏡で源三の頭を照らす
+@aff ge 2
+ge.surprise: あちちち！　光を集めるな！
+*end
+
+::g_photo 記念写真、天井事件
+@bg courtyard day
+@show charlie smile
+ch.smile: 新しいスマホで、全員の記念写真を撮るぜ！
+@show fumi smile
+fu.smile: はい、チーズ。
+一枚目。画面いっぱいの親指。
+二枚目。空。
+三枚目。チャーリーの鼻の穴。
+@se boing
+@big 奇跡は起きない
+ch.sad: 四十二枚撮って、人間が一人も写ってない……。
+@show hanako normal
+ha.normal: わたくしの顔は、下から撮るものではございませんのよ。
+* 「私が撮るわ」
+@aff ch 3
+@aff ha 4
+@aff fu 3
+全員が写った一枚ができた。全員、目をつぶっていた。
+それでも、いちばんいい写真として食堂に飾られた。
+* 「鼻の写真、いい味が出てるわ」
+@aff ch 6
+ch.smile: だろ！？　次のアルバムのジャケットにする！
+* 画家を呼んだつもりで、みんなでポーズする
+@aff ha 3
+@aff fu 3
+撮影が終わるまで三十分。腰をさする音が、あちこちで鳴った。
+*end
+
+::g_radio ラジオ体操、盆踊り事件
+@bg garden day
+@se notify
+庭に、ラジオ体操の音楽が流れる。
+@show genzo smile
+ge.smile: いっち、に、さん、し！
+@show fumi smile
+fu.smile: ちょいな、ちょいな。
+ふみの動きが、途中から炭坑節になった。
+@se karaoke
+第一体操が終わるころには、全員が輪になって踊っていた。
+@show staff confused
+st.confused: あの、これは体操の時間で……。
+* 輪に加わる
+@aff fu 5
+@aff ge 4
+fu.blush: まあ上手。{n}さん、手つきがいいわあ。
+st.smile: ……じゃあ、私も。
+* 「最後の深呼吸だけは、そろえましょう」
+@aff ge 3
+@aff fu 3
+すうー、はあー。
+ge.gentle: ……外の空気は、うまいのう。
+* 手拍子をもっと速くする
+@aff ge 5
+ge.smile: まだまだ！　わしの膝はあと三曲いける！
+昼には、源三の膝に湿布が三枚増えていた。
+*end
+
+::g_brag 体のガタ自慢大会
+@bg bath evening
+@se don
+@big 仁義なき、ガタ自慢
+湯上がりの長椅子で、不思議な勝負が始まった。
+@show genzo smile
+ge.smile: わしの膝は、天気予報ができる！
+@show charlie smile
+ch.smile: 俺の肩は、三十度までしか上がらないぜ！
+ch.confused: ギターは弾ける。そこがロックだ。
+@show hanako normal
+ha.normal: 低次元ですこと。わたくしは寝返りで音が鳴りますわ。
+ge.surprise: 参戦しとる！
+* 「全員、優勝！」
+@aff ge 3
+@aff ch 3
+@aff ha 3
+拍手をしたら、三人とも肩を押さえた。
+* 「元気なところを自慢して」
+@aff ha 5
+ha.gentle: ……そうですわね。今朝は、花の名前を全部言えましたわ。
+ge.smile: わしは朝飯をおかわりしたぞい！
+ch.gentle: 俺は、高い声がまだ出る。
+* 「先生に診てもらいましょうね」
+@aff ge 2
+@aff ch 4
+ch.sad: 急に現実に戻すなよ、ベイビー。
+翌日、三人はおとなしく看護師さんの前に並んでいた。
+*end
+
+::g_early 早起き競争
+@bg hall morning
+@big 誰が一番早起きか
+源三は五時、雅臣は四時半に起きると言い張った。
+@show genzo smile
+ge.smile: 明日は三時に起きちゃる！
+@show masaomi normal
+ma.normal: では私は、二時に紅茶をいれよう。
+翌朝。
+@se boing
+@show masaomi gentle
+二人は前の晩から寝ずに、廊下で向かい合っていた。
+ge.confused: ……おはよう。
+ma.confused: ……おやすみ。
+* 二人に毛布をかける
+@aff ma 4
+@aff ge 4
+二人は仲良く昼まで眠った。勝者は、七時に起きた千代だった。
+* 「一緒に朝日を見ましょう」
+@aff ma 5
+@aff ge 3
+ma.gentle: ……悪くない。早起きは、こういうためにあるのだね。
+ge.gentle: まぶしいのう。目にしみるわい。
+*end
+
+::g_candy 飴ちゃん無限事件
+@bg dining day
+@show fumi smile
+fu.smile: {n}さん、飴ちゃんあげる。
+ポケットから一つ。袖から二つ。帽子もないのに頭から一つ。
+@show soichiro normal
+so.normal: ……さっきから、三十個は出ている。
+fu.confused: あら、そんなに？　じゃあ、もう一つ。
+@se kira
+@big 尽きない
+@show hanako smile
+ha.smile: ふみさん、その黒飴、わたくしにも少し。
+fu.smile: はい、華子さんは三つね。
+* 「ひとつ、ください」
+@aff fu 5
+fu.blush: はいどうぞ。疲れたときに舐めるのよ。
+包み紙の裏に、小さく「きょうも元気で」と書いてあった。
+* 宗一郎の分をもらって渡す
+@aff so 4
+@aff fu 2
+so.gentle: ……はっか味。私の好みを、知っていたのか。
+fu.smile: 先生の顔は、はっかの顔だもの。
+* 飴の出どころを調べる
+@aff ha 4
+ha.normal: 秘密を暴くのはおやめなさいな。
+ha.smile: ……と言いつつ、わたくしも気になっておりますの。
+エプロンの裏に、ポケットが十二個あった。
 *end
 `;
