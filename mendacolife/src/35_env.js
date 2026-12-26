@@ -184,6 +184,7 @@ function buildRocks() {
   for (const k of ROCKS) scene.add(new THREE.Mesh(rockGeo(k, k.far ? 8 : Math.max(...k.r) > .5 ? (LITE ? 14 : 22) : 8), m));
 }
 /* ---- 珊瑚：枝分かれする丸い先の管 ---- */
+const CORALS = [];
 function coralData() {
   return { pos: [], nrm: [], col: [], sway: [], idx: [] };
 }
@@ -209,6 +210,7 @@ function tube(D, pts, r0, r1, col, sway0, sway1, sides = 7) {
   }
 }
 function branchCoral(D, base, h, col, seed, o = {}) {
+  if (h > .55) CORALS.push({ p: [base.x, base.y + h * .5, base.z], r: h * .42 });   // カメラがよける目印
   const R = seeded(seed), r = h * (o.r ?? .07);
   const grow = (p, dir, len, rad, depth, sw) => {
     const pts = [p.clone()]; let d = dir.clone();

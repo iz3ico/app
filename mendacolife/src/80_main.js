@@ -30,7 +30,7 @@ const VIEWS = {
   floor: () => ({ yaw: -.16, pitch: -.02, dist: portrait() ? 9.5 : 7.6, t: V3(0, .75, -2) }),
   far: () => ({ yaw: .55, pitch: .13, dist: portrait() ? 31 : 23, t: V3(0, 2.0, -3) }),
 };
-const cam = { yaw: 0, pitch: 0, dist: 9, t: V3(0, 1.9, 0), yawT: 0, pitchT: 0, distT: 9, tT: V3(0, 1.9, 0), focus: null, face: 0, auto: false, autoT: 0, k: 3, checkT: 2 };
+const cam = { yaw: 0, pitch: 0, dist: 9, t: V3(0, 1.9, 0), yawT: 0, pitchT: 0, distT: 9, tT: V3(0, 1.9, 0), focus: null, face: 0, auto: false, autoT: 0, k: 3, checkT: 2, turnT: 0 };
 function goView(v, snap) {
   const o = VIEWS[v](); cam.focus = null;
   cam.yawT = cam.yaw + wrapA(o.yaw - cam.yaw); cam.pitchT = o.pitch; cam.distT = o.dist; cam.tT.copy(o.t); cam.k = 1.8;
@@ -44,9 +44,14 @@ function blocked(a, yaw, pitch, dist) {
   _c.y = Math.max(_c.y, floorHeight(_c.x, _c.z) + .4);
   _s.subVectors(a.pos, _c); const L = _s.length(); _s.multiplyScalar(1 / L);
   let score = L < dist * .8 ? (1 - L / dist) * 3 : 0;
-  const test = (p, r, w) => { _q.subVectors(p, _c); const t = _q.dot(_s); if (t < -r || t > L - a.radius * .7) return; const d = _q.addScaledVector(_s, -t).length(), m = r + a.radius * .5; if (d < m) score += w * (1 - d / m) * 2; };
-  for (const o of active()) if (o !== a) test(o.pos, o.radius, 1);
+  /* 画面の上で、追いかける子にどれだけ重なるか（近くの物ほど大きく映る） */
+  const ra = a.radius / Math.max(L, .1);
+  const test = (p, r, w) => { _q.subVectors(p, _c); const t = _q.dot(_s); if (t < .2 || t > L - a.radius * .7) return; const d = _q.addScaledVector(_s, -t).length() / t; const over = clamp((r / t + ra - d) / (2 * ra), 0, 1); score += w * over * 2; };
+  for (const o of active()) if (o !== a) test(o.pos, o.radius * 1.1, 1);
   for (const k of ROCKS) if (!k.far) test(_p.fromArray(k.c), Math.min(k.r[0], k.r[1]) * .9, .6);
+  for (const k of CORALS) test(_p.fromArray(k.p), k.r, .7);
+  /* 砂の盛り上がりで、下半分が隠れないように */
+  for (let i = 3; i < 10; i++) { _p.copy(_c).lerp(a.pos, i / 10); if (floorHeight(_p.x, _p.z) > _p.y - a.radius * .45 * i / 10) { score += .9; break; } }
   return score;
 }
 function clearShot(a, yaw, pitch, dist) {
@@ -63,17 +68,30 @@ function focusOn(a, o = {}) {
   const pitch = o.pitch ?? rand(.06, .22), dist = o.dist ?? a.size * (portrait() ? 8.6 : 6.0);
   const [y2, p2] = clearShot(a, yaw, pitch, dist);
   cam.face += y2 - yaw;
-  cam.yawT = cam.yaw + wrapA(y2 - cam.yaw); cam.pitchT = p2; cam.distT = dist; cam.checkT = 2.5;
+  cam.yawT = cam.yaw + wrapA(y2 - cam.yaw); cam.pitchT = p2; cam.distT = dist; cam.checkT = 2.5; cam.turnT = .3;
+}
+/* 追いかけている子の手前に入った子は、ふわっと透ける */
+function fadeBlockers(dt, f) {
+  let L = 0, ra = 0;
+  if (f && mode !== 'title') { _s.subVectors(f.pos, camera.position); L = _s.length(); _s.multiplyScalar(1 / Math.max(L, .1)); ra = f.radius / Math.max(L, .1); }
+  for (const o of active()) {
+    let want = 1;
+    if (L && o !== f) { _q.subVectors(o.pos, camera.position); const t = _q.dot(_s); if (t < L - o.radius * .45 && t > -o.radius) { const d = _q.addScaledVector(_s, -t).length() / Math.max(t, .3); if (d < o.radius * 1.1 / Math.max(t, .3) + ra * .85) want = .16; } }
+    const v = damp(o.fade ?? 1, want, 6, dt);
+    if (Math.abs(v - (o.fade ?? 1)) > 1e-4) o.setFade(v > .995 ? 1 : v);
+  }
 }
 function placeCamera(dt) {
   if (cam.focus && !cam.focus.on) cam.focus = null;
   const f = cam.focus;
   if (f) {
     cam.tT.copy(f.pos).y += f.size * .08;
+    /* 見ている子は、ときどきこちらへ向きなおる（後ろ姿のままにしない） */
+    if (cam.face !== null && (cam.turnT -= dt) < 0) { cam.turnT = 1.5; if (['float', 'rest', 'sleep', 'watch', 'look', 'cuddle', 'pair', 'jiggle'].includes(f.act) && Math.abs(wrapA(cam.yawT - f.yawT)) > .9) f.yawT = cam.yawT + rand(-.35, .35); }
     if (cam.face !== null) cam.yawT += wrapA(clamp(wrapA(f.yaw), -1.35, 1.35) + cam.face - cam.yawT) * (1 - Math.exp(-.35 * dt));
     if (cam.face !== null && (cam.checkT -= dt) < 0) {      // ふさがれたら、見える角度へゆっくりまわる
       cam.checkT = 2;
-      if (blocked(f, cam.yawT, cam.pitchT, cam.distT) > .9) {
+      if (blocked(f, cam.yawT, cam.pitchT, cam.distT) > .6) {
         const base = clamp(wrapA(f.yaw), -1.35, 1.35), [y2, p2] = clearShot(f, base, .12, cam.distT);
         cam.face = y2 - base; cam.pitchT = p2;
       }
@@ -89,6 +107,7 @@ function placeCamera(dt) {
   p.y = clamp(p.y, floorHeight(p.x, p.z) + .34, cam.dist > 18 ? 14 : SEA.top - .25);
   if (mode !== 'title') for (const a of active()) { _off.subVectors(p, a.pos); const l = _off.length(), m = a.radius * 1.7; if (l < m && l > 1e-4) p.addScaledVector(_off, (m - l) / l); }
   camera.lookAt(cam.t);
+  fadeBlockers(dt, f);
   U.uFogS.value = 7.2 + Math.max(0, cam.dist - 8.5);      // 引いて見るときは、かすみも奥へ
   const fd = f ? p.distanceTo(f.pos) - f.radius * .4 : mode === 'title' ? (portrait() ? 9 : 7.2) : Math.max(3, p.distanceTo(cam.t) - .8);
   Post.P.uFocus.value = damp(Post.P.uFocus.value, fd, 5, dt);

@@ -95,7 +95,7 @@ class Mendako {
     this.blinkT = rand(1, 6); this.blink = 0; this.earPh = rand(6.28); this.lod = 0;
     const own = () => ({
       uArmAmp: { value: .03 }, uArmPh: { value: 0 }, uArmLift: { value: 0 }, uArmOut: { value: 0 }, uArmLen: { value: def.arm }, uTuck: { value: 0 }, uTwist: { value: 0 }, uPulse: { value: 0 },
-      uJig: { value: V3() }, uFur: { value: FUR }, uShells: { value: 12 }, uTime2: U.uTime, uSeed: { value: def.size * 37 + i * 3.1 }, uWidth: { value: .0034 }, uHair: { value: 0 },
+      uJig: { value: V3() }, uFur: { value: FUR }, uShells: { value: 12 }, uTime2: U.uTime, uSeed: { value: def.size * 37 + i * 3.1 }, uWidth: { value: .0034 }, uHair: { value: 0 }, uFade: { value: 1 },
       uCol: { value: V3(...this.col.col) }, uCreamCol: { value: V3(...this.col.cream) },
     });
     this.U = own(); this.EU = own(); this.EU.uArmLen.value = 1; this.EU.uSeed.value += 11;
@@ -120,6 +120,7 @@ class Mendako {
     this.group.add(this.mouth); this.mouth.visible = false;
   }
   setVisible(v) { this.group.visible = v; this.on = v; }
+  setFade(v) { this.fade = v; this.U.uFade.value = this.EU.uFade.value = v; for (const e of this.eyes) e.g.visible = v > .6; if (v <= .6) this.mouth.visible = false; }
   poke(k = .7) { this.jig = Math.min(1.4, this.jig + k); }
   /* 画面上の大きさで、毛の層と本数を切りかえる */
   detail(msaa) {
@@ -173,7 +174,7 @@ class Mendako {
       e.ball.visible = !shut; e.lid.visible = shut; e.ball.scale.y = .110 * Math.max(.2, open);
       e.lid.position.z = FUR * .9;
     }
-    this.mouth.visible = a.closed > .75;
+    this.mouth.visible = a.closed > .75 && !(this.fade <= .6);
     if (this.mouth.visible) { _v.set(0, -.07, G.mouthZ); deformPoint(this.mouth.position, _v, this); this.mouth.position.z += FUR * .95; }
   }
 }

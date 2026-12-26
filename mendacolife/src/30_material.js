@@ -66,7 +66,7 @@ void main(){
 }
 `;
 const FUR_FRAG = `
-uniform vec3 uCol, uCreamCol; uniform float uShells, uSeed, uHair;
+uniform vec3 uCol, uCreamCol; uniform float uShells, uSeed, uHair, uFade;
 const vec3 EYE0 = vec3(EYEX, .085, EYEZ);
 varying vec3 vRest, vN, vW; varying vec2 vArm; varying float vCream, vT, vKind;
 #ifdef HAIR
@@ -117,6 +117,8 @@ void main(){
   col *= .945 + .11 * vT + (h3(floor(vRest * 46.) + 11.) - .5) * .05 * step(.001, vT);
 #endif
   col = mix(col, fogged(col, vW), .55);       // 生きものは、背景より少しはっきり
+  /* 追いかけている子の手前に来た子は、点々で透かす */
+  if (uFade < .99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > uFade) discard;
   gl_FragColor = vec4(col, alpha);
 }
 `;
