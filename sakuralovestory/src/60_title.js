@@ -18,15 +18,37 @@ function castLayer(list) {
 }
 
 /* ---- 第一タイトル（偽装） ---- */
+/* 立ち絵は依頼者提供の画像（assets/fake/）。絵そのものは変えず、反転・位置・大きさだけ指定する。
+   [名前, 中央%, 上端px, 高さpx, 左右反転, 左右の切れ目をぼかす] 後ろに立つ順に並べる */
+function fakeArts(P, H) {
+  let list;
+  if (!P) list = [['genzo', 12, 172, 505, 1], ['charlie', 88, 176, 505, 0], ['hanako', 27.5, 188, 505, 1, 1], ['fumi', 72.5, 192, 500, 0], ['soichiro', 42, 160, 550, 1, 1], ['masaomi', 58.5, 160, 550, 0, 1]];
+  else {
+    const A = H - 660, h = Math.min(480, Math.max(400, A * .72)), y = 322 + Math.max(0, (A - h * 1.6) / 2), y2 = y + h * .57;
+    list = [['genzo', 18, y, h * .9, 1], ['charlie', 82, y, h * .9, 0], ['hanako', 50, y - 8, h * .92, 1, 1], ['soichiro', 19, y2, h, 1, 1], ['fumi', 81, y2 + 6, h, 0], ['masaomi', 50, y2 - 4, h * 1.03, 0, 1]];
+  }
+  const box = el('div', 'arts');
+  const waits = list.map(([id, x, top, h, flip, fade]) => {
+    const d = el('div', 'art' + (fade ? ' sidefade' : '')), span = el('span'), img = new Image();
+    const w = h * 880 / 1136;
+    d.style.cssText = `left:calc(${x}% - ${w / 2}px);top:${top}px;width:${w}px;height:${h}px`;
+    img.alt = ''; img.src = `assets/fake/${id}.webp`; if (flip) img.className = 'flip';
+    span.appendChild(img); d.appendChild(span); box.appendChild(d);
+    return img.decode().catch(() => {});
+  });
+  const show = () => box.classList.add('on');
+  Promise.all(waits).then(show); setTimeout(show, 4000);
+  return box;
+}
 function fake() {
   const f = $('#fake'); f.innerHTML = ''; f.hidden = false; f.style.opacity = 1;
-  f.appendChild(el('div', 'fill', BG.html('school', 'day')));
-  f.appendChild(el('div', 'wash'));
   const P = portrait(), H = $('#stage').offsetHeight;
-  f.appendChild(castLayer(P
-    ? [['sora', 'smile', 27, Math.min(H * .44, H * .68 - 355), 330, H * .32], ['itsuki', 'gentle', 73, Math.min(H * .44, H * .68 - 355), 330, H * .32], ['haruto', 'smile', 36, H * .46, 360, H * .19], ['ren', 'normal', 65, H * .46, 360, H * .19]]
-    : [['sora', 'smile', 14, 500, 260], ['haruto', 'smile', 37, 545, 285], ['ren', 'normal', 63, 545, 285], ['itsuki', 'gentle', 86, 500, 260]]));
-  petals(f, 46);
+  const bg = el('img', 'fbg'); bg.alt = ''; bg.src = `assets/fake/bg_${P ? 'tall' : 'wide'}.webp`; f.appendChild(bg);
+  petals(f, 34);                                   // 立ち絵の後ろに舞う分
+  f.appendChild(fakeArts(P, H));
+  f.appendChild(el('div', 'veil'));
+  f.appendChild(el('div', 'frame'));
+  petals(f, 22); f.lastChild.classList.add('front');   // 手前の花びらは顔の高さを避ける
   f.appendChild(el('div', 'logoF', '<div class="orn">✿ ❀ ✿</div><h1>SAKURA<br class="pbr"> LOVE STORY</h1><p>〜君と過ごす最後の春〜</p>'));
   if (!P) f.querySelector('.pbr').remove();
   const menu = el('div', 'menuF');
