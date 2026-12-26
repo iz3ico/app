@@ -57,18 +57,18 @@ function surfaceNets(f, min, max, step) {
   return { pos, nrm, idx };
 }
 /* 羽：付け根が細く、先がまるい、うすい葉のような形（右の羽。左は鏡写し） */
-const WING = { len: 1.17, root: [.43, .07, -.09] };
+const WING = { len: 1.37, root: [.30, .10, -.09] };          // 付け根は体の中にうめて、体からそのまま生えて見えるように
 function wingShape() {
-  const NS = 40, NT = 18, pos = [], nrm = [], ws = [], idx = [];
-  const half = (s, t) => {
-    let w = lerp(.055, .330, smooth(0, .70, s)) * 1.08;
-    const tip = clamp((s - .66) / .34, 0, 1); w *= Math.sqrt(Math.max(0, 1 - tip * tip));
-    if (t < 0) w *= 1 - .20 * Math.exp(-(((s - .76) / .055) ** 2)) - .06 * Math.exp(-(((s - .52) / .05) ** 2));      // 下の縁の小さなくびれ
+  const NS = 56, NT = 24, pos = [], nrm = [], ws = [], idx = [];
+  const half = (s, t) => {                                     // 原画の形：付け根が広く、先が丸い楕円。下の縁に小さな丸いふくらみ
+    let w = lerp(.215, .318, smooth(0, .60, s));
+    const tip = clamp((s - .64) / .36, 0, 1); w *= Math.sqrt(Math.max(0, 1 - tip * tip));
+    if (t < 0) w *= lerp(1.09 + .10 * Math.exp(-(((s - .43) / .12) ** 2)), .87 + .13 * smooth(.62, .92, s), smooth(.505, .585, s));
     return w;
   };
   const point = (s, t, side) => {
-    const x = s * WING.len, y = .02 + .13 * s - .05 * s * s + t * half(s, t);
-    const th = .045 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - .55 * s) * Math.sqrt(Math.max(0, 1 - Math.max(0, (s - .85) / .15) ** 2));
+    const x = s * WING.len, y = .01 + .10 * s - .03 * s * s + t * half(s, t);
+    const th = .066 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - .45 * s) * Math.sqrt(Math.max(0, 1 - Math.max(0, (s - .80) / .20) ** 2));
     return [x, y, side * th + .02 * Math.sin(s * 3.1)];
   };
   for (const side of [1, -1]) {
@@ -80,7 +80,7 @@ function wingShape() {
       const a = point(sn + e, tn, side), b = point(sn - e, tn, side), c = point(sn, tn + .03, side), d = point(sn, tn - .03, side);
       const u = V3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), v = V3(c[0] - d[0], c[1] - d[1], c[2] - d[2]);
       const n = u.cross(v).normalize().multiplyScalar(side); nrm.push(n.x, n.y, n.z);
-      ws.push(s, Math.max(Math.abs(t) ** 3, smooth(.84, 1, s)));
+      ws.push(s, Math.max(Math.abs(t) ** 5, smooth(.88, 1, s)));
     }
     for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
       const a = base + i * (NT + 1) + j, b = a + NT + 1;

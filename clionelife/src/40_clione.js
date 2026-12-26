@@ -64,7 +64,7 @@ class Clione {
     };
     const W = side => ({
       uFlap: { value: 0 }, uFlapPh: { value: 0 }, uAmp: { value: .3 }, uSweep: { value: -.1 }, uSide: { value: side }, uSquash: this.U.uSquash,
-      uRoot: { value: V3(...WING.root) }, uWingCol: { value: V3(...C.wing) }, uCoreTop: this.U.uCoreTop, uSeed: { value: def.size * 11 + i + side * 7 }, uFade: this.U.uFade,
+      uRoot: { value: V3(...WING.root) }, uWingCol: { value: V3(...C.wing) }, uCoreTop: this.U.uCoreTop, uSeed: { value: def.size * 11 + i + side * 7 }, uFade: this.U.uFade, uPull: { value: 0 }, uOver: { value: 0 },
     });
     const pre = (vs, uni, side) => clear(vs, DEPTH_FRAG, uni, { colorWrite: false, side, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });   // 色の回が、必ず通るように少し奥へ
     const fuzzU = k => ({ ...this.U, uPuff: { value: k } });
@@ -73,10 +73,13 @@ class Clione {
     add(G.body, pre(BODY_VERT, this.U, THREE.FrontSide), 'body', 0);
     add(G.body, clear(BODY_VERT, BODY_FRAG, this.U, { depthWrite: false }), 'body', 1);
     this.fuzz = [.020, .040].map((k, n) => add(G.body, clear(BODY_VERT, FUZZ_FRAG, fuzzU(k), { depthWrite: false }), 'body', 2 + n));
+    this.seam = [];
     this.wings = [1, -1].map(side => {
       const u = W(side), ds = THREE.DoubleSide;
       add(G.wing, pre(WING_VERT, u, ds), 'wing', 0);
       add(G.wing, clear(WING_VERT, WING_FRAG, u, { depthWrite: false, side: ds }), 'wing', 1);
+      const over = { ...u, uPull: { value: .24 }, uOver: { value: 1 } };
+      this.seam.push({ o: add(G.wing, clear(WING_VERT, WING_FRAG, over, { depthWrite: false, side: THREE.FrontSide }), 'seam', 4), u: over });
       return u;
     });
     this.eyes = G.eyes.map(E => {
@@ -95,9 +98,11 @@ class Clione {
     this.group.updateMatrixWorld();
     const c = this.U.uCamL.value.copy(camera.position); this.group.worldToLocal(c);
     const front = c.z > -.3, base = 10 + rank * 12;
-    for (const p of this.parts) p.o.renderOrder = base + p.order + ((p.group === 'body') === front ? 6 : 0);
+    for (const p of this.parts) p.o.renderOrder = base + p.order + (p.group === 'seam' || (p.group === 'body') === front ? 6 : 0);
     const px = this.size * 2.8 * U.uPx.value / Math.max(.5, camera.position.distanceTo(this.pos));
     for (const f of this.fuzz) f.visible = px > 90 && this.fade > .6;
+    const k = smooth(.25, .75, c.z / Math.max(1e-4, c.length()));          // 正面から見るときだけ
+    for (const m of this.seam) { m.u.uOver.value = Math.max(k, 1e-3); m.o.visible = px > 60 && k > .01; }
   }
   update(dt, t) {
     const a = this.anim, w = this.want;

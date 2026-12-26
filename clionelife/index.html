@@ -248,18 +248,18 @@ function surfaceNets(f, min, max, step) {
   return { pos, nrm, idx };
 }
 /* 羽：付け根が細く、先がまるい、うすい葉のような形（右の羽。左は鏡写し） */
-const WING = { len: 1.17, root: [.43, .07, -.09] };
+const WING = { len: 1.37, root: [.30, .10, -.09] };          // 付け根は体の中にうめて、体からそのまま生えて見えるように
 function wingShape() {
-  const NS = 40, NT = 18, pos = [], nrm = [], ws = [], idx = [];
-  const half = (s, t) => {
-    let w = lerp(.055, .330, smooth(0, .70, s)) * 1.08;
-    const tip = clamp((s - .66) / .34, 0, 1); w *= Math.sqrt(Math.max(0, 1 - tip * tip));
-    if (t < 0) w *= 1 - .20 * Math.exp(-(((s - .76) / .055) ** 2)) - .06 * Math.exp(-(((s - .52) / .05) ** 2));      // 下の縁の小さなくびれ
+  const NS = 56, NT = 24, pos = [], nrm = [], ws = [], idx = [];
+  const half = (s, t) => {                                     // 原画の形：付け根が広く、先が丸い楕円。下の縁に小さな丸いふくらみ
+    let w = lerp(.215, .318, smooth(0, .60, s));
+    const tip = clamp((s - .64) / .36, 0, 1); w *= Math.sqrt(Math.max(0, 1 - tip * tip));
+    if (t < 0) w *= lerp(1.09 + .10 * Math.exp(-(((s - .43) / .12) ** 2)), .87 + .13 * smooth(.62, .92, s), smooth(.505, .585, s));
     return w;
   };
   const point = (s, t, side) => {
-    const x = s * WING.len, y = .02 + .13 * s - .05 * s * s + t * half(s, t);
-    const th = .045 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - .55 * s) * Math.sqrt(Math.max(0, 1 - Math.max(0, (s - .85) / .15) ** 2));
+    const x = s * WING.len, y = .01 + .10 * s - .03 * s * s + t * half(s, t);
+    const th = .066 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - .45 * s) * Math.sqrt(Math.max(0, 1 - Math.max(0, (s - .80) / .20) ** 2));
     return [x, y, side * th + .02 * Math.sin(s * 3.1)];
   };
   for (const side of [1, -1]) {
@@ -271,7 +271,7 @@ function wingShape() {
       const a = point(sn + e, tn, side), b = point(sn - e, tn, side), c = point(sn, tn + .03, side), d = point(sn, tn - .03, side);
       const u = V3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), v = V3(c[0] - d[0], c[1] - d[1], c[2] - d[2]);
       const n = u.cross(v).normalize().multiplyScalar(side); nrm.push(n.x, n.y, n.z);
-      ws.push(s, Math.max(Math.abs(t) ** 3, smooth(.84, 1, s)));
+      ws.push(s, Math.max(Math.abs(t) ** 5, smooth(.88, 1, s)));
     }
     for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
       const a = base + i * (NT + 1) + j, b = a + NT + 1;
@@ -369,9 +369,9 @@ void main(){
 `;
 /* 羽：はばたくと、先があとから追いかける */
 const WING_VERT = `
-uniform float uFlap, uFlapPh, uAmp, uSide, uSweep, uSquash; uniform vec3 uRoot;
+uniform float uFlap, uFlapPh, uAmp, uSide, uSweep, uSquash, uPull; uniform vec3 uRoot;
 attribute vec2 ws;
-varying vec3 vN, vW, vRest; varying vec2 vS;
+varying vec3 vN, vW, vRest, vBody; varying vec2 vS;
 void main(){
   float s = ws.x;
   float a = uFlap + uAmp * sin(uFlapPh - s * 1.35) * (.35 + .75 * s);
@@ -382,28 +382,38 @@ void main(){
   q.xz = mat2(cb, -sb, sb, cb) * q.xz; n.xz = mat2(cb, -sb, sb, cb) * n.xz;
   q.x *= uSide; n.x *= uSide;
   q += vec3(uRoot.x * uSide, uRoot.y - uSquash * .2, uRoot.z);
-  vRest = position; vS = ws;
+  vRest = position; vS = ws; vBody = q;
   vec4 wp = modelMatrix * vec4(q, 1.); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * n);
+  wp.xyz += normalize(cameraPosition - wp.xyz) * uPull * length(modelMatrix[1].xyz);     // にじみの重ね塗りは、少し手前に出す
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
 const WING_FRAG = `
-uniform vec3 uWingCol, uCoreTop; uniform float uSeed, uFade;
-varying vec3 vN, vW, vRest; varying vec2 vS;
+uniform vec3 uWingCol, uCoreTop; uniform float uSeed, uFade, uOver;
+varying vec3 vN, vW, vRest, vBody; varying vec2 vS;
+float ell(vec3 p, vec3 c, vec3 r){ vec3 q = (p - c) / r; float k = length(q); return k * (k - 1.) / max(length(q / r), 1e-4); }
 void main(){
+  float d = min(ell(vBody, vec3(0., .60, .02), vec3(.625, .515, .535)), ell(vBody, vec3(0., -.24, 0.), vec3(.605, .62, .485)));   // 体の表面までの距離
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
   float nv = abs(dot(N, V)), fr = pow(1. - nv, 2.);
-  float grain = vn(vRest * 52. + uSeed), fine = vn(vRest * 110.);
-  float vein = smoothstep(.55, .95, vn(vec3(vRest.x * 2.5, vRest.y * 24. - vRest.x * 7., uSeed)));
-  float edge = smoothstep(.30, .97, vS.y + (grain - .5) * .35);
-  vec3 col = uWingCol * (.94 + (grain - .5) * .12 + (fine - .5) * .08);
-  col = mix(col, uCoreTop, smoothstep(.34, .0, vS.x) * .22);
-  col = mix(col, vec3(.95, .97, 1.), clamp(edge * .80 + fr * .5 + vein * .16 + .22, 0., 1.));
-  col += vec3(1.) * step(.955, h3(floor(vRest * 80.) + uSeed)) * .10;
-  col *= mix(vec3(.90, .93, 1.0) * uShade, vec3(1.05) * uLight, smoothstep(-.5, .8, abs(N.z) * .6 + N.y * .5));
-  float a = (.60 + edge * .30 + fr * .2 + (grain - .5) * .10 + vein * .06) * smoothstep(.0, .26, vS.x);
+  float grain = vn(vRest * 52. + uSeed), fine = vn(vRest * 115. + uSeed);
+  float fiber = smoothstep(.62, .92, vn(vec3(vRest.x * 22. + vRest.y * 9., vRest.y * 64. - vRest.x * 20., uSeed)));
+  float edge = smoothstep(.34, .98, vS.y + (grain - .5) * .12);
+  float warm = smoothstep(.36, -.02, d);                                   // 付け根は、体の桃色がにじむ
+  vec3 col = uWingCol * (.97 + (grain - .5) * .05 + (fine - .5) * .05);
+  col = mix(col, vec3(.95, .975, 1.), clamp(edge * .85 + fr * .35 + fiber * .22 + .24, 0., 1.));
+  col = mix(col, mix(uCoreTop, vec3(1.), .42), warm * .72);
+  col += vec3(1.) * step(.962, h3(floor(vRest * 78.) + uSeed)) * .09;
+  col *= mix(vec3(.93, .95, 1.0) * uShade, vec3(1.06) * uLight, smoothstep(-.5, .8, abs(N.z) * .6 + N.y * .5));
+  float a = .70 + edge * .24 + fr * .12 + fiber * .05 + warm * .14;
+  a *= 1. - smoothstep(.86, 1., vS.y) * smoothstep(.38, .75, fine) * .62;    // ふちは、細かい毛のようにほどける
+  a *= smoothstep(-.085, .035, d);                                            // 体の中の部分は見せず、表面から生えて見せる
+  if (uOver > 0.) {                                                          // 境目の線を消す、やわらかい桃色
+    col = mix(mix(uCoreTop, vec3(1.), .62), col, smoothstep(.0, .22, d));
+    a = uOver * .62 * exp(-pow((d - .025) / .085, 2.)) * (1. - smoothstep(.45, 1., vS.y));
+  }
   col = mix(col, fogged(col, vW), .6);
-  gl_FragColor = vec4(col, clamp(a, 0., .95) * uFade);
+  gl_FragColor = vec4(col, clamp(a, 0., .96) * uFade);
 }
 `;
 const DEPTH_FRAG = `void main(){ gl_FragColor = vec4(0.); }`;
@@ -986,7 +996,7 @@ class Clione {
     };
     const W = side => ({
       uFlap: { value: 0 }, uFlapPh: { value: 0 }, uAmp: { value: .3 }, uSweep: { value: -.1 }, uSide: { value: side }, uSquash: this.U.uSquash,
-      uRoot: { value: V3(...WING.root) }, uWingCol: { value: V3(...C.wing) }, uCoreTop: this.U.uCoreTop, uSeed: { value: def.size * 11 + i + side * 7 }, uFade: this.U.uFade,
+      uRoot: { value: V3(...WING.root) }, uWingCol: { value: V3(...C.wing) }, uCoreTop: this.U.uCoreTop, uSeed: { value: def.size * 11 + i + side * 7 }, uFade: this.U.uFade, uPull: { value: 0 }, uOver: { value: 0 },
     });
     const pre = (vs, uni, side) => clear(vs, DEPTH_FRAG, uni, { colorWrite: false, side, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });   // 色の回が、必ず通るように少し奥へ
     const fuzzU = k => ({ ...this.U, uPuff: { value: k } });
@@ -995,10 +1005,13 @@ class Clione {
     add(G.body, pre(BODY_VERT, this.U, THREE.FrontSide), 'body', 0);
     add(G.body, clear(BODY_VERT, BODY_FRAG, this.U, { depthWrite: false }), 'body', 1);
     this.fuzz = [.020, .040].map((k, n) => add(G.body, clear(BODY_VERT, FUZZ_FRAG, fuzzU(k), { depthWrite: false }), 'body', 2 + n));
+    this.seam = [];
     this.wings = [1, -1].map(side => {
       const u = W(side), ds = THREE.DoubleSide;
       add(G.wing, pre(WING_VERT, u, ds), 'wing', 0);
       add(G.wing, clear(WING_VERT, WING_FRAG, u, { depthWrite: false, side: ds }), 'wing', 1);
+      const over = { ...u, uPull: { value: .24 }, uOver: { value: 1 } };
+      this.seam.push({ o: add(G.wing, clear(WING_VERT, WING_FRAG, over, { depthWrite: false, side: THREE.FrontSide }), 'seam', 4), u: over });
       return u;
     });
     this.eyes = G.eyes.map(E => {
@@ -1017,9 +1030,11 @@ class Clione {
     this.group.updateMatrixWorld();
     const c = this.U.uCamL.value.copy(camera.position); this.group.worldToLocal(c);
     const front = c.z > -.3, base = 10 + rank * 12;
-    for (const p of this.parts) p.o.renderOrder = base + p.order + ((p.group === 'body') === front ? 6 : 0);
+    for (const p of this.parts) p.o.renderOrder = base + p.order + (p.group === 'seam' || (p.group === 'body') === front ? 6 : 0);
     const px = this.size * 2.8 * U.uPx.value / Math.max(.5, camera.position.distanceTo(this.pos));
     for (const f of this.fuzz) f.visible = px > 90 && this.fade > .6;
+    const k = smooth(.25, .75, c.z / Math.max(1e-4, c.length()));          // 正面から見るときだけ
+    for (const m of this.seam) { m.u.uOver.value = Math.max(k, 1e-3); m.o.visible = px > 60 && k > .01; }
   }
   update(dt, t) {
     const a = this.anim, w = this.want;
@@ -1751,7 +1766,7 @@ function titlePlace() {
   });
 }
 const POSE = [[.50, -.06], [-.72, -.04], [-.34, 0], [.32, 0], [.46, -.04], [.08, -.02]];     // [かたむき, 前後]
-const WING_POSE = [-.02, .04, .10, .06, .08, .02];
+const WING_POSE = [.21, .04, .10, .06, .08, .02];
 /* はじまると、ほかの子が横から泳いでくる */
 function enterFrom(m, i) {
   const s = i % 2 ? 1 : -1;

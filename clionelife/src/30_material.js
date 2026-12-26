@@ -86,9 +86,9 @@ void main(){
 `;
 /* 羽：はばたくと、先があとから追いかける */
 const WING_VERT = `
-uniform float uFlap, uFlapPh, uAmp, uSide, uSweep, uSquash; uniform vec3 uRoot;
+uniform float uFlap, uFlapPh, uAmp, uSide, uSweep, uSquash, uPull; uniform vec3 uRoot;
 attribute vec2 ws;
-varying vec3 vN, vW, vRest; varying vec2 vS;
+varying vec3 vN, vW, vRest, vBody; varying vec2 vS;
 void main(){
   float s = ws.x;
   float a = uFlap + uAmp * sin(uFlapPh - s * 1.35) * (.35 + .75 * s);
@@ -99,28 +99,38 @@ void main(){
   q.xz = mat2(cb, -sb, sb, cb) * q.xz; n.xz = mat2(cb, -sb, sb, cb) * n.xz;
   q.x *= uSide; n.x *= uSide;
   q += vec3(uRoot.x * uSide, uRoot.y - uSquash * .2, uRoot.z);
-  vRest = position; vS = ws;
+  vRest = position; vS = ws; vBody = q;
   vec4 wp = modelMatrix * vec4(q, 1.); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * n);
+  wp.xyz += normalize(cameraPosition - wp.xyz) * uPull * length(modelMatrix[1].xyz);     // にじみの重ね塗りは、少し手前に出す
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
 const WING_FRAG = `
-uniform vec3 uWingCol, uCoreTop; uniform float uSeed, uFade;
-varying vec3 vN, vW, vRest; varying vec2 vS;
+uniform vec3 uWingCol, uCoreTop; uniform float uSeed, uFade, uOver;
+varying vec3 vN, vW, vRest, vBody; varying vec2 vS;
+float ell(vec3 p, vec3 c, vec3 r){ vec3 q = (p - c) / r; float k = length(q); return k * (k - 1.) / max(length(q / r), 1e-4); }
 void main(){
+  float d = min(ell(vBody, vec3(0., .60, .02), vec3(.625, .515, .535)), ell(vBody, vec3(0., -.24, 0.), vec3(.605, .62, .485)));   // 体の表面までの距離
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
   float nv = abs(dot(N, V)), fr = pow(1. - nv, 2.);
-  float grain = vn(vRest * 52. + uSeed), fine = vn(vRest * 110.);
-  float vein = smoothstep(.55, .95, vn(vec3(vRest.x * 2.5, vRest.y * 24. - vRest.x * 7., uSeed)));
-  float edge = smoothstep(.30, .97, vS.y + (grain - .5) * .35);
-  vec3 col = uWingCol * (.94 + (grain - .5) * .12 + (fine - .5) * .08);
-  col = mix(col, uCoreTop, smoothstep(.34, .0, vS.x) * .22);
-  col = mix(col, vec3(.95, .97, 1.), clamp(edge * .80 + fr * .5 + vein * .16 + .22, 0., 1.));
-  col += vec3(1.) * step(.955, h3(floor(vRest * 80.) + uSeed)) * .10;
-  col *= mix(vec3(.90, .93, 1.0) * uShade, vec3(1.05) * uLight, smoothstep(-.5, .8, abs(N.z) * .6 + N.y * .5));
-  float a = (.60 + edge * .30 + fr * .2 + (grain - .5) * .10 + vein * .06) * smoothstep(.0, .26, vS.x);
+  float grain = vn(vRest * 52. + uSeed), fine = vn(vRest * 115. + uSeed);
+  float fiber = smoothstep(.62, .92, vn(vec3(vRest.x * 22. + vRest.y * 9., vRest.y * 64. - vRest.x * 20., uSeed)));
+  float edge = smoothstep(.34, .98, vS.y + (grain - .5) * .12);
+  float warm = smoothstep(.36, -.02, d);                                   // 付け根は、体の桃色がにじむ
+  vec3 col = uWingCol * (.97 + (grain - .5) * .05 + (fine - .5) * .05);
+  col = mix(col, vec3(.95, .975, 1.), clamp(edge * .85 + fr * .35 + fiber * .22 + .24, 0., 1.));
+  col = mix(col, mix(uCoreTop, vec3(1.), .42), warm * .72);
+  col += vec3(1.) * step(.962, h3(floor(vRest * 78.) + uSeed)) * .09;
+  col *= mix(vec3(.93, .95, 1.0) * uShade, vec3(1.06) * uLight, smoothstep(-.5, .8, abs(N.z) * .6 + N.y * .5));
+  float a = .70 + edge * .24 + fr * .12 + fiber * .05 + warm * .14;
+  a *= 1. - smoothstep(.86, 1., vS.y) * smoothstep(.38, .75, fine) * .62;    // ふちは、細かい毛のようにほどける
+  a *= smoothstep(-.085, .035, d);                                            // 体の中の部分は見せず、表面から生えて見せる
+  if (uOver > 0.) {                                                          // 境目の線を消す、やわらかい桃色
+    col = mix(mix(uCoreTop, vec3(1.), .62), col, smoothstep(.0, .22, d));
+    a = uOver * .62 * exp(-pow((d - .025) / .085, 2.)) * (1. - smoothstep(.45, 1., vS.y));
+  }
   col = mix(col, fogged(col, vW), .6);
-  gl_FragColor = vec4(col, clamp(a, 0., .95) * uFade);
+  gl_FragColor = vec4(col, clamp(a, 0., .96) * uFade);
 }
 `;
 const DEPTH_FRAG = `void main(){ gl_FragColor = vec4(0.); }`;
