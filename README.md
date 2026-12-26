@@ -95,3 +95,4 @@
 | `jellyfishlife/` | JELLYFISH LIFE — すきとおったかさのクラゲたちが漂う青い海を眺める 3D 観察ゲーム。タップすると近くで見られ、ときどき輪やハートができる。Three.js、形・質感・音はコードで作成（岩の表面に Poly Haven CC0 の画像 1 枚、スマホ対応）。`jellyfishlife/src/` を `build.py` で 1 ファイルにまとめる |
 | `sakuralovestory/` | SAKURA LOVE STORY（君と過ごす最後の春）— 六人との恋の物語を読み進める恋愛ノベルゲーム。縦画面。`sakuralovestory/src/` を `build.py` で 1 ファイルにまとめる |
 | `bbcleanup/` | BB CLEANUP（倉庫のBB弾そうじ）— 倉庫のBB弾を集めて売り、道具を育てて100%きれいにする一人称3Dゲーム。`bbcleanup/src/` を `npm run build` で 1 ファイルにまとめる |
+| `beatshot/` | BEATSHOT — NEON PULSE CITY。音楽のビートに合わせて的を撃つ 3D リズム FPS。オリジナル5曲・5ステージ・難易度3段階。曲と効果音はコードで合成（外部の音源・画像なし、three.js は MIT）。`beatshot/src/` を `npm run build` で 1 ファイルにまとめる |
