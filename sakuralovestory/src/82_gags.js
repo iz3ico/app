@@ -1,0 +1,474 @@
+/* ===== 15のシュールな事件（笑いの対象は出来事。人柄と尊厳は守る） ===== */
+SC`
+::g_teeth 入れ歯失踪事件
+@bg dining day
+@se gaan
+@big 緊急事態発生
+@show genzo surprise
+ge.surprise: な、ないっ！　わしの相棒がない！！
+me.surprise: 相棒？
+ge.confused: 下の歯じゃ。洗って、置いて、振り向いたら消えとった！
+@show masaomi normal
+ma.normal: 落ち着きたまえ。まず現場を保存しよう。
+@show hanako normal
+ha.normal: 源三さん、さっきから持っていらっしゃるその湯呑み。
+ha.smile: ずいぶん、にっこりしておいでですこと。
+@se don
+湯呑みの底で、歯が笑っていた。
+ge.smile: おったぁぁぁ！　相棒ぉ！
+ma.gentle: 事件は解決だね。……そのお茶は、私がいれ直そう。
+* 「見つかって本当によかった」
+@aff ge 4
+ge.gentle: {n}ちゃん……。笑わんで探してくれたのう。
+* 「次からは名札を付けましょう」
+@aff ge 2
+@aff ha 3
+ha.smile: 妙案ですわ。わたくしが書道でしたためて差し上げます。
+ge.surprise: 入れ歯に表札！？
+*end
+
+::g_glasses メガネどこじゃ事件
+@bg library day
+@show masaomi confused
+ma.confused: おかしい……。たしかに、ここに置いたはずなのだが。
+ma.normal: いや、慌ててはいない。状況を整理しているだけだ。
+@glasses on
+@show masaomi confused
+@se boing
+雅臣の頭の上で、眼鏡がきらりと光っている。
+@show soichiro normal
+so.normal: ……。
+宗一郎は一度だけ頭の上を見て、静かに本へ戻った。
+ma.confused: {n}さん。私の眼鏡を見なかったかね。
+* 「頭の上で、休憩中よ」
+@aff ma 5
+ma.surprise: ……。
+@glasses off
+@show masaomi blush
+ma.blush: ……知っていたとも。高いところから本を探していたのだ。
+so.normal: ……苦しいな。
+* 「一緒に床を探しましょう」
+@aff ma 3
+十分後。
+@show soichiro confused
+so.confused: ……{f}さん。なぜ君まで床に。
+me.smile: 面白いから。
+@glasses off
+ma.surprise: あった！　なぜか頭に！
+* 「本棚の上かもしれないわよ」
+@aff so 4
+so.gentle: ……君は、人が悪い。
+so.blush: ……嫌いではないが。
+@glasses off
+*end
+@glasses off
+
+::g_snack おやつ争奪戦
+@bg lounge day
+@se dish
+本日のおやつはプリン。ただし、配膳の数が一つ多い。
+@big 仁義なきプリン心理戦
+@show genzo normal
+@show soichiro normal
+ge.normal: 宗一郎さん。あんた、甘いものは「別に」じゃったのう。
+so.normal: ……ああ。
+ge.smile: じゃあ、余りはわしが。
+so.angry: 待て。
+ge.surprise: 「別に」なんじゃろ！？
+so.normal: 別に、譲るとは言っていない。
+@show hanako smile
+ha.smile: あら、お二人とも。今日のプリンは賞味期限が今日ですわよ。
+ge.confused: それがどうした？
+ha.smile: 別に。ただの揺さぶりですわ。
+@se shogi
+三者、にらみ合い。誰も手を出さない。
+* 「じゃんけんで決めなさい」
+@aff ge 4
+@aff so 4
+so.normal: ……いいだろう。
+ge.smile: 最初はグー！
+三回あいこの末、宗一郎が勝った。小さくこぶしを握っていた。
+* 「四等分にしましょう」
+@aff ha 3
+@aff so 2
+ha.gentle: まあ、大人ですこと。
+ge.sad: 四分の一プリン……。小さいのう。
+so.gentle: ……分けたほうが、うまいこともある。
+* 「私がいただくわ」
+@aff ge 5
+@se dish
+ge.surprise: 漁夫の利じゃと！？
+ge.smile: がっはっは！　{n}ちゃんには敵わん！
+*end
+
+::g_karaoke カラオケ大暴走
+@bg karaoke day
+@se karaoke
+@show charlie smile
+ch.smile: 続いて九曲目！　アンコールにお応えして！
+me.confused: 誰もアンコールしてないわよ。
+ch.smile: 心の声が聞こえたのさ！
+@show fumi confused
+fu.confused: わたし、二時間前から「ふるさと」を待ってるのよう。
+ch.smile: ベイビー、俺がふるさとさ！
+fu.surprise: あらあら。そうだったの？
+@fx shake
+マイクは完全にチャーリーの体の一部になっている。
+* タンバリンで乗っ取る
+@aff ch 5
+@se karaoke
+ch.surprise: なんだそのビートは！　……最高じゃないか！
+ch.smile: よし、ツインボーカルだ！
+結局、マイクは増えただけだった。
+* 「ふみさんの番よ」
+@aff fu 5
+@aff ch 2
+ch.gentle: ……そうだな。客を待たせちゃロックじゃないぜ。
+ふみの「ふるさと」に、チャーリーは黙ってハモりを付けた。
+fu.blush: あらまあ、上手ねえ。
+* コンセントを抜く
+@se gaan
+@big 静寂
+ch.sad: ……{n}。
+ch.smile: アンプラグドで行けってことだな！
+声量で押し切られた。
+@aff ch 1
+*end
+
+::g_shogi 将棋王決定戦
+@bg hobby day
+@big 第一回　花咲将棋王決定戦
+@show genzo smile
+@show soichiro normal
+ge.smile: 今日こそ、どちらが王か決めようじゃないか！
+so.normal: ……望むところだ。
+@se shogi
+序盤。源三は指すたびに「ほい！」と言う。
+@se shogi
+中盤。宗一郎の眼鏡が、二回くもった。
+ge.normal: 待った。
+so.angry: 三度目だ。
+ge.confused: 一回目は練習じゃ。
+so.angry: 本番しかない。
+@se shogi
+終盤。二人の視線が、こちらに向いた。
+ge.surprise: {n}ちゃん、審判！　今の「待った」は有効か！？
+* 「有効。楽しいほうがいいわ」
+@aff ge 6
+ge.smile: さすが名審判じゃ！
+so.confused: ……不当だ。
+so.gentle: ……だが、もう一局できる。
+* 「無効。勝負は勝負よ」
+@aff so 6
+so.surprise: ……君は、分かっている。
+ge.sad: 鬼じゃあ……。
+so.gentle: ……再戦は、いつでも受ける。
+* 駒を借りて乱入する
+@aff ge 3
+@aff so 3
+@se don
+me.smile: 王手。
+ge.surprise: ど、どっちにじゃ！？
+so.confused: ……どちらにもだ。
+将棋王の座は、新入りのものになった。
+*end
+
+::g_names 名前が出てこない事件
+@bg dining day
+@show fumi smile
+fu.smile: ほら、あの人。あの俳優さん。なんていったかしら。
+@show genzo normal
+ge.normal: あれじゃろ。「あ」が付くやつ。
+@show masaomi gentle
+ma.gentle: 渋い二枚目だね。刑事ものに出ていた。
+ge.confused: そうそう。コートの。
+fu.confused: それで、お蕎麦をすするのが上手な。
+@se shogi
+全員「ああ……ほら……あれ」
+* 「あいうえお順にいきましょう」
+@aff fu 4
+@aff ma 2
+「あ」「い」「う」……。
+「ね」まで来たところで、ふみが手を打った。
+fu.smile: 思い出した！　うちの隣の八百屋さんに似てるのよ！
+ge.surprise: 俳優の名前は！？
+* 「分からないままでも、楽しいわね」
+@aff ge 4
+@aff fu 3
+fu.gentle: そうねえ。思い出せないおかげで、お昼が長くなったわ。
+* 適当な名前を自信満々に言う
+@aff ge 2
+me.smile: 高倉山田三郎よ。
+全員「それだ！！」
+ma.confused: ……本当かね。
+*end
+その夜、廊下から「思い出したぞおおお！」と源三の声がした。
+
+::g_nap 昼寝選手権
+@bg terrace day
+@bgm memory
+@big 第三回　昼寝選手権
+第一回と第二回は、全員寝てしまい記録がないらしい。
+@show staff smile
+st.smile: 本日の審判は私です。美しい寝姿を競います。
+@show masaomi gentle
+ma.gentle: 寝姿にも品格がある。見ていたまえ。
+@show charlie smile
+ch.smile: 俺は寝言でシャウトする！
+三分後。
+@show masaomi normal
+雅臣は背筋を伸ばしたまま眠り、チャーリーは小声で子守唄を歌っている。
+@se boing
+チャーリー、自分の子守唄で脱落。
+* 一緒に寝る
+@aff ma 3
+@aff ch 3
+春のような陽だまり。気づけば、三人の寝息がそろっていた。
+st.smile: 優勝は……全員です。
+* 雅臣に膝掛けをかける
+@aff ma 6
+ma.blush: ……起きていたのだが。
+ma.gentle: ありがとう。もう少し、このままで。
+* チャーリーの寝顔を描く
+@aff ch 6
+ch.surprise: 俺の肖像権！
+ch.gentle: ……いい顔で描いてくれてるじゃないか。
+*end
+
+::g_bonsai 盆栽移動事件
+@bg garden day
+@show genzo normal
+ge.normal: 妙じゃ。わしの松が、毎朝ちょっとずつ動いとる。
+@big 怪奇！　歩く盆栽
+ge.confused: 昨日は石の右。今日は左じゃ。
+@show hanako normal
+ha.normal: ……気のせいではなくて？
+ge.angry: 華子さん、目をそらしたな？
+ha.confused: 日当たりというものがありますのよ。
+ha.blush: あの子、右では首が苦しそうでしたから。
+ge.surprise: あんたか！　しかも「あの子」！
+* 「二人でお世話したら？」
+@aff ge 4
+@aff ha 4
+ha.smile: よろしくてよ。枝の切り方を教えて差し上げます。
+ge.smile: ほんなら、わしは台をこしらえるぞい！
+* 「松は、どっちがいいって？」
+@aff ha 6
+ha.surprise: ……あら。
+ha.gentle: 左ですわ。聞いてくださった方は、初めて。
+* 「明日はわたしが動かすわ」
+@aff ge 5
+ge.smile: 犯人が増えるんか！
+翌朝、盆栽は食堂にいた。
+*end
+
+::g_shippu 湿布交換会議
+@bg rehab day
+@se dish
+@big 臨時　湿布交換会議
+机の上に、各自の秘蔵の湿布が並んでいる。
+@show genzo smile
+ge.smile: わしのは温かいぞ。冬の王者じゃ。
+@show soichiro normal
+so.normal: ……無臭。読書の邪魔をしない。
+@show fumi smile
+fu.smile: わたしのは大きいの。お得でしょう？
+me.confused: 交換して、どうするの。
+so.normal: ……見聞が広がる。
+* 「私のは、はがれないのが自慢よ」
+@aff so 4
+@aff ge 3
+ge.surprise: それは伝説の……！
+十枚と交換を申し込まれた。
+* ふみの特大を一枚もらう
+@aff fu 5
+fu.smile: 貼ってあげるわねえ。あら、背中ぜんぶ隠れちゃった。
+* 「お医者さんに相談した分だけにしましょう」
+@aff so 6
+so.gentle: ……正しい。薬は、合う合わないがある。
+so.normal: 会議は、看護師さん同席で再開する。
+*end
+
+::g_call 職員さん呼びすぎ事件
+@bg lounge evening
+@se notify
+@show staff confused
+st.confused: お呼びでしょうか……本日三十二回目です。
+@show genzo smile
+ge.smile: テレビの音を一つ上げてくれんか。
+@show charlie smile
+ch.smile: 俺の歌をどう思う？
+@show hanako normal
+ha.normal: この花瓶の向き、あなたのご意見は？
+st.sad: ……私、走ると十五分で一万歩いきます。
+@se gaan
+* 「聞く係は、私が代わるわ」
+@aff ch 3
+@aff ha 3
+st.smile: {n}さん……！
+花瓶は右向き、歌は五十点と答えておいた。
+* 「呼び鈴は一人一日三回にしましょう」
+@aff ha 2
+@aff ge 2
+ge.surprise: 配給制じゃと！
+残り回数を大事にした結果、みんな自分でやるようになった。
+* 高橋さんに肩もみをする
+@aff fu 2
+@aff ge 3
+st.blush: 利用者さんに労われるなんて……。
+ge.gentle: ……いつも、すまんのう。
+気づけば、全員が順番に高橋さんの肩をもんでいた。
+*end
+
+::g_calendar カレンダー勘違い事件
+@bg entrance day
+@show masaomi gentle
+ma.gentle: {n}さん。今日は記念式典だ。正装で来たよ。
+@show charlie smile
+ch.smile: 俺はハロウィンの衣装を用意したぜ！
+@show fumi smile
+fu.smile: わたしはお月見団子を丸めてきたのよう。
+me.confused: ……今日は、防災訓練よ。
+@se gaan
+@big 三者三様
+ロビーの日めくりが、三日分めくり忘れられていた。
+* 「全部まとめて、今日やりましょう」
+@aff ch 4
+@aff fu 4
+避難訓練のあと、仮装でお団子を食べる式典が開かれた。
+ch.smile: 伝説の一日だぜ！
+* 「雅臣さんの正装、似合ってるわよ」
+@aff ma 7
+ma.blush: ……そうかね。では、着てきた甲斐があった。
+* 「日めくり係に立候補するわ」
+@aff ma 3
+@aff fu 3
+毎朝、一番にめくる仕事ができた。これはこれで、悪くない。
+*end
+
+::g_select カラオケ選曲問題
+@bg karaoke evening
+全員参加のカラオケ会。しかし曲が決まらない。
+@show charlie smile
+ch.smile: ロックだ。ロック以外は歌じゃない。
+@show hanako normal
+ha.normal: シャンソンがよろしくてよ。
+@show soichiro normal
+so.normal: ……唱歌。
+ch.surprise: 音楽性の違いで解散の危機だ！
+ha.smile: 結成した覚えもありませんわ。
+* 「昔はやった歌謡曲にしましょう」
+@aff so 4
+@aff ha 4
+@se karaoke
+一番の歌い出しで、全員の声がそろった。
+ha.gentle: ……若いころ、よく聴きましたわ。
+* 「じゃんけんで、順番に全部」
+@aff ch 4
+@aff so 2
+宗一郎の「ふじの山」に、チャーリーがギターソロを足した。
+so.angry: ……富士が噴火する。
+* 私がアカペラで始める
+@aff ch 5
+@aff ha 3
+ch.surprise: この度胸！　惚れるぜ！
+ha.smile: 音は外れておいでですけれど。堂々となさって素敵よ。
+*end
+
+::g_seat お茶会の席取り合戦
+@bg terrace day
+@se tea
+午後のお茶会。テラスの丸テーブルは三人掛け。
+@big 席は二つ、希望者は六人
+@show masaomi gentle
+@show genzo smile
+ma.gentle: ご婦人の隣は、紅茶をいれる者の席だろう。
+ge.smile: 早い者勝ちじゃ。朝の五時に座布団を置いた！
+@show hanako smile
+ha.smile: あら、その座布団でしたら、日干ししておきましたわ。
+ge.surprise: わしの陣地が！
+@hide all
+@show soichiro normal
+@show charlie smile
+@show fumi smile
+so.normal: ……立ち読みでいい。隣で。
+ch.smile: 俺は床でライブだ！
+fu.smile: お茶、十杯いれちゃった。
+* 「テーブルをくっつけましょう」
+@aff fu 4
+@aff ge 3
+@aff ch 3
+ge.smile: その手があったか！
+大きな一つの卓になった。お茶会は日が傾くまで続いた。
+* 「隣の席は、日替わりよ」
+@aff ma 4
+@aff ha 4
+ha.smile: まあ、当番表ですのね。わたくしは木曜をいただきます。
+ma.confused: 私は何曜日だったか、書いておいてくれないかね。
+* 「私が立つわ」
+@aff so 5
+so.surprise: ……君が立つなら、この会の意味がない。
+so.blush: ……座れ。私が立つ。
+*end
+
+::g_fashion 華子のファッションチェック
+@bg courtyard day
+@se chin
+@show hanako smile
+ha.smile: ごきげんよう。本日は抜き打ちの身だしなみ拝見ですわ。
+@show genzo smile
+ge.smile: どうじゃ、このジャージは！
+ha.normal: 膝が、三年分出ております。
+@fx shake
+@show charlie smile
+ch.smile: 俺は完璧だろ？
+ha.confused: 足し算しかご存じないのね。一つ引きなさいな。
+ch.sad: スカーフは俺の命だ……。
+ha.smile: では、サングラスを。二つ目の。
+そして、視線がこちらへ。
+ha.normal: {n}さん。そのお召し物は……。
+* 「お気に入りなの。どうかしら？」
+@aff ha 6
+ha.gentle: ……ええ。着ている方が楽しそうなのが、一番ですわ。
+* 「先生のお見立てをお願いするわ」
+@aff ha 5
+ha.blush: 先生だなんて。……では、こちらの帯留めをお貸しします。
+* 「華子さん、襟が折れてるわよ」
+@aff ha 1
+@aff ge 3
+ha.surprise: ！！
+ha.blush: ……本日の拝見は、終了ですわ。
+ge.smile: がっはっは！　一本取られたのう！
+*end
+
+::g_dish ふみの謎料理
+@bg dining day
+@se dish
+@show fumi smile
+fu.smile: 新作なの。食べてみて。
+皿の上に、紫色のやわらかい何かがのっている。
+@big 正体不明
+@show genzo confused
+ge.confused: ふみさん、こりゃあ……なんじゃ。
+fu.smile: ええとねえ。なんだったかしら。
+ge.surprise: 作った本人が！？
+@show soichiro normal
+so.normal: ……匂いは、良い。
+* 思い切って一口目をいく
+@aff fu 7
+@se kira
+me.surprise: ……おいしい！　紫いもと、味噌？
+fu.blush: まあ。そうそう、それだったわ。
+fu.gentle: 一番に食べてくれる人がいると、料理は元気になるのよ。
+* 「名前を一緒に考えましょう」
+@aff fu 4
+@aff so 3
+so.normal: ……「夕暮れ」。色が。
+fu.smile: すてき。宗一郎さん、詩人ねえ。
+so.blush: ……別に。
+* 「源三さん、お先にどうぞ」
+@aff ge 3
+ge.surprise: わしが毒味役か！
+ge.smile: ……うまい！　おかわり！
+*end
+`;
