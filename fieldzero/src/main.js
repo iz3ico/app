@@ -314,6 +314,7 @@ function render() {
     ov = overlay.scene;
     overlay.sun.position.copy(active.env.sunDir).applyQuaternion(camera.quaternion.clone().invert()).multiplyScalar(5);
   }
+  if (!renderer.shadowMap.needsUpdate) active.beforeRender?.(renderer, camera, scale);
   post.render(active.scene, camera, active.env, ov, overlay.cam, time);
 }
 

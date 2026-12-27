@@ -247,6 +247,139 @@ function blobShadow() {
   return m;
 }
 
+// ---------------- 足運び:接地した足は地面に止め、2本の骨で届かせる(歩き〜走り・しゃがみ・横移動) ----------------
+const TAU = Math.PI * 2;
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const mix = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { x = clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+// 足首の角度(正=つま先下がり)。0=地面を離れる、0.46=かかとが着く
+const FOOT_CURVE = [[0, .6], [.1, .66], [.25, .32], [.38, -.08], [.46, -.2], [.57, -.04], [.7, 0], [.81, .07], [.91, .33]];
+function footCurve(p) {
+  const F = FOOT_CURVE, n = F.length; let i = n - 1;
+  for (let k = 0; k < n; k++) if (p >= F[k][0]) i = k;
+  const K = k => { const m = ((k % n) + n) % n; return [F[m][0] + Math.floor(k / n), F[m][1]]; };
+  const a = K(i - 1), b = K(i), c = K(i + 1), d = K(i + 2), h = c[0] - b[0], t = (p - b[0]) / h,
+    m1 = (c[1] - a[1]) / (c[0] - a[0]) * h, m2 = (d[1] - b[1]) / (d[0] - b[0]) * h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * b[1] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * c[1] + (t3 - t2) * m2;
+}
+
+class Legs {
+  constructor(human) {
+    this.h = human; this.ground = null;
+    const g = human.group, b = human.bones, p0 = g.position.clone(), q0 = g.quaternion.clone();
+    g.position.set(0, 0, 0); g.quaternion.identity(); g.updateMatrixWorld(true);
+    const at = o => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), wq = o => o.getWorldQuaternion(new THREE.Quaternion());
+    this.side = {};
+    for (const s of ['L', 'R']) {
+      const hip = at(b['thigh' + s]), knee = at(b['shin' + s]), ank = at(b['foot' + s]);
+      const limb = (o, a, c) => ({ len: a.distanceTo(c), fi: frameQ(c.clone().sub(a), new THREE.Vector3(1, 0, 0)).invert(), w: wq(o) });
+      this.side[s] = { hip, ank, up: limb(b['thigh' + s], hip, knee), lo: limb(b['shin' + s], knee, ank), fw: wq(b['foot' + s]), sign: Math.sign(hip.x) || 1 };
+    }
+    this.hips = at(b.hips);
+    g.position.copy(p0); g.quaternion.copy(q0); g.updateMatrixWorld(true);
+    this.len = this.side.L.up.len + this.side.L.lo.len; this.k = this.len / .8;
+    this.last = null; this.vx = 0; this.vz = 0; this.ph = .47; this.wk = 0; this.dip = 0; this.lim = null; this.foot = {};
+  }
+  home(s, x, z, yaw) {
+    const d = this.side[s], lx = d.ank.x + d.sign * .006 * this.k, lz = d.ank.z, sn = Math.sin(yaw), c = Math.cos(yaw);
+    return [x + c * lx + sn * lz, z - sn * lx + c * lz, yaw + d.sign * .07];
+  }
+  reset(x, z, yaw) {
+    for (const s of ['L', 'R']) { const [fx, fz, fy] = this.home(s, x, z, yaw); this.foot[s] = { x: fx, z: fz, yaw: fy, sx: fx, sz: fz, sw: fy, u: -1, lift: 0, pitch: 0, did: false }; }
+    this.vx = this.vz = 0; this.ph = .47; this.wk = 0; this.dip = 0; this.lim = null;
+  }
+  setWorld(o, q) { o.quaternion.copy(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(q); o.updateMatrixWorld(true); }
+  reach(s, target, pole, soft) {
+    const b = this.h.bones, u = b['thigh' + s], l = b['shin' + s], d0v = this.side[s];
+    const a = new THREE.Vector3().setFromMatrixPosition(u.matrixWorld), l1 = d0v.up.len, l2 = d0v.lo.len;
+    const d = target.clone().sub(a), LT = l1 + l2, d0 = d.length(), da = LT * (1 - .0011 - soft);
+    const D = Math.max(Math.abs(l1 - l2) + .002, d0 < da ? d0 : da + LT * soft * (1 - Math.exp(-(d0 - da) / (LT * soft))));
+    d.normalize();
+    const p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), side = new THREE.Vector3().crossVectors(p, d);
+    const c = Math.max(-1, Math.min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)));
+    const knee = d.clone().multiplyScalar(l1 * c).addScaledVector(p, l1 * Math.sqrt(1 - c * c));
+    this.setWorld(u, frameQ(knee, side).multiply(d0v.up.fi).multiply(d0v.up.w));
+    this.setWorld(l, frameQ(d.clone().multiplyScalar(D).sub(knee), side).multiply(d0v.lo.fi).multiply(d0v.lo.w));
+  }
+  update(dt, crouch) {
+    const g = this.h.group, b = this.h.bones, k = this.k;
+    dt = Math.max(1e-4, Math.min(dt, .05));
+    const X = g.position.x, Y = g.position.y, Z = g.position.z, yaw = g.rotation.y;
+    // 実際に動いた量から速さと向きを出す(横移動・後ずさりも同じ扱い)
+    if (!this.last || Math.hypot(X - this.last.x, Z - this.last.z) > .8) { this.reset(X, Z, yaw); this.last = { x: X, z: Z, yaw }; }
+    const a = 1 - Math.exp(-dt * 14);
+    this.vx += ((X - this.last.x) / dt - this.vx) * a; this.vz += ((Z - this.last.z) / dt - this.vz) * a;
+    let turn = yaw - this.last.yaw; turn -= TAU * Math.round(turn / TAU); turn = Math.max(-4, Math.min(4, turn / dt));
+    this.last = { x: X, z: Z, yaw };
+    const v = Math.hypot(this.vx, this.vz), vk = v / k, run = sstep(1.9, 2.7, vk);
+    const fwd = v > .05 ? (this.vx * Math.sin(yaw) + this.vz * Math.cos(yaw)) / v : 1;
+    const mv = clamp01(vk / .68);
+    const walkT = vk <= .68 ? mix(1.02, 1.2, mv) : Math.max(.84, 1.2 - (vk - .68) * .42);
+    const side = 1 - Math.abs(fwd); // 横移動は小刻みに
+    const T = mix(walkT, Math.max(.58, Math.min(.76, .72 - (vk - 3) * .06)), run) * mix(1, .55, side), SW = mix(.46, .66, run);
+    this.wk += (mv - this.wk) * (1 - Math.exp(-dt * 6));
+    let off = 0;
+    for (const s of ['L', 'R']) { const f = this.foot[s], [hx, hz, hy] = this.home(s, X, Z, yaw); off = Math.max(off, Math.hypot(f.x - hx, f.z - hz) / (.05 * k), Math.abs(Math.atan2(Math.sin(f.yaw - hy), Math.cos(f.yaw - hy))) / .2); }
+    const busy = v > .08 || off > 1.6, step = busy || this.foot.L.u >= 0 || this.foot.R.u >= 0;
+    if (step) this.ph = (this.ph + dt / T) % 1;
+    for (const [s, ph0] of [['L', 0], ['R', .5]]) {
+      const f = this.foot[s], p = (this.ph - ph0 + 1) % 1;
+      if (f.u < 0 && busy && p < SW * .5 && !f.did) { f.u = 0; f.did = true; f.sx = f.x; f.sz = f.z; f.sw = f.yaw; }
+      if (p > SW) f.did = false;
+      if (f.u >= 0) {
+        const u = f.u = Math.min(1, Math.max(f.u, p < SW ? p / SW : 1)), lead = (1 - u) * SW * T + (1 - SW) * T * mix(.42, .48, run) * mix(1, .25, side);
+        const aheadX = X + this.vx * lead, aheadZ = Z + this.vz * lead;
+        let [tx, tz, ty] = this.home(s, aheadX, aheadZ, yaw + turn * lead * .6); const e = u * u * u * (u * (u * 6 - 15) + 10);
+        // 横移動では左右の足の間を広げて、交差しにくくする
+        const wide = this.side[s].sign * .045 * k * side;
+        tx += Math.cos(yaw) * wide; tz -= Math.sin(yaw) * wide;
+        f.x = mix(f.sx, tx, e); f.z = mix(f.sz, tz, e); f.yaw = f.sw + Math.atan2(Math.sin(ty - f.sw), Math.cos(ty - f.sw)) * e;
+        const amp = clamp01(Math.hypot(tx - f.sx, tz - f.sz) / (.5 * k) + .12);
+        const walkLift = (.022 + .026 * amp) * Math.sin(Math.PI * u) ** 2 * (1 + .45 * Math.cos(Math.PI * u));
+        f.lift = k * mix(walkLift, .19 * Math.sin(Math.PI * u) ** 1.3 * (1 + .35 * Math.cos(Math.PI * u)), run);
+        if (u >= 1) { f.u = -1; f.lift = 0; }
+      }
+      const pw = p < SW ? p / SW * .46 : .46 + (p - SW) / (1 - SW) * .54;
+      const want = step ? this.wk * footCurve(pw) * Math.max(0, fwd) * mix(1, 1.25, run) : 0;
+      f.pitch += (want - f.pitch) * (1 - Math.exp(-dt * (this.wk > .6 ? 45 : 11)));
+    }
+    // 腰の高さ:着いている足に脚が届く高さまで下げる
+    const wk = this.wk, sn = Math.sin(yaw), cs = Math.cos(yaw);
+    const sway = Math.sin(TAU * (this.ph - .455)) * .018 * wk * k * (1 - run);
+    const walkBob = -.014 + .009 * wk - Math.cos(2 * TAU * (this.ph - .455)) * .004 * wk;
+    const runBob = -.045 - .03 * Math.cos(2 * TAU * (this.ph - (SW + 1) / 2));
+    const bob = k * (mix(walkBob, runBob, run) - crouch * .36);
+    const ankle = {}; let lim = null;
+    for (const s of ['L', 'R']) {
+      const f = this.foot[s], d = this.side[s], ah = d.ank.y, pz = k * mix(.04, -.125, sstep(-.16, .16, f.pitch));
+      const dz = ah * Math.sin(f.pitch) + pz * Math.cos(f.pitch) - pz, dy = ah * Math.cos(f.pitch) - pz * Math.sin(f.pitch) - ah;
+      const floor = this.ground ? this.ground(f.x, f.z, Y) : Y;
+      ankle[s] = new THREE.Vector3(f.x + Math.sin(f.yaw) * dz, floor + ah + dy + f.lift, f.z + Math.cos(f.yaw) * dz);
+      if (run > .5 && f.u >= 0) continue; // 走りで浮いている足は腰を引かない
+      const jx = X + cs * (d.hip.x + sway) + sn * d.hip.z, jz = Z - sn * (d.hip.x + sway) + cs * d.hip.z, len = this.len * .9955;
+      const dist = Math.hypot(ankle[s].x - jx, ankle[s].z - jz);
+      const y = ankle[s].y + Math.sqrt(Math.max(.01, len * len - dist * dist)) - Y + (this.hips.y - d.hip.y) + (f.u >= 0 ? .06 * k * Math.sin(Math.PI * f.u) ** 2 : 0);
+      lim = lim === null ? y : -Math.log(Math.exp(-lim * 60) + Math.exp(-y * 60)) / 60;
+    }
+    const want = lim === null ? this.dip * .6 : Math.max(-.2 * k, Math.min(0, lim - (this.hips.y + bob)));
+    this.dip += (want - this.dip) * (1 - Math.exp(-dt * (run > .5 ? 26 : 13)));
+    g.updateMatrixWorld(true);
+    b.hips.position.copy(b.hips.parent.worldToLocal(new THREE.Vector3(X + cs * sway + sn * this.hips.z, Y + this.hips.y + bob + this.dip, Z - sn * sway + cs * this.hips.z)));
+    b.hips.updateMatrixWorld(true);
+    for (const s of ['L', 'R']) {
+      const f = this.foot[s], sign = this.side[s].sign;
+      const pole = new THREE.Vector3(Math.sin(f.yaw) * .5 + Math.sin(yaw + sign * .1) * .5, 0, Math.cos(f.yaw) * .5 + Math.cos(yaw + sign * .1) * .5);
+      this.reach(s, ankle[s], pole, f.u >= 0 ? .011 + .06 * Math.sin(Math.PI * f.u ** 1.25) ** 2 : .006);
+      this.setWorld(b['foot' + s], new THREE.Quaternion().setFromEuler(new THREE.Euler(f.pitch, f.yaw, 0, 'YXZ')).multiply(this.side[s].fw));
+    }
+  }
+}
+const frameM = new THREE.Matrix4();
+function frameQ(dir, side) {
+  const y = dir.clone().normalize(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize(), z = new THREE.Vector3().crossVectors(x, y);
+  return new THREE.Quaternion().setFromRotationMatrix(frameM.makeBasis(x, y, z));
+}
+
 export class Human {
   constructor(look, { team = -1, marker = false, shadow = true, arms = false, gear = null } = {}) {
     this.look = { ...DEFAULT_LOOK, ...look }; this.team = team; this.armsOnly = arms;
@@ -286,6 +419,7 @@ export class Human {
     }
     this.group.add(rig);
     this.applyArms(0);
+    if (this.legs) { const ground = this.legs.ground; this.legs = new Legs(this); this.legs.ground = ground; }
   }
   // 一人称の腕は肘で切れて見えるので、画面の外まで続く袖を前腕につなぐ
   addUpperSleeves() {
@@ -308,6 +442,8 @@ export class Human {
       this.bones['larm' + s].add(m);
     }
   }
+  // 動き回る人物に使う。ground(x, z, y) は足元の高さ
+  footwork(ground) { this.legs = new Legs(this); this.legs.ground = ground; }
   // 持つ装備に合わせて手の位置を決める(fore が無ければ片手)
   holdAt(grip, fore) {
     const base = this.base.rest, gun = this.base.pose.gun, sL = base.handL.x > 0 ? 1 : -1, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -350,22 +486,26 @@ export class Human {
     this.raise = damp(this.raise, hit ? 1 : 0, 8, dt); this.pitch = damp(this.pitch, pitch, 8, dt);
     this.sit = sit ? 1 : 0;
     const v = this.speed, move = Math.min(1, v / 1.4), run = Math.min(1, Math.max(0, (v - 2.4) / 2.2));
-    this.phase += dt * (v > 0.05 ? 2.2 + v * 1.25 : 0);
+    const br = Math.sin(this.t * 1.7), planted = this.legs && !sit;
+    // 足運びを使う人物は、上半身の振りも足の位相に合わせる
+    this.phase = planted ? (this.legs.ph - .42) * TAU : this.phase + dt * (v > 0.05 ? 2.2 + v * 1.25 : 0);
     const ph = this.phase, amp = (0.42 + run * 0.36) * move;
-    const br = Math.sin(this.t * 1.7);
-    let low = 1e9;
-    const legs = [['L', 0], ['R', Math.PI]];
-    for (const [s, o] of legs) {
-      const sw = Math.sin(ph + o), lift = Math.max(0, Math.cos(ph + o));
-      let th = -sw * amp - this.crouch * 0.95, kn = lift * (0.85 + run * 0.6) * move + 0.05 + this.crouch * 1.75;
-      if (this.crouch > 0.01 && s === 'R') { th -= this.crouch * -0.25; kn += this.crouch * 0.2; }
-      if (sit) { th = -1.5 + (s === 'L' ? 0.04 : -0.03); kn = 1.5; }
-      b['thigh' + s].rotation.x = th; b['shin' + s].rotation.x = kn; b['foot' + s].rotation.x = sit ? 0 : -(th + kn) * 0.85;
-      low = Math.min(low, this.l1 + this.l2 - (this.l1 * Math.cos(th) + this.l2 * Math.cos(th + kn)));
+    if (planted) {
+      b.hips.rotation.y = Math.sin(ph) * 0.07 * move;
+      this.legs.update(dt, this.crouch);
+    } else {
+      let low = 1e9;
+      for (const [s, o] of [['L', 0], ['R', Math.PI]]) {
+        const sw = Math.sin(ph + o), lift = Math.max(0, Math.cos(ph + o));
+        let th = -sw * amp - this.crouch * 0.95, kn = lift * (0.85 + run * 0.6) * move + 0.05 + this.crouch * 1.75;
+        if (this.crouch > 0.01 && s === 'R') { th -= this.crouch * -0.25; kn += this.crouch * 0.2; }
+        if (sit) { th = -1.5 + (s === 'L' ? 0.04 : -0.03); kn = 1.5; }
+        b['thigh' + s].rotation.set(th, 0, 0); b['shin' + s].rotation.set(kn, 0, 0); b['foot' + s].rotation.set(sit ? 0 : -(th + kn) * 0.85, 0, 0);
+        low = Math.min(low, this.l1 + this.l2 - (this.l1 * Math.cos(th) + this.l2 * Math.cos(th + kn)));
+      }
+      b.hips.position.y = sit ? 0.45 + 0.1 : this.restHipY - low + Math.abs(Math.cos(ph)) * 0.022 * move;
+      b.hips.rotation.y = Math.sin(ph) * 0.07 * move;
     }
-    b.hips.position.y = sit ? this.restHipY - this.l1 - 0.0 : this.restHipY - low + Math.abs(Math.cos(ph)) * 0.022 * move;
-    if (sit) b.hips.position.y = 0.45 + 0.1;
-    b.hips.rotation.y = Math.sin(ph) * 0.07 * move + (this.hasMarker ? -0.0 : 0);
     b.spine.rotation.set(run * 0.16 + this.crouch * 0.28 - this.pitch * 0.45 + (sit ? -0.04 : 0), -Math.sin(ph) * 0.05 * move, 0);
     b.chest.rotation.set(br * 0.012 - this.pitch * 0.45 + run * 0.08, -Math.sin(ph) * 0.06 * move, 0);
     b.neck.rotation.set(-this.crouch * 0.15 - run * 0.12, 0, 0);

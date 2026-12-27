@@ -29,6 +29,8 @@ export class Bot {
   }
   reset(x, z, yaw, world) {
     this.pos.set(x, world ? world.floorAt(x, z, world.height(x, z) + 0.5) : 0, z); this.yaw = yaw;
+    if (world && !this.human.legs) this.human.footwork((fx, fz, y) => world.floorAt(fx, fz, y, 0.3, 0.1));
+    if (this.human.legs) this.human.legs.last = null;
     this.state = 'move'; this.out = false; this.path = []; this.target = null; this.think = this.r() * 0.3; this.react = 0; this.burst = 0; this.cool = 1 + this.r(); this.crouching = false;
     this.wait = 0; this.goal = null; this.hold = 0; this.speed = 0; this.immune = 1.5; this.stuck = 0; this.sync(0);
   }

@@ -10,6 +10,47 @@ import { dustMotes, weatherEnv, propMaterials, barricade, sandbags, pallets, tir
 const HX = 22, HZ = 30, H = 9;
 const L = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 
+// 水たまりに、その場の物を映す:床の高さを鏡にしたカメラで、半分の解像度に1回描く(影は描き直さない)
+function puddleReflection(y, material, hidden) {
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), cam = new THREE.PerspectiveCamera(), mat = new THREE.Matrix4();
+  const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), planes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -y + .02)];
+  const size = new THREE.Vector2(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), on = { value: 0 }, view = new THREE.Frustum(), vp = new THREE.Matrix4();
+  material.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uRefl: { value: rt.texture }, uReflMat: { value: mat }, uReflOn: on });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW;').replace('#include <project_vertex>', '#include <project_vertex>\n vRW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRefl;uniform mat4 uReflMat;uniform float uReflOn;varying vec3 vRW;')
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      if(uReflOn>.5){ vec4 rc=uReflMat*vec4(vRW,1.); vec3 rf=texture2D(uRefl,clamp(rc.xy/rc.w,.001,.999)).rgb;
+        float f=.55+.45*pow(1.-clamp(normalize(cameraPosition-vRW).y,0.,1.),3.);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb*.6,rf,f);
+        gl_FragColor.a=smoothstep(.06,.34,gl_FragColor.a)*.93; }`);
+  };
+  material.customProgramCacheKey = () => 'puddle';
+  return {
+    render(renderer, scene, camera, resScale) {
+      on.value = resScale < .85 ? 0 : 1; // 重い端末(解像度を下げた時)は止める
+      if (!on.value) return;
+      camera.updateMatrixWorld();
+      view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      if (!hidden.some(o => o.isMesh && view.intersectsObject(o))) return; // 水たまりが見えない時は描かない
+      renderer.getDrawingBufferSize(size);
+      const w = Math.max(64, size.x >> 1), h = Math.max(64, size.y >> 1);
+      if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
+      camera.getWorldPosition(pos); camera.getWorldQuaternion(q);
+      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q), u = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+      cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      cam.position.set(pos.x, 2 * y - pos.y, pos.z); cam.up.set(u.x, -u.y, u.z); cam.lookAt(pos.x + f.x, 2 * y - (pos.y + f.y), pos.z + f.z); cam.updateMatrixWorld();
+      mat.copy(bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+      const shown = hidden.map(o => o.visible), old = renderer.clippingPlanes;
+      hidden.forEach(o => { o.visible = false; });
+      renderer.clippingPlanes = planes; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+      renderer.clippingPlanes = old; renderer.setRenderTarget(null);
+      hidden.forEach((o, i) => { o.visible = shown[i]; });
+    },
+    dispose() { rt.dispose(); },
+  };
+}
+
 export async function build(ctx) {
   const hi = ctx.quality === 'high';
   const [P, concrete, corr, rust, wall, paint, barrelsS, crateS] = await Promise.all([
@@ -46,7 +87,8 @@ export async function build(ctx) {
   const pud = new THREE.MeshStandardMaterial({ color: 0x6a7074, roughness: 0.05, metalness: 0.7, opacity: 0.75, alphaMap: stain, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, envMapIntensity: 2.2 });
   stain.colorSpace = THREE.NoColorSpace;
   stain.userData.redraw((c, W) => { c.fillStyle = '#000'; c.fillRect(0, 0, W, W); for (let i = 0; i < 80; i++) { const x = W / 2 + (r() - 0.5) * W * 0.55, y = W / 2 + (r() - 0.5) * W * 0.55, rad = 8 + r() * 30; const g = c.createRadialGradient(x, y, rad * 0.5, x, y, rad); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); } });
-  for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pud); m.rotation.x = -Math.PI / 2; m.rotation.z = r.range(0, 6); m.position.set(r.range(-18, 18), 0.006, r.range(-25, 25)); m.scale.set(r.range(1.5, 4.5), r.range(1.2, 3.5), 1); m.receiveShadow = true; root.add(m); }
+  const puddles = [];
+  for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pud); m.rotation.x = -Math.PI / 2; m.rotation.z = r.range(0, 6); m.position.set(r.range(-18, 18), 0.006, r.range(-25, 25)); m.scale.set(r.range(1.5, 4.5), r.range(1.2, 3.5), 1); m.receiveShadow = true; root.add(m); puddles.push(m); }
 
   // ---- 壁 ----
   for (const s of [-1, 1]) {
@@ -214,16 +256,18 @@ export async function build(ctx) {
   Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 20, far: 130 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; scene.add(sun);
   for (const [x, z] of hi ? [[-10, -14], [10, -14], [-10, 14], [10, 14], [0, 0], [0, -22], [0, 22]] : [[-8, 0], [8, 0], [0, -18], [0, 18]]) { const pl = new THREE.PointLight(0xffd9a6, hi ? 40 : 70, hi ? 18 : 26, 1.6); pl.position.set(x, 5.6, z); scene.add(pl); }
 
+  const reflection = hi ? puddleReflection(0.006, pud, [...puddles, dust]) : null;
   const nav = new Nav(world, 1.1);
   const spawnLine = (z, ry) => [-6, -3.6, -1.2, 1.2, 3.6, 6, -4.8, 4.8].map(x => ({ x, z, ry }));
   const cover = [];
   for (const [x, z] of [[-11, 10.4], [-11, 13.6], [8, 12.4], [16, 7], [-3, 11.8], [3, 8.2], [-10, 2.2], [2.5, 19.6], [-1.5, 5.6], [11, 6.8], [-13, -3.4], [-7, 17.6], [12, 18.8], [4.4, 0], [-4.4, 0]]) { cover.push({ x, z }); cover.push({ x: -x, z: -z }); }
 
   return {
-    id: 'industrial', scene, root, world, nav, env, out: { dispose() { roomRT.dispose(); sun.shadow.map?.dispose(); } }, audio: 'industrial', rain: false, indoor: true,
+    id: 'industrial', scene, root, world, nav, env, out: { dispose() { reflection?.dispose(); roomRT.dispose(); sun.shadow.map?.dispose(); } }, audio: 'industrial', rain: false, indoor: true,
     spawns: [spawnLine(25.5, 0), spawnLine(-25.5, Math.PI)], bases: [{ x: 0, z: 26 }, { x: 0, z: -26 }], flag: { x: 0, z: 0 }, cover,
     targets: [[0, 12], [-8, 8], [6, 4], [13, 12], [-18, 14], [0, -6], [-7, -10], [15, -15], [-12, 22], [5, -20]],
     surface: () => 'stone',
+    beforeRender: reflection && ((renderer, camera, resScale) => reflection.render(renderer, scene, camera, resScale)),
     update(dt, t, cam) { dust.userData.update(dt, t); },
     overview: { pos: new THREE.Vector3(15, 6.5, 24), look: new THREE.Vector3(-3, 1.2, 0) },
   };
