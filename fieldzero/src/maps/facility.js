@@ -10,6 +10,8 @@ import { vegMaterials, broadleaf, conifer, bush, grassClump, Scatter, windU } fr
 import { dustMotes, weatherEnv, propMaterials } from '../world/common.js';
 import { Human, randomLook, TEAM, camoCanvas } from '../chars/human.js';
 import { makeMarker } from '../chars/marker.js';
+import { buildArmory, ARMORY } from '../gear/armory.js';
+import { makeItem } from '../gear/models.js';
 
 const L = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 const H = 3.8, T = 0.2;
@@ -75,7 +77,7 @@ export async function build(ctx) {
 
   // ---- 床と天井 ----
   const floor = (mat, x0, z0, x1, z1) => kit.box(mat, (x0 + x1) / 2, -0.2, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0, { cast: false, grime: 0 });
-  floor(M.woodFloor, -16, -5, -7, 5); floor(M.concFloor, -7, -15, 7, -5); floor(M.carpet, 7, -5, 16, 5);
+  floor(M.woodFloor, -16, -5, -7, 5); floor(M.concFloor, -7, -15, 7, -5); floor(M.carpet, 7, -5, 16, 5); floor(M.concFloor, -16, -15, -7, -5);
   let mirror = null;
   if (hi) {
     mirror = new Reflector(new THREE.PlaneGeometry(14, 10), { textureWidth: 1024, textureHeight: 640, color: 0x777a7e, multisample: 0 });
@@ -85,7 +87,7 @@ export async function build(ctx) {
     for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / 3.2, p.getZ(i) / 3.2);
     const f = new THREE.Mesh(g, gloss); f.position.y = 0.0005; f.receiveShadow = true; root.add(f); gloss.vertexColors = false;
   } else floor(M.lobbyFloor, -7, -5, 7, 5);
-  for (const [x0, z0, x1, z1] of [[-16, -5, -7, 5], [-7, -5, 7, 5], [7, -5, 16, 5], [-7, -15, 7, -5]]) {
+  for (const [x0, z0, x1, z1] of [[-16, -5, -7, 5], [-7, -5, 7, 5], [7, -5, 16, 5], [-7, -15, 7, -5], [-16, -15, -7, -5]]) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     kit.box(M.ceil, cx, H, cz, x1 - x0 + 0.2, 0.22, z1 - z0 + 0.2, { grime: 0 });
     for (let x = x0 + 1.75; x < x1 - 0.5; x += 3.5) kit.box(M.frame, x, H - 0.22, cz, 0.16, 0.22, z1 - z0 - 0.2, { grime: 0 });
@@ -102,7 +104,10 @@ export async function build(ctx) {
   wall(M.wallDark, -16, -5, -16, 5);
   wall(M.wallDark, 16, -5, 16, 5);
   // 北側
-  wall(M.wall, -16, -5, -7, -5);
+  wall(M.wall, -16, -5, ARMORY.door - 1, -5); wall(M.wall, ARMORY.door + 1, -5, -7, -5);
+  doorway(M.wall, true, ARMORY.door, -5, ['ARMORY', '装備展示室'], ['EQUIPMENT ROOM', '装備ルーム'], 2.0);
+  // 展示室の外壁
+  wall(M.wallDark, -16, -15, -16, -5); wall(M.wallDark, -16, -15, -7, -15);
   wall(M.wood, -7, -5, -1.3, -5); wall(M.wall, 1.3, -5, 7, -5);
   wall(M.wall, 7, -5, 16, -5);
   // ロビーの東西
@@ -233,6 +238,10 @@ export async function build(ctx) {
   // 姿見
   if (hi) { const mr = new Reflector(new THREE.PlaneGeometry(1.4, 2.2), { textureWidth: 384, textureHeight: 600, color: 0x9aa0a6 }); mr.position.set(-15.88, 1.2, -2.9); mr.rotation.y = Math.PI / 2; root.add(mr); kit.box(M.frame, -15.93, 0.06, -2.9, 0.05, 2.3, 1.52); }
 
+  const armory = buildArmory({ kit, M, root, world, renderer: ctx.renderer, hi });
+  // 鏡の中には展示室を描かない(描画を軽くする)
+  root.traverse(o => { if (!o.isReflector) return; const draw = o.onBeforeRender; o.onBeforeRender = (...a) => { const v = armory.group.visible; armory.group.visible = false; draw.apply(o, a); armory.group.visible = v; }; });
+
   // ---- セーフゾーン ----
   bench(-4.8, -7.6, 0, 3); bench(-4.8, -9.6, 0, 3); bench(-4.8, -11.6, 0, 3); bench(-1.9, -9.6, Math.PI / 2, 2.6);
   // 荷物棚
@@ -353,6 +362,7 @@ export async function build(ctx) {
     { id: 'field', x: -3.9, z: -2.0, r: 1.5, label: '受付：試合に申し込む' },
     { id: 'field', x: 0, z: -14.0, r: 1.7, label: 'フィールドへ出る' },
     { id: 'equip', x: PRE.x, z: PRE.z, r: 2.3, label: '装備と見た目を変える' },
+    ...armory.interact,
     { id: 'rules', x: -5.6, z: -9.6, r: 1.6, label: 'ルールを読む' },
     { id: 'rules', x: 2.45, z: -3.8, r: 1.3, label: 'ルールを読む' },
     { id: 'result', x: 13.0, z: 0, r: 2.2, label: '直前の結果を見る' },
@@ -360,9 +370,9 @@ export async function build(ctx) {
   let tick = 0, k = 0;
   return {
     id: 'facility', scene, root, world, env, indoor: true, interact, textures: ['floor', 'concrete', 'plaster', 'planks', 'fabric', 'leaves', 'grass', 'litter', 'bark', 'paint', 'rust', 'rubber', 'asphalt', 'corrugated'],
-    spawnAt: { start: { x: 0.6, z: 3.7, yaw: 0.06 }, lobby: { x: 0, z: 2.6, yaw: 0 }, equip: { x: -9.6, z: 0.3, yaw: Math.PI / 2 }, safe: { x: 0, z: -6.4, yaw: 0.25 }, result: { x: 9.4, z: 0, yaw: -Math.PI / 2 } },
+    spawnAt: { start: { x: 0.6, z: 3.7, yaw: 0.06 }, lobby: { x: 0, z: 2.6, yaw: 0 }, equip: { x: -9.6, z: 0.3, yaw: Math.PI / 2 }, safe: { x: 0, z: -6.4, yaw: 0.25 }, result: { x: 9.4, z: 0, yaw: -Math.PI / 2 }, armory: { x: ARMORY.door, z: -6.3, yaw: 0.62 } },
     surface: (x, y, z) => x < -7 ? 'wood' : 'stone',
-    areaName(x, z) { if (z < -5) return { en: 'SAFE ZONE', jp: 'セーフゾーン（発射禁止）' }; if (x < -7) return { en: 'EQUIPMENT ROOM', jp: '装備ルーム' }; if (x > 7) return { en: 'RESULT ROOM', jp: 'リザルトルーム' }; return { en: 'MAIN LOBBY', jp: '受付ロビー' }; },
+    areaName(x, z) { if (z < -5 && x < -7) return { en: 'ARMORY', jp: '装備展示室' }; if (z < -5) return { en: 'SAFE ZONE', jp: 'セーフゾーン（発射禁止）' }; if (x < -7) return { en: 'EQUIPMENT ROOM', jp: '装備ルーム' }; if (x > 7) return { en: 'RESULT ROOM', jp: 'リザルトルーム' }; return { en: 'MAIN LOBBY', jp: '受付ロビー' }; },
     titleCam: t => ({ pos: new THREE.Vector3(1.4 + Math.sin(t * 0.07) * 2.2, 1.75, 4.2 - Math.sin(t * 0.045) * 0.5), look: new THREE.Vector3(-0.6 + Math.sin(t * 0.05) * 1.2, 1.35, -3.5) }),
     previewCam(aspect) {
       const narrow = innerWidth <= 720;
@@ -381,9 +391,10 @@ export async function build(ctx) {
       preview.group.position.set(PRE.x, 0.14, PRE.z); root.add(preview.group);
     },
     // 装備ルームの台には、いまの自分の装備を立たせておく
-    setLocker(look, team) {
+    setLocker(look, team, loadout) {
       if (locker) locker.dispose();
-      locker = new Human(look, { team, marker: true, shadow: false });
+      const id = loadout.primary;
+      locker = new Human(look, { team, shadow: false, gear: () => makeItem(id, loadout.looks[id], { team: TEAM[team].hex, low: !hi }) });
       locker.group.position.set(PRE.x, 0.14, PRE.z); locker.group.rotation.y = Math.PI / 2; root.add(locker.group);
     },
     setResult(R) {
@@ -402,11 +413,13 @@ export async function build(ctx) {
       for (const h of podium) h.animate(dt, 0, {});
       if (locker) locker.animate(dt, 0, {});
       if (preview) { this.turn += dt * 0.5; preview.group.rotation.y = Math.PI / 2 + Math.sin(this.turn) * 1.25; preview.animate(dt, 0, {}); }
+      armory.update(dt, t, cam);
       tick += dt; if (tick > 6) { tick = 0; k++; for (const s of screens) s.s.tex.userData.redraw((c, W, h) => s.draw(c, W, h, k)); }
       // 鏡は近いときだけ
       if (mirror) mirror.visible = Math.abs(cam.position.x) < 12;
     },
-    dispose() { roomRT.dispose(); },
+    armory,
+    dispose() { roomRT.dispose(); armory.dispose(); },
   };
 }
 export { Nav, camoCanvas, texture };

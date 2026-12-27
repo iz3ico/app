@@ -47,6 +47,8 @@ function make() {
   const mg = l => { const g = mergeGeometries(l, false); g.userData.keep = true; return g; };
   Object.assign(geos, { body: mg(body), soft: mg(soft), light: mg(light), team: mg(team), clear: mg(clear), pellet: mg(pel) });
 }
+// 装備コレクション側で、好きな色の材質を当てて使う
+export function markerGeos() { if (!mats) make(); return geos; }
 export function makeMarker(team) {
   if (!mats) make();
   const g = new THREE.Group();

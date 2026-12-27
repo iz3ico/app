@@ -15,6 +15,8 @@ import * as woodland from './maps/woodland.js';
 import * as industrial from './maps/industrial.js';
 import * as town from './maps/town.js';
 import * as openfield from './maps/openfield.js';
+import { ITEMS, defaultLoadout, normalizeLoadout } from './gear/catalog.js';
+import { armoryPanel } from './gear/panel.js';
 
 const MAPS = { woodland, industrial, town, openfield };
 const $ = s => document.querySelector(s);
@@ -24,6 +26,9 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 const SAVE = 'fieldzero.v1';
 const settings = { sens: 1, vol: 0.8, bob: 1, quality: 'auto', invertY: false, voice: true, field: 'woodland', mode: 'team', weather: 'clear', team: 0, size: 5, level: 'normal', look: { ...DEFAULT_LOOK } };
 try { const s = JSON.parse(localStorage.getItem(SAVE) || '{}'); Object.assign(settings, s, { look: { ...DEFAULT_LOOK, ...(s.look || {}) } }); } catch { /* 保存が使えなくても遊べる */ }
+// 装備と保存した4つのプリセット(壊れた保存は初期値にそろえる)
+settings.loadout = normalizeLoadout(settings.loadout);
+settings.presets = [0, 1, 2, 3].map(i => Array.isArray(settings.presets) && settings.presets[i] ? normalizeLoadout(settings.presets[i]) : null);
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(settings)); } catch { /* 同上 */ } };
 
 function showError(msg) { $('#errorText').textContent = msg; $('#error').classList.remove('hidden'); $('#loading').classList.add('hidden'); }
@@ -87,13 +92,14 @@ function ui({ touch = false, place = false, menu = false, hudOn = false } = {}) 
   $('#touch').classList.toggle('on', touch); $('#place').classList.toggle('hidden', !place); $('#menuBtn').classList.toggle('hidden', !menu); hud.show(hudOn);
   if (!touch) input.releaseAll?.();
 }
-function touchFacility(f) { for (const b of ['fire', 'jump']) document.querySelector(`[data-btn=${b}]`).classList.toggle('hidden', f); }
+function touchFacility(f) { for (const b of ['fire', 'jump', 'swap', 'recharge', 'zoom']) document.querySelector(`[data-btn=${b}]`).classList.toggle('hidden', f); }
 
 function title() {
   state = 'title'; input.enabled = false; input.unlock(); menus.close(); $('#title').classList.remove('hidden'); ui(); $('#prompt').classList.add('hidden');
   audio.setEnv('facility', false, false);
 }
 function walk(spawn) {
+  $('#customBar').classList.remove('armory'); fac.armory.setOpen(false);
   state = 'facility'; $('#title').classList.add('hidden'); menus.close(); paused = false;
   camera.clearViewOffset(); fac.setPreview(null);
   if (spawn) { const s = fac.spawnAt[spawn]; player.place(fac.world, s.x, s.z, s.yaw); }
@@ -115,13 +121,16 @@ const showSettings = back => openMenu(() => menus.settings(settings, applySettin
 
 function fieldSelect() {
   $('#title').classList.add('hidden');
-  openMenu(() => menus.fieldSelect(settings, () => { save(); startMatch(); }, () => resume()));
+  openMenu(() => menus.fieldSelect(settings, () => { save(); startMatch(); }, () => resume(), () => {
+    const from = state; openArmory(null, () => { if (from === 'title') { const s = fac.spawnAt.armory; player.place(fac.world, s.x, s.z, s.yaw); walk(); } else walk(); fieldSelect(); });
+  }));
 }
 function facilityMenu() {
   openMenu(() => menus.pause('施設メニュー', [
     ['続ける', resume],
     ['フィールドを選んで試合へ', () => fieldSelect(), '受付の表示パネルからも選べます'],
     ['装備ルームへ', () => { menus.close(); walk('equip'); openCustom(); }, '見た目と装備の変更'],
+    ['ARMORY（装備展示室）へ', () => { menus.close(); walk('armory'); openArmory(); }, `メイン ${ITEMS[settings.loadout.primary].name}／サブ ${ITEMS[settings.loadout.secondary].name}`],
     ['セーフゾーンへ', () => { menus.close(); walk('safe'); }],
     ['ロビーへ', () => { menus.close(); walk('lobby'); }],
     ['リザルトルームへ', () => { menus.close(); walk('result'); }, lastResult ? '直前の試合の結果' : 'まだ試合の記録がありません'],
@@ -145,12 +154,43 @@ function openCustom() {
   const refresh = () => { fac.setPreview(settings.look, settings.team); save(); };
   refresh(); fac.turn = 0.35;
   setPlace({ en: 'EQUIPMENT ROOM', jp: '装備ルーム' });
-  menus.custom(settings.look, team, refresh, () => { audio.click(); menus.close(); fac.setLocker(settings.look, settings.team); walk(); });
+  menus.custom(settings.look, team, refresh, () => { audio.click(); menus.close(); fac.setLocker(settings.look, settings.team, settings.loadout); walk(); });
 }
+
+// 展示室:中央の大きなプレビューと装備パネル
+let armoryView = null;
+function openArmory(item, back) {
+  state = 'armory'; paused = false; input.enabled = false; input.unlock(); ui({ place: true }); $('#prompt').classList.add('hidden'); $('#title').classList.add('hidden');
+  menus.close(); menus.open = 'armory';
+  setPlace({ en: 'ARMORY', jp: '装備展示室' });
+  armoryView = { id: item || settings.loadout.primary, settings };
+  const show = () => { fac.armory.present(armoryView.id, settings.loadout.looks[armoryView.id], settings.team); fac.armory.sync(settings.loadout.looks, settings.team); };
+  fac.armory.setOpen(true); show();
+  const done = () => {
+    menus.close(); fac.armory.setOpen(false); armoryView = null; camera.clearViewOffset(); camera.fov = player.baseFov; camera.updateProjectionMatrix();
+    $('#customBar').classList.remove('armory'); fac.setLocker(settings.look, settings.team, settings.loadout); save();
+    if (back) back(); else walk();
+  };
+  armoryView.done = done;
+  armoryPanel($('#customBar'), armoryView, { click: () => audio.click(), change: () => { show(); save(); }, done });
+}
+// プレビューのドラッグ回転と拡大
+const touches = new Map();
+let pinch = 0;
+canvas.addEventListener('pointerdown', e => { if (state === 'armory') { touches.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; canvas.setPointerCapture?.(e.pointerId); } });
+canvas.addEventListener('pointermove', e => {
+  const p = touches.get(e.pointerId); if (!p || state !== 'armory') return;
+  if (touches.size === 1) fac.armory.drag(e.clientX - p[0], e.clientY - p[1]);
+  p[0] = e.clientX; p[1] = e.clientY;
+  if (touches.size === 2) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) fac.armory.zoomBy(d / pinch); pinch = d; }
+});
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { touches.delete(e.pointerId); pinch = 0; });
+canvas.addEventListener('wheel', e => { if (state === 'armory') fac.armory.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: true });
 
 // ---------------- 試合 ----------------
 function leaveMatch() {
   if (match) { match.dispose(); match = null; }
+  player.zoomFov = 0; camera.fov = player.baseFov; camera.updateProjectionMatrix();
   if (map) {
     disposeTree(map.scene); map.out?.dispose(); map.dispose?.(); map = null;
     renderer.renderLists.dispose(); releaseTextures(['fabric', ...(fac?.textures || [])]);
@@ -165,7 +205,7 @@ async function startMatch() {
   try {
     await loading(`${FIELDS[id].name} を読み込んでいます…`, async () => {
       map = await MAPS[id].build({ renderer, quality, weather, mode: settings.mode });
-      match = new Match({ mode: settings.mode, map, player, teamId: settings.team, look: settings.look, level: settings.level, teamSize: settings.size, input, audio, hud, overlay, vibrate: p => navigator.vibrate?.(p) });
+      match = new Match({ mode: settings.mode, map, player, teamId: settings.team, look: settings.look, level: settings.level, loadout: settings.loadout, teamSize: settings.size, input, audio, hud, overlay, vibrate: p => navigator.vibrate?.(p) });
       match.onEnd = r => endMatch(r);
       renderer.shadowMap.needsUpdate = true;
       renderer.compile(map.scene, camera);
@@ -198,6 +238,7 @@ function interact(it) {
   audio.click();
   if (it.id === 'field') fieldSelect();
   else if (it.id === 'equip') openCustom();
+  else if (it.id === 'armory') openArmory(it.item);
   else if (it.id === 'rules') openMenu(() => menus.rules(resume));
   else if (it.id === 'result') {
     if (lastResult) openMenu(() => menus.result(lastResult, () => { menus.close(); resume(); }, () => { menus.close(); startMatch(); }));
@@ -209,7 +250,8 @@ function update(dt) {
   time += dt;
   const ctl = input.poll(dt);
   if (input.take('Escape') || input.take('KeyM')) {
-    if (paused) { if (menus.open !== 'result') resume(); }
+    if (state === 'armory') armoryView.done();
+    else if (paused) { if (menus.open !== 'result') resume(); }
     else if (state === 'match') matchMenu();
     else if (state === 'facility') facilityMenu();
   }
@@ -235,19 +277,27 @@ function update(dt) {
     const v = fac.previewCam(camera.aspect);
     camera.position.copy(v.pos); camera.lookAt(v.look); camera.fov = v.fov; camera.updateProjectionMatrix();
     fac.update(dt, time, camera);
+  } else if (state === 'armory') {
+    const v = fac.armory.camera(camera.aspect);
+    camera.position.copy(v.pos); camera.lookAt(v.look); camera.fov = v.fov;
+    camera.setViewOffset(innerWidth, innerHeight, v.shiftX, v.shiftY, innerWidth, innerHeight);
+    fac.update(dt, time, camera);
   } else if (state === 'result') {
     fac.update(dt, time, camera);
   } else if (state === 'match' && !paused && match) {
+    if (player.zoomFov) { ctl.lookX *= player.zoomFov / 72; ctl.lookY *= player.zoomFov / 72; }
     player.look(ctl.lookX, ctl.lookY);
     ctl.crouch = input.take('KeyC') || input.take('ControlLeft'); ctl.jump = input.take('Space');
+    ctl.cycle = input.take('KeyQ') ? 1 : ctl.wheel; ctl.recharge = input.take('KeyR'); ctl.zoomToggle = input.take('KeyZ'); ctl.inspect = input.take('KeyV');
+    ctl.slot = -1; for (let i = 1; i <= 9; i++) if (input.take('Digit' + i)) ctl.slot = i - 1;
     if (match.myState === 'active') player.update(dt, ctl, map.world, loud => audio.step(map.surface(player.pos.x, player.pos.y, player.pos.z), loud));
     else player.apply(dt);
     match.update(dt, ctl, camera, time);
+    player.zoomFov = match && match.gear.zoomed ? match.gear.def.zoom : 0;
     if (match && map) {
       map.update(dt, time, camera);
       post.finalMat.uniforms.fade.value = match.fade; post.finalMat.uniforms.hitFlash.value = match.flash * 0.75;
     }
-    if (input.take('KeyR') && match && match.mode === 'practice') matchMenu();
   }
   if (audio.ctx) {
     audio.update(dt);
@@ -260,7 +310,7 @@ function render() {
   const active = state === 'match' && map ? map : fac;
   if (!active || building) return;
   let ov = null;
-  if (state === 'match' && match && match.myState === 'active' && match.phase !== 'end') {
+  if (state === 'match' && match && match.myState === 'active' && match.phase !== 'end' && !match.gear.zoomed) {
     ov = overlay.scene;
     overlay.sun.position.copy(active.env.sunDir).applyQuaternion(camera.quaternion.clone().invert()).multiplyScalar(5);
   }
@@ -288,10 +338,11 @@ addEventListener('pointerdown', unlockAudio, { once: false, passive: true });
 addEventListener('keydown', unlockAudio, { passive: true });
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 250));
-$('#menuBtn').onclick = () => { if (paused) resume(); else if (state === 'match') matchMenu(); else if (state === 'facility') facilityMenu(); else if (state === 'custom') { menus.close(); walk(); } };
+$('#menuBtn').onclick = () => { if (paused) resume(); else if (state === 'match') matchMenu(); else if (state === 'facility') facilityMenu(); else if (state === 'custom') { menus.close(); walk(); } else if (state === 'armory') armoryView.done(); };
 $('#prompt').onclick = () => { if (near && state === 'facility' && !paused) interact(near); };
 $('#bEnter').onclick = () => { unlockAudio(); audio.click(); walk('start'); };
 $('#bQuick').onclick = () => { unlockAudio(); audio.click(); player.place(fac.world, fac.spawnAt.lobby.x, fac.spawnAt.lobby.z, fac.spawnAt.lobby.yaw); player.apply(0.016); state = 'facility'; fieldSelect(); ui({ place: true, menu: true }); };
+$('#bArmory').onclick = () => { unlockAudio(); audio.click(); const s = fac.spawnAt.armory; player.place(fac.world, s.x, s.z, s.yaw); openArmory(null, () => walk('armory')); };
 $('#bSettings').onclick = () => { unlockAudio(); $('#title').classList.add('hidden'); showSettings(resume); };
 input.onLockLost = () => { if (paused || input.touchMode) return; if (state === 'match') matchMenu(); else if (state === 'facility') facilityMenu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'match' && !paused) matchMenu(); });
@@ -303,7 +354,7 @@ window.addEventListener('error', e => console.error('FIELD ZERO', e.message));
     await loading('施設を読み込んでいます…', async () => {
       await initHumans();
       fac = await facility.build({ renderer, quality });
-      fac.setLocker(settings.look, settings.team);
+      fac.setLocker(settings.look, settings.team, settings.loadout);
       renderer.shadowMap.needsUpdate = true;
     });
   } catch (e) {

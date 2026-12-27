@@ -53,8 +53,8 @@ export class Player {
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     c.position.set(this.pos.x + cos * bx, this.pos.y + this.eye + by, this.pos.z - sin * bx);
     c.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    const fov = this.baseFov + (this.running ? 5 : 0);
-    if (Math.abs(c.fov - fov) > 0.05) { c.fov = damp(c.fov, fov, 7, dt || 0.016); c.updateProjectionMatrix(); }
+    const fov = this.zoomFov || this.baseFov + (this.running ? 5 : 0);
+    if (Math.abs(c.fov - fov) > 0.05) { c.fov = damp(c.fov, fov, this.zoomFov ? 18 : 9, dt || 0.016); c.updateProjectionMatrix(); }
     c.updateMatrixWorld();
   }
 }

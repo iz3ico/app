@@ -133,6 +133,28 @@ export class Audio {
     s.connect(g); g.connect(out); s.start();
   }
   shot(pos) { const d = this.ctx && this.at(pos); if (!d) return; this.burst(2300, 1.6, 0.055, pos ? 0.5 : 0.22, 'bandpass', d); this.tone(240, 0.07, pos ? 0.25 : 0.1, 'triangle', 90, 0, d); }
+  // 装備ごとの音(合成)
+  gear(kind, pos, dur = 1) {
+    const d = this.ctx && this.at(pos); if (!d) return;
+    const b = (f, q, t, g, type = 'bandpass', when = 0) => this.burst(f, q, t, g, type, d, when);
+    const n = (f, t, g, type, to, when = 0) => this.tone(f, t, g, type, to, when, d);
+    switch (kind) {
+      case 'pistol': b(2800, 1.4, 0.045, 0.24); n(380, 0.06, 0.1, 'square', 130); break;
+      case 'rifle': b(1900, 1.2, 0.06, 0.26); n(220, 0.08, 0.14, 'triangle', 80); break;
+      case 'smg': b(3300, 2.2, 0.03, 0.18); n(300, 0.04, 0.07, 'triangle', 160); break;
+      case 'classic': this.shot(pos); break;
+      case 'shotgun': b(900, 0.6, 0.17, 0.55, 'lowpass'); n(150, 0.2, 0.3, 'triangle', 55); b(2400, 1, 0.05, 0.2); n(900, 0.04, 0.05, 'square', 500, 0.34); n(700, 0.05, 0.05, 'square', 400, 0.52); break;
+      case 'compact': b(650, 0.5, 0.22, 0.65, 'lowpass'); n(120, 0.25, 0.36, 'sine', 42); b(1800, 0.8, 0.07, 0.25); break;
+      case 'sniper': b(2100, 0.9, 0.09, 0.4); n(640, 0.32, 0.14, 'sawtooth', 70); b(900, 1, 0.25, 0.1, 'bandpass', 0.19); break;
+      case 'swing': b(900, 0.8, 0.16, 0.2); b(2100, 1.5, 0.12, 0.12, 'bandpass', 0.06); break;
+      case 'throw': b(700, 0.7, 0.18, 0.22); break;
+      case 'puff': b(520, 0.5, 0.5, 0.6, 'lowpass'); n(230, 0.22, 0.22, 'sine', 640); b(3000, 0.7, 0.45, 0.12, 'bandpass', 0.05); break;
+      case 'recharge': n(260, Math.max(0.3, dur * 0.85), 0.05, 'sawtooth', 920); n(130, 0.07, 0.12, 'square', 90); break;
+      case 'ready': n(880, 0.07, 0.1, 'square'); n(1320, 0.09, 0.1, 'square', null, 0.07); break;
+      case 'swap': b(1900, 2, 0.035, 0.18); b(1200, 2, 0.04, 0.14, 'bandpass', 0.1); break;
+      case 'empty': n(170, 0.07, 0.12, 'square', 120); break;
+    }
+  }
   impact(pos) { if (this.ctx) this.burst(3200 + Math.random() * 1500, 3, 0.035, 0.35, 'bandpass', this.at(pos)); }
   tagged() { this.tone(1320, 0.12, 0.25, 'square'); this.tone(1760, 0.18, 0.18, 'square', null, 0.08); }
   wasHit() { this.tone(392, 0.25, 0.3, 'sawtooth', 196); this.tone(196, 0.5, 0.3, 'sine', 130, 0.1); this.burst(700, 1, 0.2, 0.3, 'lowpass', this.ui); }

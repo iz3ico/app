@@ -1,6 +1,7 @@
 // 施設のメニュー(フィールド選択・装備・設定・ルール・結果)。
 import { TEAM, SKINS, HAIR_COLORS, CLOTH_COLORS, PATTERNS, PATTERN_JP, camoCanvas } from '../chars/human.js';
 import { MODES } from '../game/match.js';
+import { ITEMS } from '../gear/catalog.js';
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -38,7 +39,7 @@ export class Menus {
   }
   close() { this.open = null; this.screen.classList.add('hidden'); this.bar.classList.add('hidden'); }
 
-  fieldSelect(s, onStart, onBack) {
+  fieldSelect(s, onStart, onBack, onArmory) {
     const p = this.begin('field', 'FIELD SELECT', 'フィールドとルールを選ぶ');
     const cards = el('div', 'cards'); p.appendChild(cards);
     for (const [id, f] of Object.entries(FIELDS)) {
@@ -60,6 +61,9 @@ export class Menus {
     chips(p, 'チーム', TEAM.map((t, i) => [i, `${t.jp}チーム`]), s.team, k => s.team = k);
     chips(p, '人数', [[3, '3 対 3'], [5, '5 対 5'], [7, '7 対 7']], s.size, k => s.size = k);
     chips(p, '相手の強さ', Object.entries(LEVEL_JP), s.level, k => s.level = k);
+    p.appendChild(el('h3', '', '装備'));
+    const eq = el('button', 'opt', `メイン ${ITEMS[s.loadout.primary].name}　／　サブ ${ITEMS[s.loadout.secondary].name}`); eq.id = 'bLoadout';
+    eq.appendChild(el('small', '', 'タップで ARMORY を開いて変更')); eq.onclick = () => { this.audio.click(); onArmory(); }; p.appendChild(eq);
     actions(p, [['戻る', onBack, true], ['試合開始', () => { this.audio.click(); onStart(); }, false, 'bStart']]);
   }
 
@@ -90,7 +94,7 @@ export class Menus {
   rules(onBack) {
     const p = this.begin('rules', 'SAFE ZONE', '場内ルールと遊び方');
     const ul = el('ul', 'rules'); p.appendChild(ul);
-    for (const t of ['フィールド内では必ずゴーグルを着ける（この施設では常に装着）', '当たったら手を上げて「HIT」。拠点の待機エリアへ戻る', 'セーフゾーンと受付ではマーカーを構えない', 'マーカーは架空の競技用。撃つと充電が減り、少し休むと回復する', 'しゃがむと当たりにくく、遮蔽物に隠れやすい']) ul.appendChild(el('li', '', t));
+    for (const t of ['フィールド内では必ずゴーグルを着ける（この施設では常に装着）', '当たったら手を上げて「HIT」。拠点の待機エリアへ戻る', 'セーフゾーンと受付ではマーカーを構えない', '装備はすべて架空の競技用。残りの表示が0になると自動で充填される', '缶は霧に触れた相手、ゴム製ナイフはタッチした相手がHIT', '旗を運んでいる間はサブ装備だけを使える', 'しゃがむと当たりにくく、遮蔽物に隠れやすい']) ul.appendChild(el('li', '', t));
     for (const m of Object.values(MODES)) { p.appendChild(el('h3', '', `${m.name}　${m.jp}`)); const d = el('p', '', m.desc); d.style.fontSize = '13px'; p.appendChild(d); }
     actions(p, [['閉じる', onBack]]);
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Bot } from './bots.js';
 import { Pellets } from './pellets.js';
 import { Human, TEAM } from '../chars/human.js';
-import { MARKER_TIP } from '../chars/marker.js';
+import { Gear } from '../gear/controller.js';
 import { flag as makeFlag } from '../world/common.js';
 import { clamp, damp, rng } from '../core/util.js';
 
@@ -13,10 +13,9 @@ export const MODES = {
   round: { name: 'ROUND MATCH', jp: 'ラウンド戦', desc: '75秒の短いラウンド。当たったらそのラウンドは待機。先に3本取った方の勝ち。', time: 75, goal: 3 },
   practice: { name: 'FREE PRACTICE', jp: '自由練習', desc: '起き上がる的と動く的で練習。時間制限なし。メニューからいつでも終了。', time: 0 },
 };
-const dirV = new THREE.Vector3(), muzzle = new THREE.Vector3();
 
 export class Match {
-  constructor({ mode, map, player, teamId, look, level, teamSize, input, audio, hud, overlay, vibrate }) {
+  constructor({ mode, map, player, teamId, look, loadout, level, teamSize, input, audio, hud, overlay, vibrate }) {
     Object.assign(this, { mode, map, player, team: teamId, input, audio, hud, overlay, vibrate });
     this.cfg = MODES[mode];
     this.r = rng((Math.random() * 1e9) | 0);
@@ -35,16 +34,9 @@ export class Match {
     this.me = { team: teamId, pos: player.pos, out: false, crouching: false, speed: 0, isPlayer: true, name: 'YOU', score: 0, hits: 0, hitsTaken: 0 };
     this.stats = { shots: 0, hits: 0, headHits: 0, outs: 0, streak: 0, best: 0, captures: 0, targets: 0, longest: 0 };
     this.scores = [0, 0]; this.round = 1; this.elapsed = 0; this.time = this.cfg.time;
-    this.charge = 100; this.cool = 0; this.idle = 0; this.empty = false; this.recoil = 0;
-    this.fade = 0; this.flash = 0; this.over = false;
-    // 一人称の腕とマーカー
-    this.fp = new Human(look, { team: teamId, marker: true, shadow: false, arms: true });
-    this.fpHolder = new THREE.Group(); this.fpHolder.add(this.fp.group);
-    const gun = this.fp.base.pose.gun;
-    this.fp.group.rotation.y = Math.PI; this.fpBase = new THREE.Vector3(0.165, -0.185, -0.46);
-    this.fp.group.position.set(this.fpBase.x + gun.x, this.fpBase.y - gun.y, this.fpBase.z + gun.z);
-    overlay.scene.add(this.fpHolder);
-    this.sway = new THREE.Vector2();
+        this.fade = 0; this.flash = 0; this.over = false;
+    // 一人称の腕と装備
+    this.gear = new Gear(this, { loadout, look, teamId, overlay, practice: mode === 'practice' });
     // 旗
     if (mode === 'flag') {
       const g = makeFlag(0xd9a02a, 'FLAG'); this.group.add(g);
@@ -91,7 +83,7 @@ export class Match {
     this.player.place(map.world, s.x, s.z, s.ry);
     this.me.out = false; this.myState = 'active'; this.immune = 2;
     for (const b of this.bots) { const p = this.spawnFor(b.team, idx[b.team]++); b.reset(p.x, p.z, p.ry, map.world); }
-    this.pellets.clear(); this.charge = 100; this.empty = false;
+    this.pellets.clear(); this.gear?.refill();
     if (this.mode === 'practice') { this.phase = 'count'; this.count = 1.2; }
     else { this.phase = 'count'; this.count = first ? 3.6 : 3.2; }
     if (this.mode === 'round') { this.time = this.cfg.time; this.hud.center(`ROUND ${this.round}`, '準備', 1600); }
@@ -133,29 +125,6 @@ export class Match {
     }
     this.hud.feed(owner.name, owner.team, victim.name, victim.team);
     if (this.flag && this.flag.carrier === victim) { this.flag.carrier = null; this.flag.back = 6; this.flag.pos.x = victim.pos.x; this.flag.pos.z = victim.pos.z; this.ev('旗が落ちた', 'warn'); }
-  }
-
-  shootPlayer(dt, ctl, camera) {
-    this.cool -= dt; this.idle += dt;
-    const can = this.phase === 'play' && this.myState === 'active';
-    if (ctl.fire && can && this.cool <= 0 && !this.empty && this.charge >= 2) {
-      this.cool = 0.15; this.idle = 0; this.charge -= 2.4; this.recoil = 1; this.stats.shots++;
-      if (this.charge < 2) { this.empty = true; this.ev('充電中…', 'warn'); }
-      // 画面の中心へ飛ぶように、手元の少し下から撃つ
-      camera.getWorldDirection(dirV);
-      const aimDist = Math.min(40, this.map.world.ray(camera.position, dirV, 60, true));
-      const aim = camera.position.clone().addScaledVector(dirV, Math.max(2, aimDist));
-      muzzle.set(0.13, -0.14, -0.7).applyQuaternion(camera.quaternion).add(camera.position);
-      const d = aim.sub(muzzle); const len = d.length(); d.normalize();
-      d.y += 0.5 * 3.2 * (len / 58) / 58; // わずかな落下を照準に合わせる
-      const moving = this.player.speed > 4 ? 0.022 : this.player.speed > 1 ? 0.01 : this.player.crouch ? 0.003 : 0.005;
-      d.x += (Math.random() - 0.5) * moving; d.y += (Math.random() - 0.5) * moving; d.z += (Math.random() - 0.5) * moving;
-      this.pellets.fire(muzzle, d, this.team, this.me);
-      this.audio.shot();
-    }
-    if (this.idle > 0.55 || this.empty) this.charge = Math.min(100, this.charge + 34 * dt);
-    if (this.empty && this.charge > 24) this.empty = false;
-    this.hud.charge(this.charge / 100, this.empty);
   }
 
   update(dt, ctl, camera, t) {
@@ -212,10 +181,10 @@ export class Match {
       this.fade = Math.max(0, this.fade - dt * 2.5);
       this.waitT -= dt;
       this.hud.wait(`待機エリア  復帰まで ${Math.max(0, Math.ceil(this.waitT))}`);
-      if (this.waitT <= 0) { this.myState = 'active'; this.me.out = false; this.immune = 2; this.charge = 100; this.hud.wait(null); this.audio.tone(660, 0.2, 0.15); this.ev('復帰！', 'good'); }
+      if (this.waitT <= 0) { this.myState = 'active'; this.me.out = false; this.immune = 2; this.gear.refill(); this.hud.wait(null); this.audio.tone(660, 0.2, 0.15); this.ev('復帰！', 'good'); }
     } else if (this.myState !== 'hit') this.fade = Math.max(0, this.fade - dt * 2);
 
-    this.shootPlayer(dt, ctl, camera);
+    this.gear.update(dt, ctl, this.phase === 'play' && this.myState === 'active', camera);
     this.pellets.update(dt, map.world, bodies, (v, q, h, at) => this.onHit(v, q, h, at), at => this.audio.impact(at));
 
     if (this.flag) this.updateFlag(dt, t);
@@ -223,7 +192,8 @@ export class Match {
     if (this.phase === 'roundEnd') { this.count -= dt; if (this.count <= 0) { this.round++; this.startRound(false); } }
     if (this.phase === 'end') { this.count -= dt; this.fade = clamp(1 - this.count / 1.2, 0, 1); if (this.count <= 0 && !this.over) { this.over = true; this.onEnd?.(this.result()); } }
 
-    this.updateFP(dt, ctl, camera);
+    this.gear.animate(dt, ctl, camera, this.myState !== 'active');
+    this.hud.weapon(this.gear.hud());
     const alive = [0, 1].map(tm => this.bodies.filter(b => b.team === tm && !b.out).length);
     this.hud.update({
       scores: this.scores, time: this.mode === 'practice' ? this.elapsed : Math.max(0, this.time), alive, round: this.round,
@@ -309,31 +279,16 @@ export class Match {
       mode: this.mode, modeName: this.cfg.name, fieldId: this.map.id, team: this.team,
       win: this.mode === 'practice' ? null : mine === other ? null : mine > other,
       scores: [a, b], duration: this.elapsed,
-      stats: { score: this.me.score, hits: s.hits, outs: s.outs, shots: s.shots, accuracy: s.shots ? Math.round(s.hits / s.shots * 100) : 0, streak: s.best, head: s.headHits, captures: s.captures, targets: s.targets, longest: s.longest, distance: Math.round(this.player.distance) },
+      stats: { score: this.me.score, hits: s.hits, outs: s.outs, shots: s.shots, accuracy: s.shots ? Math.min(100, Math.round(s.hits / s.shots * 100)) : 0, streak: s.best, head: s.headHits, captures: s.captures, targets: s.targets, longest: s.longest, distance: Math.round(this.player.distance) },
       players: this.mode === 'practice' ? [] : players,
     };
-  }
-
-  updateFP(dt, ctl, camera) {
-    const p = this.player, h = this.fpHolder;
-    this.sway.x = damp(this.sway.x, clamp(-ctl.lookX * 0.6, -0.04, 0.04), 8, dt);
-    this.sway.y = damp(this.sway.y, clamp(ctl.lookY * 0.6, -0.04, 0.04), 8, dt);
-    this.recoil = Math.max(0, this.recoil - dt * 9);
-    this.lower = damp(this.lower || 0, this.myState === 'active' && !p.running ? 0 : p.running && this.myState === 'active' ? 0.45 : 1, 9, dt);
-    const a = p.bobAmp * p.bobScale;
-    // 縦長の画面では中央に寄せる
-    const asp = camera.aspect;
-    const squeeze = clamp((asp - 0.45) / 1.0, 0, 1);
-    h.position.set((squeeze - 1) * 0.085 + Math.cos(p.bob) * 0.006 * a + this.sway.x, Math.abs(Math.sin(p.bob)) * 0.008 * a + this.sway.y - this.lower * 0.13, this.recoil * 0.018);
-    h.rotation.set(this.recoil * 0.035 - this.lower * 0.35, this.lower * 0.45 + this.sway.x * 0.8, 0);
   }
 
   dispose() {
     for (const b of this.bots) b.dispose();
     this.pellets.dispose();
-    this.fp.dispose(); this.fpHolder.removeFromParent();
+    this.gear.dispose();
     this.group.traverse(o => { if (o.geometry && !o.geometry.userData.keep && !o.isSkinnedMesh) o.geometry.dispose(); });
     this.group.removeFromParent();
   }
 }
-export { MARKER_TIP };

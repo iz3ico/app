@@ -160,7 +160,7 @@ export async function build(ctx) {
   const barrelMeshes = []; barrelsS.traverse(o => { if (o.isMesh && /barrel0/.test(o.name)) barrelMeshes.push(o); });
   const crateMeshes = []; crateS.traverse(o => { if (o.isMesh) crateMeshes.push(o); });
   const barrel = (x, z, k) => {
-    const o = barrelMeshes[k % barrelMeshes.length], g = o.geometry.clone(); g.computeBoundingBox();
+    const o = barrelMeshes[k % barrelMeshes.length], g = o.geometry.clone(); g.userData = {}; g.computeBoundingBox();
     const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -g.boundingBox.min.y, -c.z);
     const m = new THREE.Mesh(g, o.material); m.position.set(x, H(x, z) - 0.02, z); m.rotation.y = k; m.castShadow = m.receiveShadow = true; root.add(m);
     world.cyl(x, z, 0.38, H(x, z) - 0.5, H(x, z) + 0.92);

@@ -4,7 +4,7 @@ import { clamp } from './util.js';
 export class Input {
   constructor(el) {
     this.el = el; this.keys = new Set(); this.pressed = new Set();
-    this.lookX = 0; this.lookY = 0; this.fire = false; this.stick = { x: 0, y: 0 };
+    this.lookX = 0; this.lookY = 0; this.fire = false; this.firePulse = false; this.zoomHold = false; this.wheel = 0; this.stick = { x: 0, y: 0 };
     this.touchMode = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
     this.enabled = false; this.sens = 1; this.invertY = false; this.locked = false; this.drag = false;
     this.onPadStart = null; this.onLockLost = null;
@@ -15,13 +15,16 @@ export class Input {
       this.keys.add(e.code);
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.fire = false; });
+    addEventListener('blur', () => { this.keys.clear(); this.fire = false; this.zoomHold = false; });
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('wheel', e => { if (this.enabled && Math.abs(e.deltaY) > 2) this.wheel = Math.sign(e.deltaY); }, { passive: true });
     el.addEventListener('mousedown', e => {
       if (!this.enabled || this.touchMode) return;
       if (!this.locked) { this.lock(); this.drag = true; return; }
-      if (e.button === 0) this.fire = true;
+      if (e.button === 0) { this.fire = true; this.firePulse = true; }
+      if (e.button === 2) this.zoomHold = true;
     });
-    addEventListener('mouseup', e => { if (e.button === 0) { this.fire = false; this.drag = false; } });
+    addEventListener('mouseup', e => { if (e.button === 0) { this.fire = false; this.drag = false; } if (e.button === 2) this.zoomHold = false; });
     addEventListener('mousemove', e => {
       if (!this.enabled) return;
       if (this.locked || this.drag) {
@@ -49,10 +52,13 @@ export class Input {
         const btn = t.target.closest?.('[data-btn]');
         if (btn) {
           const b = btn.dataset.btn;
-          if (b === 'fire') { this.fire = true; looks.set(t.identifier, { x: t.clientX, y: t.clientY, fire: true }); }
+          if (b === 'fire') { this.fire = true; this.firePulse = true; looks.set(t.identifier, { x: t.clientX, y: t.clientY, fire: true }); }
           else if (b === 'crouch') this.pressed.add('KeyC');
           else if (b === 'jump') this.pressed.add('Space');
           else if (b === 'use') this.pressed.add('KeyE');
+          else if (b === 'swap') this.pressed.add('KeyQ');
+          else if (b === 'recharge') this.pressed.add('KeyR');
+          else if (b === 'zoom') this.pressed.add('KeyZ');
           else if (b === 'run') { this.runToggle = !this.runToggle; btn.classList.toggle('on', this.runToggle); }
           continue;
         }
@@ -88,7 +94,7 @@ export class Input {
     const opt = { passive: false };
     ui.addEventListener('touchstart', start, opt); ui.addEventListener('touchmove', move, opt);
     ui.addEventListener('touchend', end, opt); ui.addEventListener('touchcancel', end, opt);
-    this.releaseAll = () => { moveId = null; looks.clear(); this.stick.x = this.stick.y = 0; knob.style.transform = ''; base.classList.remove('on'); this.fire = false; this.keys.clear(); };
+    this.releaseAll = () => { moveId = null; looks.clear(); this.stick.x = this.stick.y = 0; knob.style.transform = ''; base.classList.remove('on'); this.fire = false; this.firePulse = false; this.zoomHold = false; this.wheel = 0; this.keys.clear(); };
     // ダブルタップ拡大を防ぐ
     document.addEventListener('dblclick', e => e.preventDefault(), opt);
     document.addEventListener('gesturestart', e => e.preventDefault(), opt);
@@ -106,7 +112,7 @@ export class Input {
     if (k.has('ArrowLeft')) this.lookX -= 2.2 * dt * this.sens;
     run = k.has('ShiftLeft') || k.has('ShiftRight') || !!this.runToggle;
     if (this.stick.x || this.stick.y) { s += this.stick.x; f -= this.stick.y; if (Math.hypot(this.stick.x, this.stick.y) > 0.98 && -this.stick.y > 0.8) run = true; }
-    let fire = this.fire || k.has('KeyF');
+    let fire = this.fire || this.firePulse || k.has('KeyF'), zoom = this.zoomHold; this.firePulse = false;
     const pad = navigator.getGamepads?.()[0];
     if (pad) {
       const dz = v => Math.abs(v) < 0.15 ? 0 : v;
@@ -114,14 +120,16 @@ export class Input {
       this.lookX += dz(pad.axes[2] || 0) * 2.6 * dt * this.sens; this.lookY += dz(pad.axes[3] || 0) * 1.9 * dt * this.sens;
       const b = i => pad.buttons[i]?.pressed;
       if (b(7)) fire = true;
+      if (b(6)) zoom = true;
       if (b(10)) run = true;
       const prev = this.padPrev || [];
       const edge = (i, code) => { if (b(i) && !prev[i]) this.pressed.add(code); };
-      edge(0, 'Space'); edge(1, 'KeyC'); edge(2, 'KeyE'); edge(9, 'Escape');
+      edge(0, 'Space'); edge(1, 'KeyC'); edge(2, 'KeyE'); edge(2, 'KeyR'); edge(3, 'KeyQ'); edge(9, 'Escape');
       this.padPrev = pad.buttons.map(x => x.pressed);
     }
     const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-    const out = { f, s, run, fire, lookX: this.lookX, lookY: this.lookY * (this.invertY ? -1 : 1) };
+    const out = { f, s, run, fire, zoom, wheel: this.wheel, lookX: this.lookX, lookY: this.lookY * (this.invertY ? -1 : 1) };
+    this.wheel = 0;
     this.lookX = this.lookY = 0;
     return out;
   }

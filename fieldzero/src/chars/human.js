@@ -248,11 +248,11 @@ function blobShadow() {
 }
 
 export class Human {
-  constructor(look, { team = -1, marker = false, shadow = true, arms = false } = {}) {
+  constructor(look, { team = -1, marker = false, shadow = true, arms = false, gear = null } = {}) {
     this.look = { ...DEFAULT_LOOK, ...look }; this.team = team; this.armsOnly = arms;
     this.group = new THREE.Group();
     this.phase = Math.random() * 6; this.t = Math.random() * 10; this.speed = 0; this.crouch = 0; this.raise = 0; this.sit = 0; this.pitch = 0;
-    this.hasMarker = marker;
+    this.hasMarker = marker || !!gear; this.gear = gear;
     this.build();
     if (shadow) this.group.add(this.blob = blobShadow());
   }
@@ -278,7 +278,8 @@ export class Human {
     this.l1 = base.rest.thighL.y - base.rest.shinL.y; this.l2 = base.rest.shinL.y - base.rest.footL.y;
     this.height = this.look.sex === 'm' ? 1.74 : 1.63;
     if (this.hasMarker) {
-      this.marker = makeMarker(this.team);
+      this.marker?.userData.dispose?.();
+      this.marker = this.gear ? this.gear() : makeMarker(this.team);
       const chest = this.bones.chest;
       this.marker.position.copy(base.pose.gun).sub(base.rest.chest);
       chest.add(this.marker);
@@ -307,12 +308,33 @@ export class Human {
       this.bones['larm' + s].add(m);
     }
   }
+  // 持つ装備に合わせて手の位置を決める(fore が無ければ片手)
+  holdAt(grip, fore) {
+    const base = this.base.rest, gun = this.base.pose.gun, sL = base.handL.x > 0 ? 1 : -1, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    // 一人称は前腕と手だけを描くので、肩を下げて腕が画面の下から出るようにする
+    const move = { L: V(-sL * 0.15, -0.24, 0.1), R: fore ? V(-sL * 0.02, -0.08, 0) : V(-sL * 0.09, -0.12, 0.02) };
+    const rest = { ...base };
+    this.group.updateWorldMatrix(true, true);
+    const gq = this.group.getWorldQuaternion(new THREE.Quaternion()), gs = this.group.getWorldScale(new THREE.Vector3());
+    for (const s of ['L', 'R']) {
+      const bone = this.bones['uarm' + s]; bone.userData.home ||= bone.position.clone();
+      bone.position.copy(bone.userData.home); bone.updateWorldMatrix(true, false);
+      const to = bone.getWorldPosition(new THREE.Vector3()).add(move[s].clone().multiply(gs).applyQuaternion(gq));
+      bone.position.copy(bone.parent.worldToLocal(to));
+      for (const n of ['uarm', 'larm', 'hand']) rest[n + s] = base[n + s].clone().add(move[s]);
+    }
+    const at = q => gun.clone().add(q);
+    this.custom = { R: solveArm(rest, 'R', at(grip).add(V(-sL * 0.04, 0.02, -0.055)), V(-sL * 0.6, -1, -0.2), V(sL * 0.35, -0.2, 1), V(sL, 0, 0)) };
+    if (fore) this.custom.L = solveArm(rest, 'L', at(fore).add(V(sL * 0.045, -0.035, -0.06)), V(sL * 0.35, -1, -0.1), V(-sL * 0.5, 0.15, 1), V(-sL * 0.3, 1, 0));
+    this.bones.larmL.scale.setScalar(fore ? 1 : 1e-4);
+    this.applyArms(0);
+  }
   setLook(look, team = this.team) { this.look = { ...this.look, ...look }; this.team = team; this.build(); }
 
   applyArms(raise) {
     const p = this.base.pose, b = this.bones;
     for (const s of ['L', 'R']) {
-      let q = this.hasMarker ? p.hold[s] : p.down[s];
+      let q = this.custom?.[s] || (this.hasMarker ? p.hold[s] : p.down[s]);
       if (this.sit) q = p.lap[s];
       b['uarm' + s].quaternion.copy(q.u); b['larm' + s].quaternion.copy(q.l); b['hand' + s].quaternion.copy(q.h);
     }
@@ -356,6 +378,7 @@ export class Human {
   }
   dispose() {
     this.group.removeFromParent();
+    this.marker?.userData.dispose?.();
     this.mesh.geometry.dispose(); this.mesh.skeleton.dispose();
     this.rig.traverse(o => { if (o.userData.ownGeo) o.geometry.dispose(); });
     if (this.blob) { this.blob.geometry.dispose(); this.blob.material.dispose(); }

@@ -32,9 +32,9 @@ export class Pellets {
     this.puff.frustumCulled = false; parent.add(this.puff);
     this.d = new THREE.Object3D();
   }
-  fire(from, dir, team, owner) {
+  fire(from, dir, team, owner, { speed = SPEED, drop = DROP, life = LIFE } = {}) {
     if (this.list.length >= MAX) this.list.shift();
-    this.list.push({ p: from.clone(), v: dir.clone().normalize().multiplyScalar(SPEED), team, owner, t: 0 });
+    this.list.push({ p: from.clone(), v: dir.clone().normalize().multiplyScalar(speed), team, owner, t: 0, drop, life });
   }
   burst(at, back) {
     for (let k = 0; k < 9; k++) {
@@ -48,7 +48,7 @@ export class Pellets {
     const d = new THREE.Vector3(), at = new THREE.Vector3();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const q = this.list[i];
-      q.t += dt; q.v.y -= DROP * dt;
+      q.t += dt; q.v.y -= q.drop * dt;
       const len = q.v.length() * dt; d.copy(q.v).normalize();
       const wall = world.ray(q.p, d, len, true);
       let best = wall, hit = null, head = false;
@@ -65,7 +65,7 @@ export class Pellets {
       if (hit) { at.copy(q.p).addScaledVector(d, best); onHit(hit, q, head, at); this.list.splice(i, 1); continue; }
       if (wall < len - 1e-4) { at.copy(q.p).addScaledVector(d, wall); this.burst(at, q.v); onWall?.(at, q); this.list.splice(i, 1); continue; }
       q.p.addScaledVector(q.v, dt);
-      if (q.t > LIFE || q.p.y < world.height(q.p.x, q.p.z)) { if (q.t <= LIFE) this.burst(q.p, q.v); this.list.splice(i, 1); }
+      if (q.t > q.life || q.p.y < world.height(q.p.x, q.p.z)) { if (q.t <= q.life) this.burst(q.p, q.v); this.list.splice(i, 1); }
     }
     const O = this.d;
     this.list.forEach((q, i) => {

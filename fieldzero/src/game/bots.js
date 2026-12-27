@@ -2,6 +2,11 @@
 import * as THREE from 'three';
 import { Human, randomLook, TEAM } from '../chars/human.js';
 import { angDelta, clamp, damp, rng } from '../core/util.js';
+import { makeItem } from '../gear/models.js';
+import { DEFAULT_LOOKS } from '../gear/catalog.js';
+
+// NPC が持つ長物(見た目のちがいだけ。撃ち方は共通)
+const CARRY = ['rifle', 'classic', 'smg', 'rifle', 'shotgun', 'classic', 'sniper'];
 
 export const LEVELS = {
   easy: { react: [0.75, 1.5], spread: 0.06, rate: 0.34, range: 26 },
@@ -15,7 +20,8 @@ export class Bot {
   constructor(parent, team, index, level, seed) {
     this.r = rng(seed); this.team = team; this.level = LEVELS[level] || LEVELS.normal;
     this.name = NAMES[(index * 5 + team * 3 + seed) % NAMES.length];
-    this.human = new Human(randomLook(seed * 7 + index), { team, marker: true });
+    const carry = CARRY[(index + team * 3) % CARRY.length];
+    this.human = new Human(randomLook(seed * 7 + index), { team, gear: () => makeItem(carry, DEFAULT_LOOKS[carry], { low: true, team: TEAM[team].hex }) });
     parent.add(this.human.group);
     this.pos = this.human.group.position; this.yaw = 0; this.aimPitch = 0;
     this.score = 0; this.hits = 0; this.hitsTaken = 0;
