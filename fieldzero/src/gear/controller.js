@@ -45,7 +45,11 @@ export class Gear {
     if (id === 'knife') it.rotation.set(0.75, Math.PI + 0.55, 0);
     const gun = this.fp.base.pose.gun;
     this.fp.group.position.set(gun.x, -gun.y, gun.z);
-    this.fp.holdAt(P.grip, P.fore);
+    // ナイフは傾けて持つので、手も傾けた後の柄の位置と向きに合わせる
+    if (id === 'knife') {
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiply(it.quaternion);
+      this.fp.holdAt(new THREE.Vector3(0, -0.038, -0.046).applyQuaternion(q), null, new THREE.Vector3(0, 0, 1).applyQuaternion(q));
+    } else this.fp.holdAt(P.grip, P.fore);
     this.zoomOn = false;
     this.flashM.color.set(accentOf(this.loadout.looks[id].accent)).multiplyScalar(2.5);
     this.flash.position.set(-P.tip.x, P.tip.y, -P.tip.z - 0.012);
@@ -221,7 +225,8 @@ export class Gear {
       this.item.userData.mats.glow.emissiveIntensity = 1 + Math.abs(Math.sin(k * 20)) * 4;
     } else if (this.state === 'swing') {
       const k = clamp(this.t / 0.45, 0, 1), s = bell(k), sweep = k < 0.25 ? -k / 0.25 : -1 + (k - 0.25) / 0.3 * 2;
-      ry += clamp(sweep, -1, 1) * 0.85 * s + s * 0.1; rz += s * 1.1; pv.x -= clamp(sweep, -1, 1) * 0.12 * s + 0.04 * s; pv.z -= s * 0.1; pv.y += s * 0.04;
+      // 回しすぎると、描いていない腕の付け根が見えるので、ひねりは小さくして手を前へ運ぶ
+      ry += clamp(sweep, -1, 1) * 0.3 * s + s * 0.08; rz += s * 0.55; pv.x -= clamp(sweep, -1, 1) * 0.085 * s + 0.03 * s; pv.z -= s * 0.13; pv.y += s * 0.03;
     } else if (this.state === 'throw') {
       const k = this.t / 0.75;
       if (k < 0.32) { const q = k / 0.32; rx += q * 0.7; pv.y += q * 0.08; pv.z += q * 0.07; }

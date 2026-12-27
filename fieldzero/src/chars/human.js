@@ -445,7 +445,8 @@ export class Human {
   // 動き回る人物に使う。ground(x, z, y) は足元の高さ
   footwork(ground) { this.legs = new Legs(this); this.legs.ground = ground; }
   // 持つ装備に合わせて手の位置を決める(fore が無ければ片手)
-  holdAt(grip, fore) {
+  // axis を渡すと、その向きの柄を親指側を先にして握る
+  holdAt(grip, fore, axis) {
     const base = this.base.rest, gun = this.base.pose.gun, sL = base.handL.x > 0 ? 1 : -1, V = (x, y, z) => new THREE.Vector3(x, y, z);
     // 一人称は前腕と手だけを描くので、肩を下げて腕が画面の下から出るようにする
     const move = { L: V(-sL * 0.15, -0.24, 0.1), R: fore ? V(-sL * 0.02, -0.08, 0) : V(-sL * 0.09, -0.12, 0.02) };
@@ -460,7 +461,14 @@ export class Human {
       for (const n of ['uarm', 'larm', 'hand']) rest[n + s] = base[n + s].clone().add(move[s]);
     }
     const at = q => gun.clone().add(q);
-    this.custom = { R: solveArm(rest, 'R', at(grip).add(V(-sL * 0.04, 0.02, -0.055)), V(-sL * 0.6, -1, -0.2), V(sL * 0.35, -0.2, 1), V(sL, 0, 0)) };
+    let wrist = V(-sL * 0.04, 0.02, -0.055), fingers = V(sL * 0.35, -0.2, 1), palm = V(sL, 0, 0);
+    if (axis) {
+      const d = axis.clone().normalize();
+      palm.addScaledVector(d, -palm.dot(d)).normalize();
+      fingers = palm.clone().cross(d).multiplyScalar(sL);
+      wrist = palm.clone().multiplyScalar(-0.024).addScaledVector(fingers, -0.074).addScaledVector(d, 0.012);
+    }
+    this.custom = { R: solveArm(rest, 'R', at(grip).add(wrist), V(-sL * 0.6, -1, -0.2), fingers, palm) };
     if (fore) this.custom.L = solveArm(rest, 'L', at(fore).add(V(sL * 0.045, -0.035, -0.06)), V(sL * 0.35, -1, -0.1), V(-sL * 0.5, 0.15, 1), V(-sL * 0.3, 1, 0));
     this.bones.larmL.scale.setScalar(fore ? 1 : 1e-4);
     this.applyArms(0);
