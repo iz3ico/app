@@ -68,8 +68,9 @@ float caustic(vec3 w){
 /* 距離で水の色にとける（遠いほどコントラストが下がる） */
 vec3 fogged(vec3 col, vec3 w){
   vec3 v = w - cameraPosition; float d = length(v);
-  float f = 1. - exp(-max(d - uFogS, 0.) * uFogK);
-  return mix(col, waterColor(v / d), f);
+  float m = max(d - uFogS, 0.) * uFogK;
+  /* 物の色は赤から先に消え、青は遠くまで残る。水の色のかぶりは別の速さで重なる */
+  return col * exp(-m * vec3(1.75, 1.0, .74)) + waterColor(v / d) * (1. - exp(-m));
 }
 `;
 function mat(vs, fs, uniforms = {}, o = {}) {

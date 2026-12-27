@@ -82,6 +82,10 @@ function deformPoint(out, p, a) {
   return out;
 }
 const _v = V3(), _z = V3(0, 0, 1);
+/* 泳ぎの1拍（0〜1）：はじめの2割ですっと縮み、3割で戻り、残りの半分は休んで滑る */
+const beatAt = ph => { const x = ((ph / 6.2831853) % 1 + 1) % 1; return x < .2 ? smooth(0, .2, x) : 1 - smooth(.2, .52, x); };
+/* 進む勢い：縮むとぐっと出て、休むあいだも少しずつ滑る（1拍の平均は約 .89） */
+const thrustAt = ph => { const x = ((ph / 6.2831853) % 1 + 1) % 1; return x < .2 ? .486 + 1.214 * smooth(0, .2, x) : .4 + 1.3 * Math.exp(-(x - .2) * 3.4); };
 class Mendako {
   constructor(def, i) {
     this.def = def; this.i = i; this.col = COLORS[def.c];
@@ -94,7 +98,7 @@ class Mendako {
     this.ph = rand(6.28); this.jig = 0; this.jigPh = rand(6.28); this.squash = 0; this.squashV = 0; this.twist = 0; this.prevYaw = 0;
     this.blinkT = rand(1, 6); this.blink = 0; this.earPh = rand(6.28); this.lod = 0;
     const own = () => ({
-      uArmAmp: { value: .03 }, uArmPh: { value: 0 }, uArmLift: { value: 0 }, uArmOut: { value: 0 }, uArmLen: { value: def.arm }, uTuck: { value: 0 }, uTwist: { value: 0 }, uPulse: { value: 0 },
+      uArmAmp: { value: .03 }, uArmPh: { value: 0 }, uArmLift: { value: 0 }, uArmOut: { value: 0 }, uArmLen: { value: def.arm }, uTuck: { value: 0 }, uTwist: { value: 0 }, uPulse: { value: 0 }, uBeat: { value: V3() },
       uJig: { value: V3() }, uFur: { value: FUR }, uShells: { value: 12 }, uTime2: U.uTime, uSeed: { value: def.size * 37 + i * 3.1 }, uWidth: { value: .0034 }, uHair: { value: 0 }, uFade: { value: 1 },
       uCol: { value: V3(...this.col.col) }, uCreamCol: { value: V3(...this.col.cream) },
     });
@@ -146,8 +150,9 @@ class Mendako {
     this.twist = damp(this.twist, clamp(-dy * .32, -.55, .55), 3, dt);
     const U0 = this.U;
     U0.uArmPh.value = this.ph; U0.uArmAmp.value = a.amp; U0.uArmLift.value = a.lift; U0.uArmOut.value = a.out; U0.uTuck.value = a.tuck; U0.uTwist.value = this.twist;
-    const beat = Math.sin(this.ph + .9);
-    U0.uPulse.value = a.pulse * beat + Math.sin(t * 1.3 + this.i) * .045 * (1 - a.tuck * .6);       // 呼吸のようなふくらみ
+    const breath = Math.sin(t * 1.3 + this.i) * .045 * (1 - a.tuck * .6);       // 呼吸のようなふくらみ
+    U0.uPulse.value = a.pulse * (beatAt(this.ph) * 1.7 - .6) + breath;
+    U0.uBeat.value.set(this.ph % 6.2831853, a.pulse, breath);
     U0.uJig.value.set(this.jig, this.jigPh, this.squash);
     this.EU.uJig.value.set(this.jig * .5, this.jigPh + 1, 0); this.EU.uArmPh.value = this.ph;
 

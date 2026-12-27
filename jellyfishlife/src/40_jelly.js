@@ -63,6 +63,10 @@ function deformPoint(out, p, a) {
   return out;
 }
 const _v = V3(), _z = V3(0, 0, 1), _qi = new THREE.Quaternion(), _tr = V3(), _dn = V3();
+/* 泳ぎの1拍（0〜1）：はじめの2割ですっと縮み、3割で戻り、残りの半分は休んで滑る */
+const beatAt = ph => { const x = ((ph / 6.2831853) % 1 + 1) % 1; return x < .2 ? smooth(0, .2, x) : 1 - smooth(.2, .52, x); };
+/* 進む勢い：縮むとぐっと出て、休むあいだも少しずつ滑る（1拍の平均は約 .89） */
+const thrustAt = ph => { const x = ((ph / 6.2831853) % 1 + 1) % 1; return x < .2 ? .486 + 1.214 * smooth(0, .2, x) : .4 + 1.3 * Math.exp(-(x - .2) * 3.4); };
 class Jelly {
   constructor(def, i) {
     this.def = def; this.i = i; this.col = COLORS[def.c];
@@ -75,7 +79,7 @@ class Jelly {
     this.ph = rand(6.28); this.wavePh = rand(6.28); this.jig = 0; this.jigPh = rand(6.28); this.squash = 0; this.squashV = 0;
     this.blinkT = rand(1, 6); this.blink = 0; this.trail = V3(); this.calm = 1;
     this.U = {
-      uPulse: { value: 0 }, uPh: { value: 0 }, uTuck: { value: 0 }, uWave: { value: 1 }, uFade: { value: 1 }, uSeed: { value: i * 3.17 },
+      uPulse: { value: 0 }, uBeat: { value: V3() }, uPh: { value: 0 }, uTuck: { value: 0 }, uWave: { value: 1 }, uFade: { value: 1 }, uSeed: { value: i * 3.17 },
       uJig: { value: V3() }, uTrail: { value: V3() }, uCol: { value: V3(...this.col.col) },
     };
     const inner = new THREE.Mesh(G.inner, jellyMat(INNER_FRAG, this.U, null, { side: THREE.FrontSide }));
@@ -106,8 +110,9 @@ class Jelly {
     this.jig *= Math.exp(-1.5 * dt); this.jigPh += dt * 13;
     this.squashV += (-this.squash * 90 - this.squashV * 7) * dt; this.squash += this.squashV * dt; this.squash = clamp(this.squash, -.14, .14);
     const U0 = this.U;
-    const beat = Math.sin(this.ph + .5 * Math.sin(this.ph) + .9);            // すっとすぼみ、ゆっくり開く
-    U0.uPulse.value = (a.pulse * beat + Math.sin(t * 1.5 + this.i * 1.3) * .14 * (1 - a.tuck * .7)) * this.calm;
+    const breath = Math.sin(t * 1.5 + this.i * 1.3) * .14 * (1 - a.tuck * .7) * this.calm, amp = a.pulse * this.calm;
+    U0.uPulse.value = amp * (beatAt(this.ph) * 1.7 - .6) + breath;          // 開いた形で休む
+    U0.uBeat.value.set(this.ph % 6.2831853, amp, breath);                    // 口腕は、この拍を遅れて追う
     U0.uPh.value = this.wavePh * 1.6; U0.uWave.value = (.45 + a.amp * 7 + a.flap * .15) * (1 - a.tuck * .75) * this.calm;
     U0.uTuck.value = a.tuck;
     U0.uJig.value.set(this.jig, this.jigPh, this.squash);

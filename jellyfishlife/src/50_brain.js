@@ -203,7 +203,7 @@ Object.assign(Jelly.prototype, {
       _v.subVectors(this.goal, this.pos); const d = _v.length();
       let sp = Math.min(A.speed * (.75 + .25 * this.def.p[0]), d * .7);
       /* 泳ぎは、腕をとじた瞬間にすっと進む */
-      if (this.anim.pulse > .2) sp *= .72 + .55 * Math.max(0, Math.cos(this.ph + .9));
+      if (this.anim.pulse > .2) sp *= thrustAt(this.ph);
       _v.normalize().multiplyScalar(sp);
       this.vel.lerp(_v, 1 - Math.exp(-1.15 * dt));
     } else this.vel.multiplyScalar(Math.exp(-.45 * dt));

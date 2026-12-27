@@ -2,15 +2,18 @@
 const DEFORM = `
 uniform float uArmAmp, uArmPh, uArmLift, uArmOut, uArmLen, uTuck, uTwist, uPulse;
 uniform vec3 uJig;            // x:ゆれの大きさ y:ゆれの位相 z:横につぶれる量
+/* 1拍の形（40番のファイルの beatAt と同じ）。ph を遅らせると、先ほどあとから動く */
+float beatAt(float ph){ float x = fract(ph / 6.2831853); return x < .2 ? smoothstep(0., .2, x) : 1. - smoothstep(.2, .52, x); }
+uniform vec3 uBeat;
 attribute vec3 arm;           // x:腕ごとの重み y:腕の番号 z:腕のあたり全体の重み
 vec3 deform(vec3 q){
-  float w = arm.x, all = arm.z, ph = uArmPh - arm.y * .82;
+  float w = arm.x, all = arm.z, ph = uArmPh - arm.y * .26;      // 腕は膜でつながった1枚のすそとして、ほぼそろって動く
   float r = length(q.xz); vec2 dir = q.xz / max(r, .001);
   q.xz += dir * all * (uArmLen - 1.) * .55;
   /* 泳ぐときは、かさを閉じたり開いたりする */
-  q.xz *= 1. - uPulse * all * .15 + uPulse * smoothstep(.1, .7, q.y) * .045;
-  q.y += uPulse * (smoothstep(-.2, .6, q.y) * .06 - all * .07);
-  /* 腕は一本ずつ少し遅れて動く */
+  float skirt = uBeat.y * (beatAt(uBeat.x - all * .45 - w * .35) * 1.7 - .6) + uBeat.z;      // すその先ほど、あとから
+  q.xz *= 1. - skirt * all * .15 + uPulse * smoothstep(.1, .7, q.y) * .045;
+  q.y += uPulse * (smoothstep(-.2, .6, q.y) * .06) - skirt * all * .07;
   q.y += w * (sin(ph) * uArmAmp + uArmLift) + all * sin(uArmPh - .6) * uArmAmp * .35;
   q.xz += dir * w * (cos(ph) * uArmAmp * .45 + uArmOut);
   /* まわるとき、腕の先があとから追いかける */

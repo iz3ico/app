@@ -91,8 +91,10 @@ attribute vec2 ws;
 varying vec3 vN, vW, vRest, vBody; varying vec2 vS;
 void main(){
   float s = ws.x;
-  float a = uFlap + uAmp * sin(uFlapPh - s * 1.35) * (.35 + .75 * s);
-  float b = uSweep + uAmp * .55 * cos(uFlapPh - s * 1.1) * s;
+  float fp = uFlapPh + .138 * sin(uFlapPh);                 // 振り下ろしが1回の54%
+  float sw = sin(fp - s * .75);
+  float a = uFlap + uAmp * (sw * (.35 + .55 * s) + sw * abs(sw) * s * s * .32);      // 折り返しで先がしなり、途中はまっすぐ
+  float b = uSweep + uAmp * .55 * cos(fp - s * .75) * s;
   float ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
   vec3 q = position, n = normal;
   q.xy = mat2(ca, sa, -sa, ca) * q.xy; n.xy = mat2(ca, sa, -sa, ca) * n.xy;

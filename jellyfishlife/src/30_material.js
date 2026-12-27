@@ -1,7 +1,9 @@
 /* ================= ぷるぷるで透きとおる材質。ふくらみ・ゆれ・口腕のなびきは頂点で ================= */
 const DEFORM = `
 uniform float uPulse, uPh, uTuck, uWave, uFade, uSeed;
-uniform vec3 uJig, uTrail, uCol;     // uJig x:ゆれの大きさ y:位相 z:つぶれ
+uniform vec3 uJig, uTrail, uCol, uBeat;     // uJig x:ゆれの大きさ y:位相 z:つぶれ
+/* 1拍の形（40番のファイルの beatAt と同じ）。ph を遅らせると、先ほどあとから動く */
+float beatAt(float ph){ float x = fract(ph / 6.2831853); return x < .2 ? smoothstep(0., .2, x) : 1. - smoothstep(.2, .52, x); }
 /* かさ：すぼまると下が細くなり、上に伸びる */
 vec3 bell(vec3 q){
   float low = smoothstep(.55, -.50, q.y);
@@ -15,9 +17,10 @@ vec3 bell(vec3 q){
 }
 /* 口腕と触手：根もとはかさについて動き、先はあとから追いかける */
 vec3 limb(vec3 q, float t, float ph){
-  q.xz *= 1. - uPulse * .14 * (1. - t * .6);
-  q.y *= 1. + uPulse * .085 * (1. - t);
-  q.y += uPulse * .11 * t;
+  float pl = uBeat.y * (beatAt(uBeat.x - t * 1.5) * 1.7 - .6) + uBeat.z;      // 先ほど、時刻が遅れる
+  q.xz *= 1. - pl * .14 * (1. - t * .6);
+  q.y *= 1. + pl * .085 * (1. - t);
+  q.y += pl * .11 * t;
   float a = uWave * t;
   q.x += sin(uPh - t * 4.6 + ph) * .150 * a;
   q.z += cos(uPh * .83 - t * 3.9 + ph * 1.7) * .115 * a;
