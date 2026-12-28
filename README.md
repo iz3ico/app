@@ -96,3 +96,4 @@
 | `sakuralovestory/` | SAKURA LOVE STORY（君と過ごす最後の春）— 六人との恋の物語を読み進める恋愛ノベルゲーム。縦画面。`sakuralovestory/src/` を `build.py` で 1 ファイルにまとめる |
 | `bbcleanup/` | BB CLEANUP（倉庫のBB弾そうじ）— 倉庫のBB弾を集めて売り、道具を育てて100%きれいにする一人称3Dゲーム。`bbcleanup/src/` を `npm run build` で 1 ファイルにまとめる |
 | `beatshot/` | BEATSHOT — NEON PULSE CITY。音楽のビートに合わせて的を撃つ 3D リズム FPS。オリジナル5曲・5ステージ・難易度3段階。曲と効果音はコードで合成（外部の音源・画像なし、three.js は MIT）。`beatshot/src/` を `npm run build` で 1 ファイルにまとめる |
+| `crystalabyss/` | CRYSTAL ABYSS — THE WORLD BENEATH THE EARTH。透きとおる巨大な結晶、地底湖、滝、光る花の地下洞窟を一人称で歩いて巡る 3D 探索。六つのエリア、大聖堂の大結晶の根元まで登れる道、画質 3 段階、PC とスマホ対応。Three.js（CDN）、形・質感はコードで生成、BGM は `bgm.mp3`。`crystalabyss/src/` を `build.sh` で単一 HTML に結合 |
