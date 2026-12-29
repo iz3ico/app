@@ -8,11 +8,12 @@ export const U = {
   uMain: { value: new THREE.Vector3(1, .2, .6) }, uPen: { value: new THREE.Vector3(1, .2, .6) }, uDeep: { value: new THREE.Vector3(.1, .08, .3) }, uWhite: { value: new THREE.Vector3(.80, .84, 1) },
   uSpP: { value: v4(NS) }, uSpD: { value: v4(NS) }, uSpC: { value: v3(NS) },
   uKey: { value: 0 }, uKeyP: { value: new THREE.Vector3(0, 15.5, -25) },
-  uClip: { value: 0 }, uPx: { value: .001 }, uLed: { value: 0 },
+  uClip: { value: 0 }, uMe: { value: new THREE.Vector4(0, 0, 0, 0) }, uNear: { value: new THREE.Vector3(0, 0, 0) }, uPx: { value: .001 }, uLed: { value: 0 },
 };
 export const COMMON = /* glsl */`
 precision highp float;
 uniform float uT,uBeat,uShow,uMotion,uLit,uKey,uClip,uPx,uLed,uWave;
+uniform vec4 uMe; uniform vec3 uNear;
 uniform vec3 uMain,uPen,uDeep,uWhite,uKeyP;
 uniform vec4 uSpP[${NS}],uSpD[${NS}]; uniform vec3 uSpC[${NS}];
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
@@ -58,7 +59,7 @@ vec3 envAt(vec3 r,float ro){float s=mix(.05,.5,ro);
 `;
 // 人の動き。6つの型を人ごとに選び、時間で入れかえる。腕・体・ペンライトが同じ関数を読む
 export const POSE = /* glsl */`
-struct Pose{vec3 hR,dR,hL,dL;float sway,hop,two,on;};
+struct Pose{vec3 hR,dR,hL,dL;float sway,hop,two,on,ex;};
 void pat(int k,float b,float g,vec4 s,out vec3 hR,out vec3 dR,out vec3 hL,out vec3 dL){
   float w=sin(3.14159*b),w2=cos(3.14159*b);
   hL=vec3(-.17,.95,.13);dL=normalize(vec3(-.1,.2,1.));
@@ -89,6 +90,14 @@ Pose pose(vec3 ip,vec4 s){Pose P;
   float wv=exp(-pow((ang-uWave)*3.2,2.));                         // ときどき会場をわたる波
   P.hR=mix(P.hR,vec3(.2,1.93,.03),wv);P.hL=mix(P.hL,vec3(-.2,1.93,.03),wv);P.dR=normalize(mix(P.dR,vec3(.1,1.,0.),wv));
   P.sway=sin(3.14159*b)*.045*m*g;P.hop=(.5+.5*sin(6.28318*b))*.03*m*step(.5,s.y);
+  // 目の前に来た時: 手を伸ばす・両手を振る・ほおに手をあてて叫ぶ
+  float md=length(ip.xz-uMe.xz),er=3.4+1.8*s.x;P.ex=ip.y<-1.?uMe.w*smoothstep(er,er-1.3,md):0.;
+  if(P.ex>0.){float q=uT*(6.+4.*s.z)+s.y*20.,j=sin(q),ty=fract(s.x*7.3+s.w*3.1);vec3 A,B,C,D;float hp=1.;
+    if(ty<.42){A=vec3(.20+.15*j,1.86,.14);B=normalize(vec3(.55*j+.1,1.,.1));C=vec3(-.09+.03*j,1.52+.03*j,.50);D=normalize(vec3(-.1,.8,.6));}
+    else if(ty<.74){A=vec3(.24+.07*j,1.83+.05*cos(q),.12);B=normalize(vec3(.25+.4*j,1.,.1));C=vec3(-.24+.07*j,1.83+.05*cos(q),.12);D=normalize(vec3(-.25+.4*j,1.,.1));hp=1.4;}
+    else{A=vec3(.125,1.55+.012*j,.115);B=normalize(vec3(.35,1.,.12));C=vec3(-.115,1.55+.012*j,.115);D=normalize(vec3(-.35,1.,.12));hp=.5;}
+    float x=P.ex;P.hR=mix(P.hR,A,x);P.dR=normalize(mix(P.dR,B,x));P.hL=mix(P.hL,C,x);P.dL=normalize(mix(P.dL,D,x));P.hop+=x*hp*pow(abs(sin(q*.5)),1.4)*.075;P.sway=mix(P.sway,.03*j,x);}
+  P.hL.z=max(P.hL.z,.29*(1.-smoothstep(1.42,1.62,P.hL.y))*(1.-smoothstep(.14,.32,abs(P.hL.x))));P.hR.z=max(P.hR.z,.29*(1.-smoothstep(1.42,1.62,P.hR.y))*(1.-smoothstep(.14,.32,abs(P.hR.x))));  // 手が胴に埋まらないように
   float far=clamp((length(ip.xz)-10.)/125.,0.,1.);                // 遠い席から順に灯る
   float t0=(1.-far)*.62+s.x*.30+s.y*.06;float x=clamp((uShow-t0)/.03,0.,1.);
   P.on=x*(x<1.?step(.35,fract(x*3.7+s.z)):1.);

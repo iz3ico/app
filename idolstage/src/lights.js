@@ -100,7 +100,7 @@ const PROG = [
   // 2 交差
   { f: .85, r: .65, b: .7, g: .8, p: .6, key: .9, aim: (l, t) => { const w = Math.sin(t * .28); return l.k === 'f' ? [-l.i * 5 + w * 9, 2, -44 - Math.abs(l.i) * 4] : l.k === 'r' ? [-l.i * 5 + w * 8, 0, -46] : l.k === 'b' ? [-l.i * 9 + w * 14, 17, -108] : l.k === 'g' ? GA(l, t) : [-l.s * (30 + w * 10), 25, -86]; } },
   // 3 あなたへ集まる
-  { f: 1.15, r: .45, b: .55, g: .55, p: .5, key: 1.3, aim: (l, t) => l.k === 'f' ? [l.i * .95 + Math.sin(t * .3 + l.i) * .8, 0, -5.4 + Math.cos(t * .27 + l.i) * .8] : l.k === 'r' ? [l.i * 5, 0, -26 + Math.sin(t * .2 + l.i) * 8] : l.k === 'b' ? [l.i * 11, 27, -110] : l.k === 'g' ? GA(l, t) : [l.s * 18, 22, -90] },
+  { f: 1.15, r: .45, b: .55, g: .55, p: .5, key: 1.3, aim: (l, t) => l.k === 'f' ? [U.uMe.value.x + l.i * .95 + Math.sin(t * .3 + l.i) * .8, U.uMe.value.y, U.uMe.value.z - 5.4 + Math.cos(t * .27 + l.i) * .8] : l.k === 'r' ? [l.i * 5, 0, -26 + Math.sin(t * .2 + l.i) * 8] : l.k === 'b' ? [l.i * 11, 27, -110] : l.k === 'g' ? GA(l, t) : [l.s * 18, 22, -90] },
   // 4 光の海だけ(照明を落とす)
   { f: .16, r: .22, b: .24, g: .12, p: .15, key: .28, aim: (l, t) => l.k === 'b' ? [l.i * 15 + Math.sin(t * .1 + l.i) * 9, 23, -108] : l.k === 'g' ? GA(l, t) : l.k === 'p' ? [l.s * 20, 20, -90] : [l.i * 8, 0, -50 + Math.sin(t * .12 + l.i) * 10] },
   // 5 白い光

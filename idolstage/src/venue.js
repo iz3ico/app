@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, mat, PBR } from './glsl.js';
 import { Geo, lerp, rng } from './geo.js';
+import { RUN, frontZ } from './walk.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // 客席の外形(角の丸い楕円)。ステージの後ろは開ける
@@ -53,7 +54,21 @@ export function buildVenue() {
   for (const [off, y] of [[20.2, 9.6], [31.2, 21.6], [45.2, 35.6]]) for (let i = 0; i < 34; i++) { const t = (i + .5) / 34 * Math.PI * 2, p = bowl(t, off); if (open(p)) continue;
     const q = bowl(t + .004, off); g.box({ c: [1, 1, 1], e: -.5 }, p.x, y, p.z, .1, .22, .8, 0, Math.atan2(q.x - p.x, q.z - p.z), 0); }
   // 柵(アリーナ最前)
-  for (let x = -26; x <= 26; x += 1.3) { g.box(STEEL, x, -1.55, -11.2, 1.26, .05, .05); g.box(STEEL, x, -1.85, -11.2, .05, .7, .05); g.box(BLACK, x, -1.85, -11.22, 1.2, .5, .02); }
+  const fence = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.3)), ry = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.box(STEEL, (a[0] + b[0]) / 2, -1.22, (a[1] + b[1]) / 2, L, .05, .05, 0, ry, 0); g.box(BLACK, (a[0] + b[0]) / 2, -1.72, (a[1] + b[1]) / 2, L, .84, .02, 0, ry, 0);
+    for (let i = 0; i <= n; i++) g.box(STEEL, lerp(a[0], b[0], i / n), -1.7, lerp(a[1], b[1], i / n), .05, .96, .05, 0, ry, 0); };
+  const fo = x => [x, frontZ(x) - .9 * (Math.abs(x) > 8.5 ? 1.1 : 1)], fw = RUN.w + .27, fr = RUN.r + .34;
+  for (const s of [-1, 1]) { fence(fo(s * fw), fo(s * 8.5)); fence(fo(s * 8.52), fo(s * 22)); fence(fo(s * fw), [s * fw, RUN.cz + Math.sqrt(fr * fr - fw * fw)]); }
+  { const a0 = Math.asin(fw / fr), n = 14; for (let i = 0; i < n; i++) { const p = k => { const a = lerp(a0, Math.PI * 2 - a0, k / n); return [Math.sin(a) * fr, RUN.cz + Math.cos(a) * fr]; }; fence(p(i), p(i + 1)); } }
+  // 花道(なだらかに下りる)とセンターステージ
+  { const DK = { c: [.17, .17, .19], r: .10, m: .95 }, w = RUN.w, y = RUN.y, ze = RUN.cz + 2.6, tilt = Math.atan2(-y, RUN.z0 - RUN.z1), ln = Math.hypot(y, RUN.z0 - RUN.z1), zm = (RUN.z0 + RUN.z1) / 2;
+    g.quad(DK, V(-w, 0, RUN.z0), V(w, 0, RUN.z0), V(w, y, RUN.z1), V(-w, y, RUN.z1)); g.quad(DK, V(-w, y, RUN.z1), V(w, y, RUN.z1), V(w, y, ze), V(-w, y, ze));
+    for (const s of [-1, 1]) { g.quad(BLACK, V(s * w, 0, RUN.z0), V(s * w, y, RUN.z1), V(s * w, -2.2, RUN.z1), V(s * w, -2.2, RUN.z0)); g.quad(BLACK, V(s * w, y, RUN.z1), V(s * w, y, ze), V(s * w, -2.2, ze), V(s * w, -2.2, RUN.z1));
+      const x = s * (w - .07); g.box(GLOW, x, y / 2 + .012, zm, .045, .016, ln, -tilt, 0, 0); g.box(GLOW, x, y + .010, (RUN.z1 + ze) / 2, .045, .016, RUN.z1 - ze); g.box(CHROME, s * w, y / 2, zm, .05, .05, ln, -tilt, 0, 0); g.box(CHROME, s * w, y, (RUN.z1 + ze) / 2, .05, .05, RUN.z1 - ze); g.box({ c: [1, 1, 1], e: 1.2 }, s * (w + .012), -1.75, (RUN.z0 + ze) / 2, .01, .05, RUN.z0 - ze); }
+    const SO = { c: [1, 1, 1], e: .75 }; for (let z = RUN.z1 - 1; z > ze + 1; z -= 1.6) for (const s of [-1, 1]) g.box(SO, s * .30, y + .006, z, .022, .008, .92, 0, s * .82, 0);
+    g.add(new THREE.CylinderGeometry(RUN.r, RUN.r, 1.1, 64), DK, 0, -1.652, RUN.cz); g.add(new THREE.TorusGeometry(RUN.r, .03, 6, 72), CHROME, 0, y, RUN.cz, Math.PI / 2);
+    for (const [r, t, e] of [[RUN.r - .1, .024, 2.2], [2.15, .013, 1], [2.02, .007, .8]]) g.add(new THREE.TorusGeometry(r, t, 6, 72), { c: [1, 1, 1], e }, 0, y - .002, RUN.cz, Math.PI / 2);
+    for (let i = 0; i < 5; i++) { const p = k => { const a = k * Math.PI * .8; return V(Math.sin(a) * 1.9, y + .002, RUN.cz + Math.cos(a) * 1.9); }; g.bar({ c: [1, 1, 1], e: 1 }, p(i), p(i + 1), .011); }
+    g.add(new THREE.TorusGeometry(RUN.r + .012, .02, 6, 72), { c: [1, 1, 1], e: 1.2 }, 0, -1.75, RUN.cz, Math.PI / 2); }
   g.box({ c: [.03, .03, .035], r: .9 }, 0, ARENA_Y - .05, -44, 100, .1, 110);
 
   // --- ステージ(黒い舞台の縁、段、側面) ---

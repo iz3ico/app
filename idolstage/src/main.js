@@ -6,6 +6,7 @@ import { makeLamps, buildFixtures, buildBeams, buildGlare, Show } from './lights
 import { Post, mirror, shadow } from './post.js';
 import { Sound } from './audio.js';
 import { clamp, lerp } from './geo.js';
+import { Walk } from './walk.js';
 
 const DEV = location.hash.includes('dev'), BPM = 88, $ = s => document.querySelector(s);
 const COLORS = [['赤', '#ff1c38'], ['ピンク', '#ff4db4'], ['水色', '#45cfff'], ['青', '#1c56ff'], ['紫', '#9638ff'], ['黄色', '#ffd01c'], ['オレンジ', '#ff7414'], ['緑', '#1cdc6e'], ['白', '#f5f7ff']];
@@ -14,14 +15,14 @@ const FONT = 'Italiana', canvas = $('#view');
 document.body.insertAdjacentHTML('beforeend', `
 <div id="title"><div class="logo"><svg viewBox="-60 -44 120 84" aria-hidden="true"><path d="M-38 26-46-10-22 8 0-30 22 8 46-10 38 26ZM-36 34H36"/><circle cx="-46" cy="-16" r="4"/><circle cx="0" cy="-37" r="4.5"/><circle cx="46" cy="-16" r="4"/></svg><h1>IDOL STAGE</h1><p>YOUR COLOR, YOUR STAGE.</p></div>
 <div class="ask"><h2>あなたの担当カラーは？</h2><div class="pal" role="radiogroup" aria-label="担当カラー"></div><div class="nm" aria-live="polite"></div><button class="enter">この色でステージへ</button></div></div>
-<div id="hud"><button id="snd" aria-label="音"></button><button id="back">色を選び直す</button></div><div id="veil"></div>`);
+<div id="hud"><button id="snd" aria-label="音"></button><button id="back">色を選び直す</button></div><div id="stick"><i></i></div><div id="hint"></div><div id="veil"></div>`);
 
 function fail(t) { document.body.innerHTML = `<div class="msg">${t}</div>`; }
 let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: DEV }); } catch (e) { fail('このブラウザでは3D表示(WebGL2)が使えません。別のブラウザで開いてください。'); throw e; }
 renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(0, 1); renderer.info.autoReset = false;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('描画が途切れました。<br><button onclick="location.reload()">もう一度ひらく</button>'); });
 const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900, force = /q=(low|high)/.exec(location.hash)?.[1], lite = force ? force === 'low' : phone;
-const Q = lite ? { pitch: .60, near: -16.5, nearX: 7, arm: -34, seg: 9, steps: 7, half: 2, samples: 2, cap: 1.5, mir: .33, ao: false } : { pitch: .50, near: -22.5, nearX: 11, arm: -52, seg: 14, steps: 12, half: 2, samples: 4, cap: 2, mir: .5, ao: true };
+const Q = lite ? { pitch: .60, r3d: 9.5, rHi: 3.9, arm: -34, seg: 9, steps: 7, half: 2, samples: 2, cap: 1.5, mir: .33, ao: false } : { pitch: .50, r3d: 16, rHi: 5.4, arm: -52, seg: 11, steps: 12, half: 2, samples: 4, cap: 2, mir: .5, ao: true };
 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .1, 420); let post, refl, beams, glare, fix, show, venue, crowd, dirty = true, scale = 1;
 const sound = new Sound();
@@ -47,16 +48,26 @@ function resize() { const pr = Math.min(devicePixelRatio || 1, Q.cap) * scale, k
   renderer.setSize(w, h, false); post.setSize(w, h, Q.samples, Q.half); refl.setSize(w, h); const a = camera.aspect = innerWidth / innerHeight; camera.fov = a >= 1.5 ? 56 : a >= 1 ? 62 : lerp(76, 64, clamp((a - .45) / .55, 0, 1)); camera.updateProjectionMatrix(); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / h; }
 addEventListener('resize', () => { dirty = true; });
 
-// 視点は舞台の中央に固定。ドラッグで見回せて、放すと客席の正面へ戻る
-const look = { y: 0, p: 0, ty: 0, tp: 0, idle: 9, id: null, x: 0, yy: 0 }; let playing = false, dev = null;
-canvas.addEventListener('pointerdown', e => { if (!playing) return; look.id = e.pointerId; look.x = e.clientX; look.yy = e.clientY; canvas.setPointerCapture?.(e.pointerId); wake(); });
-canvas.addEventListener('pointermove', e => { if (playing) wake(); if (look.id !== e.pointerId) return; const k = .0032 * (camera.fov / 58); look.ty += (e.clientX - look.x) * k; look.tp = clamp(look.tp + (e.clientY - look.yy) * k, -.45, .95); look.x = e.clientX; look.yy = e.clientY; look.idle = 0; });
-for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { look.id = null; });
+// 視点: 左下の指かキーで歩き、ほかのドラッグで見回す。歩き出すまでは、放すと客席の正面へ戻る
+const look = { y: 0, p: 0, ty: 0, tp: 0, idle: 9, id: null, x: 0, yy: 0 }; let playing = false, dev = null; const me = new Walk(canvas, $('#stick')); let seen = 0, base = .07;
+canvas.addEventListener('pointerdown', e => { if (!playing) return; if (me.begin(e)) { canvas.setPointerCapture?.(e.pointerId); return; } if (look.id !== null) return; look.id = e.pointerId; look.x = e.clientX; look.yy = e.clientY; canvas.setPointerCapture?.(e.pointerId); wake(); });
+canvas.addEventListener('pointermove', e => { if (me.move(e)) return; if (playing) wake(); if (look.id !== e.pointerId) return; const k = (e.pointerType === 'mouse' ? .0032 : .0048) * (camera.fov / 58); look.ty += (e.clientX - look.x) * k; look.tp = clamp(look.tp + (e.clientY - look.yy) * k, -.8, .95); look.x = e.clientX; look.yy = e.clientY; look.idle = 0; });
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { me.end(e); if (look.id === e.pointerId) look.id = null; });
 let hudT = 0; const wake = () => { hudT = 4; document.body.classList.add('wake'); };
-function view(dt) { look.idle += look.id === null ? dt : 0; if (look.idle > 4) { const k = 1 - Math.exp(-dt * .7); look.ty = Math.atan2(Math.sin(look.ty), Math.cos(look.ty)); look.y = Math.atan2(Math.sin(look.y - look.ty), Math.cos(look.y - look.ty)) + look.ty; look.ty -= look.ty * k; look.tp -= look.tp * k; }
-  const e = 1 - Math.exp(-dt * 9); look.y += (look.ty - look.y) * e; look.p += (look.tp - look.p) * e; const t = U.uT.value, br = Math.sin(t * 1.35) * .004;
-  camera.position.set(Math.sin(t * .31) * .018, 1.58 + br, Math.sin(t * .23) * .012); camera.rotation.set((camera.aspect < 1 ? .055 : .075) + look.p + Math.sin(t * .27) * .0018, look.y + Math.sin(t * .19) * .0026, Math.sin(t * .17) * .0010, 'YXZ');
-  if (dev) { camera.position.set(...dev.p); camera.up.set(0, 1, 0); camera.lookAt(...dev.l); } camera.updateMatrixWorld(); }
+function view(dt) { look.idle += look.id === null ? dt : 0; if (look.idle > 4 && me.dist < .3) { const k = 1 - Math.exp(-dt * .7); look.ty = Math.atan2(Math.sin(look.ty), Math.cos(look.ty)); look.y = Math.atan2(Math.sin(look.y - look.ty), Math.cos(look.y - look.ty)) + look.ty; look.ty -= look.ty * k; look.tp -= look.tp * k; }
+  const e = 1 - Math.exp(-dt * 9); look.y += (look.ty - look.y) * e; look.p += (look.tp - look.p) * e; me.on = playing && show.t > 9; me.update(dt, look.y); const t = U.uT.value, fl = me.y, sp = Math.hypot(me.vx, me.vz), bob = Math.sin(me.dist * 4.3) * .016 * Math.min(1, sp / 1.6);
+  // 花道や舞台の縁では、ファンの顔が見えるように少し見下ろす
+  const b0 = camera.aspect < 1 ? .055 : .075, bt = lerp(b0, -.17, clamp(Math.max(-fl / .9, (-me.z - 4.6) / 1.8), 0, 1)); base += (bt - base) * (1 - Math.exp(-dt * 1.8)); U.uMe.value.set(me.x, fl, me.z, playing ? clamp((show.t - 9) / 3, 0, 1) : 0);
+  const br = Math.sin(t * 1.35) * .004;
+  camera.position.set(me.x + Math.sin(t * .31) * .018, fl + 1.58 + br + bob, me.z + Math.sin(t * .23) * .012); camera.rotation.set(base + look.p + Math.sin(t * .27) * .0018, look.y + Math.sin(t * .19) * .0026, Math.sin(t * .17) * .0010, 'YXZ');
+  if (dev) { camera.position.set(...dev.p); camera.up.set(0, 1, 0); camera.lookAt(...dev.l); } camera.updateMatrixWorld(); crowd.update(camera.position.x, camera.position.z, look.y, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)); fans(dt); hint(); }
+// 近づいたファンが叫ぶ。同時に鳴りすぎないよう、少しずつずらす
+let scan = 0, gate = 0, heat = 0; const cry = new WeakMap();
+function fans(dt) { gate -= dt; if (U.uMe.value.w < .5) { heat = sound.heat = 0; return; } if ((scan -= dt) > 0) return; scan = .07; const T = U.uT.value; let n = 0; const L = crowd.around, c = Math.cos(look.y), s = Math.sin(look.y), o = Math.random() * L.length | 0;
+  for (let i = 0; i < L.length; i++) { const f = L[(i + o) % L.length], dx = f[0] - me.x, dz = f[2] - me.z, d = Math.hypot(dx, dz), r0 = 3.4 + 1.8 * f[3]; if (d > r0 - .5) { if (d > r0 + .4) { const q = cry.get(f); if (q) q.near = false; } continue; } n++;
+    let q = cry.get(f); if (!q) cry.set(f, q = { t: -99, near: false }); if (gate > 0 || T < q.t) continue; const first = !q.near; if (!first && Math.random() > .05) continue; q.near = true; q.t = T + 3.5 + Math.random() * 6; gate = first ? .05 + Math.random() * .16 : .25 + Math.random() * .5; seen++; sound.scream((dx * c - dz * s) / Math.max(d, .5), d, f); }
+  heat += (Math.min(1, n / 14) - heat) * .12; sound.heat = heat; }
+let hs = 0; function hint() { const h = $('#hint'), w = playing && show.t > 13.5 && me.dist < 1.5 ? 1 : 0; if (w === hs) return; hs = w; if (w) h.textContent = me.touch ? '左下を指でなぞると歩けます。花道を進んで、ファンの近くへ' : 'W A S D か矢印キーで歩く。ドラッグで見回す。花道を進んで、ファンの近くへ'; h.classList.toggle('on', !!w); document.body.classList.toggle('walk', playing && show.t > 9); }
 
 function step(dt, draw = true) {
   U.uT.value += dt; U.uBeat.value = U.uT.value * BPM / 60; if (cur.k < 1) { cur.k = Math.min(1, cur.k + dt * 2.2); apply(cur.k * cur.k * (3 - 2 * cur.k)); }
@@ -70,8 +81,8 @@ function loop(now) { requestAnimationFrame(loop); if (manual) return; const raw 
   step(dt); }
 
 const veil = $('#veil');
-$('.enter').onclick = () => { if (playing) return; playing = true; sound.start(BPM, () => U.uBeat.value); sndLabel(); document.body.classList.add('play'); veil.classList.add('on'); setTimeout(() => { show.start(); look.ty = look.tp = 0; look.idle = 9; veil.classList.remove('on'); wake(); }, 1100); };
-$('#back').onclick = () => { playing = false; document.body.classList.remove('play', 'wake'); show.t = -1; look.ty = look.tp = 0; look.idle = 9; };
+$('.enter').onclick = () => { if (playing) return; playing = true; sound.start(BPM, () => U.uBeat.value); sndLabel(); document.body.classList.add('play'); veil.classList.add('on'); setTimeout(() => { me.reset(); show.start(); look.ty = look.tp = 0; look.idle = 9; veil.classList.remove('on'); wake(); }, 1100); };
+$('#back').onclick = () => { playing = false; me.reset(); hs = 0; $('#hint').classList.remove('on'); document.body.classList.remove('play', 'wake', 'walk'); show.t = -1; look.ty = look.tp = 0; look.idle = 9; };
 const sndLabel = () => { $('#snd').textContent = sound.on ? '音 あり' : '音 なし'; }; $('#snd').onclick = () => { sound.toggle(); sndLabel(); wake(); };
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
 
@@ -82,6 +93,6 @@ document.addEventListener('gesturestart', e => e.preventDefault()); document.add
   scene.add(buildFloor(refl, sh), buildLed(FONT), dust()); crowd = buildCrowd(renderer, Q); scene.add(crowd.group);
   fix = buildFixtures(L); scene.add(fix.group); beams = buildBeams(L, Q.steps); glare = buildGlare(L); scene.add(glare.mesh); show = new Show(L);
   for (let i = 0; i < 40; i++) step(.1, false); step(.016); document.body.classList.add('ready');
-  if (DEV) window.__dev = { U, show, look, sound, setColor, scene, crowd, renderer, post, stop() { manual = true; }, run() { manual = false; }, cam(p, l) { dev = p ? { p, l } : null; }, res(s) { scale = s; dirty = true; }, async jump(t) { manual = true; if (show.t < 0) { playing = true; document.body.classList.add('play'); show.start(); } while (show.t < t) step(1 / 20, false); step(1 / 60); }, prog(i) { show.pi = i; show.pt = 0; for (let k = 0; k < 160; k++) { show.pt = 0; step(1 / 20, false); } step(1 / 60); }, step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt, i === n - 1); }, info: () => ({ total: crowd.total, near: crowd.near, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, n: step.n, t: show.t, w: post.w, h: post.h }) };
+  if (DEV) window.__dev = { me, sim(dt) { step(dt, false); }, at(x, z, y = 0, p = 0) { me.x = x; me.z = z; me.dist = 9; look.y = look.ty = y; look.p = look.tp = p; for (let i = 0; i < 30; i++) step(.1, false); step(1 / 60); }, get seen() { return seen; }, get heat() { return heat; }, U, show, look, sound, setColor, scene, crowd, renderer, post, stop() { manual = true; }, run() { manual = false; }, cam(p, l) { dev = p ? { p, l } : null; }, res(s) { scale = s; dirty = true; }, async jump(t) { manual = true; if (show.t < 0) { playing = true; document.body.classList.add('play'); show.start(); } while (show.t < t) step(1 / 20, false); step(1 / 60); }, prog(i) { show.pi = i; show.pt = 0; for (let k = 0; k < 160; k++) { show.pt = 0; step(1 / 20, false); } step(1 / 60); }, step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt, i === n - 1); }, info: () => ({ total: crowd.total, near: crowd.near, close: crowd.close, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, n: step.n, t: show.t, w: post.w, h: post.h }) };
   last = performance.now(); requestAnimationFrame(loop);
 })().catch(e => { console.error(e); fail('読み込みに失敗しました。ページを開き直してください。'); });

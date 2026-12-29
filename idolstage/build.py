@@ -16,7 +16,7 @@ print('missing glyphs:',''.join(sorted(left)))
 js=subprocess.run(['node_modules/.bin/esbuild','src/main.js','--bundle','--minify','--format=iife','--charset=utf8','--target=es2020,safari15'],capture_output=True,text=True)
 if js.returncode: print(js.stderr);sys.exit(1)
 j=js.stdout.replace('</script','<\\/script');css=pathlib.Path('src/style.css').read_text()
-d='担当カラーを選んで、満員のドームのステージに立つ3Dライブ鑑賞空間。ペンライトの海と、霧の中を動く光線を眺める。'
+d='担当カラーを選んで、満員のドームのステージに立つ3Dライブ鑑賞空間。花道を歩いてファンに近づくと、手を振って叫んでくれる。'
 h=f'''<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
