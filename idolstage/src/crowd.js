@@ -54,18 +54,12 @@ vec3 clampArm(vec3 S,vec3 h){vec3 d=h-S;float l=length(d);return S+d*min(1.,.53/
 vec3 elbow(vec3 S,vec3 H,float sd){vec3 d=H-S;float l=length(d);float k=sqrt(max(.0756-l*l*.25,0.));vec3 pl=normalize(vec3(sd*.75,-.55,.25));pl=normalize(pl-d*dot(pl,d)/max(l*l,1e-4));return S+d*.5+pl*k;}
 `;
 const CLOTH = /* glsl */`
-vec3 clothCol(vec4 s){float r=h11(s.x*311.+s.w*17.);return r<.36?mix(uMain,vec3(.9),.35)*.55:r<.62?vec3(.035,.034,.04):r<.80?vec3(.55,.54,.56):r<.90?vec3(.10,.12,.2):vec3(.28,.2,.19);}
-vec3 hairCol(vec4 s){float r=h11(s.y*197.+s.z*31.);return r<.66?vec3(.012,.010,.011):r<.9?vec3(.05,.026,.016):vec3(.17,.10,.055);}
-vec3 skinCol(vec4 s){return mix(vec3(.62,.40,.30),vec3(.78,.56,.45),h11(s.z*71.));}
-// 人にあたる光: 舞台からの光+回るスポット+自分と周りのペンライト
-vec3 lit(vec3 alb,vec3 n,vec3 X,vec3 Z,vec3 spot,float on,float h,float up){
-  vec3 N=normalize(X*n.x+vec3(0.,n.y,0.)+Z*n.z);
-  float own=on*exp(-abs(h-1.62)*2.2)*(.35+.65*max(0.,dot(n,normalize(vec3(.35,.25,.9)))));
-  vec3 c=uDeep*(.10+1.5*uLit)*(.6+.4*n.y);
-  c+=uPen*(own*.60+uShow*.10*(.55+.45*n.y)*smoothstep(.9,1.6,h));
-  c+=mix(uMain,uWhite,.4)*uLed*.16*max(n.z,0.);
-  float rim=pow(1.-clamp(n.z,0.,1.),2.5);c+=mix(uMain,uWhite,.35)*rim*(uKey*.10*max(n.y+.3,0.)+uShow*.16);
-  return alb*(c*.50+spot*.75)+rim*spot*.04;}
+// 人影: 体は黒一色。輪郭にだけ、周りのペンライトと照明がうっすら回る
+vec3 lit(vec3 n,vec3 spot,float on,float h){
+  float rim=pow(1.-clamp(n.z,0.,1.),2.6),up=.55+.45*n.y;
+  vec3 c=vec3(.002)+uDeep*(.008+.018*uLit);
+  c+=rim*up*(uPen*uShow*(.034+.04*on)*smoothstep(.7,1.5,h)+mix(uMain,uWhite,.4)*uKey*.022+spot*.045);
+  return c;}
 `;
 export function buildCrowd(renderer, q) {
   const R = rng(77), groups = [];
@@ -146,8 +140,7 @@ in vec3 vP,vX,vZ,vSp,vQ;in vec2 vU;flat in vec4 vS;in float vH,vOn;uniform sampl
 void main(){vec3 n;float k;
  if(vQ.z<.5){vec4 a=texture(tA,vU);if(a.a<.5)discard;a.rgb/=a.a;n=vec3(a.rg*2.-1.,0.);k=a.b;}else{n=vec3(vU.x*.9,.2,0.);k=vU.y<.3?.5:1.;}
  n.z=sqrt(max(.05,1.-dot(n.xy,n.xy)));
- vec3 alb=k<.5?mix(hairCol(vS),clothCol(vS),k*2.):mix(clothCol(vS),skinCol(vS),k*2.-1.);
- vec3 c=lit(alb,n,vX,vZ,vSp,vOn,vH,0.)*smoothstep(-.2,1.15,vH);
+ vec3 c=lit(n,vSp,vOn,vH);
  outC=vec4(air(c,vP),1.);}` });
 
 const near3dMat = () => mat({ side: THREE.DoubleSide, vertexShader: POSE + LOCAL + /* glsl */`
@@ -164,49 +157,10 @@ void main(){Pose P=pose(iP,iS);vec3 X,Z;basis(X,Z);float h=bodyH();vS=iS;vOn=P.o
  vH=l.y;vNl=n;l*=h;vec3 w=iP+X*l.x+vec3(0.,l.y,0.)+Z*l.z;vP=w;vX=X;vZ=Z;vSp=spotAt(iP+vec3(0.,1.4,0.),Z*.8+vec3(0.,.6,0.),.45);
  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`, fragmentShader: CLOTH + /* glsl */`
 in vec3 vP,vX,vZ,vSp,vNl,vHd;flat in vec4 vS;in float vH,vOn,vK,vBn,vEx;
-float ell(vec2 p,vec2 r){float k=length(p/r);float w=fwidth(k)+.02;return smoothstep(1.+w,1.-w,k);}
-float ln(float d,float w){float a=fwidth(d)+.0004;return smoothstep(w+a,w-a,abs(d));}
-void main(){vec3 n=normalize(vNl);float k=vK;vec3 hair=hairCol(vS),skin=skinCol(vS);vec3 alb=k<.5?mix(hair,clothCol(vS),k*2.):mix(clothCol(vS),skin,k*2.-1.);
- float shine=0.,dc=length(vP-cameraPosition),fine=smoothstep(9.,4.,dc),hr=0.;float r1=h11(vS.x*53.+vS.y*17.),r2=h11(vS.w*91.+vS.z*7.);
- if(vBn>6.5&&k<.2)hr=1.;
- if(vBn>6.5&&k>.9&&vHd.z>.0){vec2 f=vec2(abs(vHd.x),vHd.y),q=vHd.xy;vec3 lip=mix(skin*vec3(.95,.55,.55),vec3(.62,.12,.16),.35+.4*r2);
-  // ほお・鼻のかげ
-  alb=mix(alb,alb*vec3(1.12,.62,.62),.55*exp(-dot((f-vec2(.047,-.022))/vec2(.017,.012),(f-vec2(.047,-.022))/vec2(.017,.012)))*(.6+.6*vEx));
-  alb*=1.-.35*ell(f-vec2(.0065,-.0265),vec2(.0035,.0022));alb*=1.-.13*exp(-pow((q.y+.031)/.004,2.)-pow(q.x/.013,2.));
-  // 目: 白目・ひとみ・光・まつげ。うれしい時は細める人もいる
-  float sm=step(.62,r1)*smoothstep(.4,.8,vEx),op=mix(1.,.0,sm);vec2 e=f-vec2(.0335,.0065);float arch=e.x*e.x*22.;
-  float up=.0098*(.88+.24*r2)-arch,lo=-.0078+arch*.75;float in1=smoothstep(-.0006,.0006,up-e.y)*smoothstep(-.0006,.0006,e.y-lo)*step(abs(e.x),.0185)*op;
-  vec2 g=vec2((q.x>0.?1.:-1.)*e.x,e.y)-vec2(0.,.0006);vec3 ic=mix(vec3(.035,.014,.008),vec3(.12,.055,.025),r2);
-  vec3 ey=mix(vec3(.78,.76,.78),ic*(.6+1.6*smoothstep(.004,-.007,g.y)),ell(g,vec2(.0082,.0092)));ey=mix(ey,vec3(.004),ell(g,vec2(.0042,.0048)));ey*=.55+.45*smoothstep(.0,.006,up-e.y);
-  float hl=max(ell(g-vec2(-.0026,.0034),vec2(.0024,.0024)),.7*ell(g-vec2(.0030,-.0036),vec2(.0014,.0014)));
-  alb=mix(alb,ey,in1);shine=hl*in1;
-  float lash=ln(e.y-up-.0006,.0013+.0009*smoothstep(-.012,.016,e.x))*step(abs(e.x),.0190)*op;lash=max(lash,.45*ln(e.y-lo,.0005)*step(abs(e.x-.004),.0125)*op);lash=max(lash,.35*ln(e.y-up-.0050,.0004)*step(abs(e.x),.0165)*op);
-  lash=max(lash,sm*ln(e.y-.0045+e.x*e.x*30.,.0013)*step(abs(e.x),.0165));alb=mix(alb,vec3(.018,.009,.008),lash);
-  vec2 b=f-vec2(.0345,.0300+.004*vEx);alb=mix(alb,hair*1.6+vec3(.015),.72*ln(b.y+b.x*b.x*16.-b.x*.05,.0019)*step(abs(b.x),.0190));
-  // 口: ふだんは笑い、近くでは大きくあけて叫ぶ
-  float yl=.5+.5*sin(uT*(3.+2.*r1)+r2*9.),o=mix(.0030+.004*r2*step(.5,r1),.0115+.0065*yl,vEx),mw=mix(.0215,.0165+.003*r1,vEx);vec2 m=vec2(q.x,q.y+.0500+o*.45-q.x*q.x*mix(16.,7.,vEx));
-  float mo=ell(m,vec2(mw,o));alb=mix(alb,lip,ell(m,vec2(mw+.0028,o+.0036))*.8);vec3 inn=vec3(.10,.012,.018);inn=mix(inn,vec3(.42,.12,.13),ell(m+vec2(0.,o*.75),vec2(mw*.62,o*.55)));inn=mix(inn,vec3(.72,.70,.68),smoothstep(o*.50,o*.62,m.y)*step(.0045,o));alb=mix(alb,inn,mo);
-  // 前髪: 額にかかる束
-  float bx=q.x*(1.+.0*r1),sw=(r2-.5)*.05,cut=.036+.010*r1+abs(bx-sw)*-.22*step(.35,r2)-pow(abs(bx)/.085,3.)*.05;cut+=.0075*(abs(fract(bx*62.+r1*3.)-.5)*2.-.5)+.004*sin(bx*210.+r2*9.);
-  float bg=smoothstep(-.0012,.0012,q.y-cut);alb*=1.-.30*smoothstep(cut-.016,cut,q.y);if(bg>.0){alb=mix(alb,hair,bg);hr=bg;}
- }
- if(hr>0.){float a=atan(vHd.x,vHd.z+.02);float st=vn(vec2(a*34.,vHd.y*7.))*.6+vn(vec2(a*90.,vHd.y*11.))*.4;alb=mix(alb,alb*(.45+1.25*st),hr*fine);n=normalize(n+vX*0.+vec3((st-.5)*.5*fine*hr,0.,0.));}
- // 服: しわ・えり・胸の印
- if(vBn<.5&&k<.75){float w=vn(vec2(vHd.x*16.+vHd.y*7.,vHd.y*11.))+.5*vn(vec2(vHd.x*34.-vHd.y*20.,vHd.y*19.));n=normalize(n+vec3((w-.75)*.55,(vn(vHd.yx*21.)-.5)*.35,0.)*fine);
-  vec2 p=vec2(vHd.x,vHd.y+.365)*13.;float mk=0.;if(vNl.z>.2&&r1<.72){if(r2<.4){p=p*.85+vec2(0.,.55);p.x=abs(p.x);float hh=p.y+p.x>1.?length(p-vec2(.25,.75))-.3536:min(length(p-vec2(0.,1.)),length(p-.5*max(p.x+p.y,0.)))*sign(p.x-p.y);mk=smoothstep(.02,-.02,hh);}
-   else if(r2<.75){float yy=fract(p.y*.9);mk=step(abs(p.y),.75)*smoothstep(.1,.14,yy)*smoothstep(.5,.46,yy)*step(abs(p.x),.95-.3*step(0.,p.y));}
-   else{float cr=abs(fract(p.x*.95+.5)-.5)*1.15;mk=step(abs(p.x),.80)*step(-.45,p.y)*step(p.y,.02+cr);}}
-  vec3 ink=dot(alb,vec3(.33))>.3?uMain*.35:mix(uWhite,uMain,.35)*.8;alb=mix(alb,ink,mk*.85);
-  // すその線と、下の服(デニム・黒・白)、足のあいだの影
-  float bt=smoothstep(.004,-.004,vHd.y+.735+.012*sin(vHd.x*30.+r1*9.));if(bt>0.){float rb=h11(vS.y*131.+vS.x*7.);vec3 bc=rb<.45?vec3(.05,.075,.16):rb<.75?vec3(.022,.022,.028):vec3(.36,.33,.33);bc*=.8+.4*w*fine;bc*=1.-.8*smoothstep(.014,.002,abs(vHd.x+.002))*smoothstep(-.80,-.92,vHd.y);alb=mix(alb,bc,bt);}
-  alb*=1.-.45*smoothstep(-.70,-.733,vHd.y)*(1.-bt);
-  alb*=1.-.4*ln(vHd.y+.172+vHd.x*vHd.x*-6.,.004)*step(.0,vNl.z);}
- vec3 c=lit(alb,n,vX,vZ,vSp,vOn,vH,0.)*smoothstep(-.1,1.1,vH);
- // 目の前のファンには、自分を追う光のこぼれが届く
- vec3 N=normalize(vX*n.x+vec3(0.,n.y,0.)+vZ*n.z);float ml=uMe.w*smoothstep(7.,1.5,length(vP.xz-uMe.xz));vec3 L=normalize(vec3(uMe.x,uMe.y+2.6,uMe.z)-vP);
- c+=alb*mix(uWhite,uMain,.38)*ml*(max(dot(N,L),0.)*.42+.07);
- c+=(uWhite*.75+uPen*.5)*shine*(.35+.65*uShow);
- if(hr>.3){vec3 t=normalize(vec3(n.x,n.y-.4,n.z));c+=mix(uMain,uWhite,.4)*pow(max(0.,1.-abs(t.y-.35)),14.)*(uKey*.05+uShow*.04+ml*.05)*hr;}
+void main(){vec3 n=normalize(vNl);if(vBn>6.5)n=normalize(vec3(vHd.x,vHd.y*.42,max(vHd.z,-.02)+.012));   // 頭は1つのかたまりの影にする(顔と髪の境目を出さない)
+ vec3 c=lit(n,vSp,vOn,vH);
+ // 目の前では、手に持った光が腕と顔の縁を少しだけ照らす
+ float ml=uMe.w*smoothstep(7.,1.5,length(vP.xz-uMe.xz));c+=uPen*ml*.035*pow(1.-clamp(n.z,0.,1.),2.)*(.5+.5*n.y);
  outC=vec4(air(c,vP),1.);}` });
 
 // ペンライト: 透ける筒の中が光る。遠くでは1画素より細くせず、そのぶん明るさを下げる
