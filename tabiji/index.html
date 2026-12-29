@@ -1,0 +1,51 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>旅路 — 焚き火から、地の底へ</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#05060a;color:#eadfca;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;touch-action:none}
+#stage iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+#veil{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:0 20px;
+ background:radial-gradient(120% 90% at 50% 45%,#171c2a,#05060a 75%);transition:opacity 1.6s;z-index:2}
+#veil.off{opacity:0;pointer-events:none}
+h1{margin:0;font-weight:300;letter-spacing:.3em;font-size:clamp(24px,7vw,44px)}p{margin:0;font-size:13px;letter-spacing:.14em;opacity:.8;line-height:2}
+button{font:inherit;color:inherit;background:rgba(255,190,120,.08);border:1px solid rgba(234,223,202,.5);border-radius:40px;padding:12px 40px;letter-spacing:.2em;min-height:48px;cursor:pointer}
+button:disabled{opacity:.45}
+a{color:inherit;font-size:12px;opacity:.6}
+</style></head><body>
+<div id="stage"></div>
+<div id="veil"><h1 id="name"></h1><p id="text"></p><button id="go" disabled></button><a href="../">あそびばへ戻る</a></div>
+<script>
+const SCENES={
+ camp:{dir:'../campfire/',name:'野営地',text:'火のそばから歩きだす。<br>焚き火の奥の鳥居をくぐると、参道へ。',btn:'火のそばへ'},
+ shrine:{dir:'../shrine/',name:'霧の参道',text:'参道の先の社。<br>その脇に、青く光る岩の口がある。',btn:'参道へ'},
+ cave:{dir:'../crystalabyss/',name:'結晶の洞窟',text:'地の底の世界へ。<br>背後の灯りをくぐれば、社へ戻れる。',btn:'洞窟へ降りる'}};
+const $=s=>document.querySelector(s),cache={};
+let frame=null,key='',from='',busy=false;
+const text=u=>cache[u]||(cache[u]=fetch(u).then(r=>{if(!r.ok)throw Error(u+' '+r.status);return r.text()}).catch(e=>{delete cache[u];throw e}));
+async function build(k){
+  const s=SCENES[k],[html,common,hook]=await Promise.all([text(s.dir+'index.html'),text('common.js'),text(k+'.js')]);
+  let h=html;
+  // 参道だけ指の向きが逆だったので、旅の中では他の2つにそろえる
+  if(k==='shrine')h=h.replace('G.yaw+=dx*k;G.pitch=clamp(G.pitch+dy*k','G.yaw-=dx*k;G.pitch=clamp(G.pitch-dy*k');
+  const i=h.lastIndexOf('</'+'script>');
+  h=h.slice(0,i)+'\n;'+common+'\n'+hook+'\n'+h.slice(i);
+  return h.replace('<head>','<head><base href="'+new URL(s.dir,location.href)+'">')}
+async function show(k){
+  if(busy)return;busy=true;const s=SCENES[k];from=key;key=k;
+  $('#name').textContent=s.name;$('#text').innerHTML=s.text;const b=$('#go');b.disabled=true;b.textContent='景色を用意しています';
+  $('#veil').classList.remove('off');
+  await new Promise(r=>setTimeout(r,frame?1600:0));
+  if(frame){frame.remove();frame=null}   // 前の景色は手放してから次を読む
+  try{const doc=await build(k);frame=document.createElement('iframe');frame.allow='autoplay; gamepad';frame.title=s.name;frame.srcdoc=doc;$('#stage').appendChild(frame)}
+  catch(e){console.error(e);fail()}
+  busy=false}
+function fail(){const b=$('#go');b.disabled=false;b.textContent='もう一度読み込む';b.onclick=()=>{const k=key;key=from;show(k)}}
+window.tabi={
+  get from(){return from},
+  progress(t){$('#go').textContent='景色を用意しています '+t},
+  ready(){const b=$('#go');b.disabled=false;b.textContent=SCENES[key].btn;
+    b.onclick=()=>{b.disabled=true;frame.contentWindow.focus();frame.contentWindow.tabiEnter();$('#veil').classList.add('off')}},
+  goto:show};
+const start=location.hash.slice(1);
+show(SCENES[start]?start:'camp');
+</script></body></html>
