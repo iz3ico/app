@@ -1,10 +1,10 @@
-# あそびば — はちじゅうごの扉
+# あそびば — きゅうじゅうの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — はちじゅうごの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — きゅうじゅうの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -97,3 +97,4 @@
 | `bbcleanup/` | BB CLEANUP（倉庫のBB弾そうじ）— 倉庫のBB弾を集めて売り、道具を育てて100%きれいにする一人称3Dゲーム。`bbcleanup/src/` を `npm run build` で 1 ファイルにまとめる |
 | `beatshot/` | BEATSHOT — NEON PULSE CITY。音楽のビートに合わせて的を撃つ 3D リズム FPS。オリジナル5曲・5ステージ・難易度3段階。曲と効果音はコードで合成（外部の音源・画像なし、three.js は MIT）。`beatshot/src/` を `npm run build` で 1 ファイルにまとめる |
 | `crystalabyss/` | CRYSTAL ABYSS — THE WORLD BENEATH THE EARTH。透きとおる巨大な結晶、地底湖、滝、光る花の地下洞窟を一人称で歩いて巡る 3D 探索。六つのエリア、大聖堂の大結晶の根元まで登れる道、画質 3 段階、PC とスマホ対応。Three.js（CDN）、形・質感はコードで生成、BGM は `bgm.mp3`。`crystalabyss/src/` を `build.sh` で単一 HTML に結合 |
+| `idolstage/` | IDOL STAGE — YOUR COLOR, YOUR STAGE. 担当カラーを選び、満員のドームのステージ中央から客席を眺める 3D ライブ鑑賞空間。ペンライト・照明・床の映り込みが選んだ色に連動。操作なしで照明演出が続く。Three.js、形・質感・音はすべてコードで生成（外部の画像・音源なし、書体は SIL OFL）。PC とスマホ対応。`npm install` のあと `idolstage/src/` を `build.py` で 1 ファイルにまとめる |

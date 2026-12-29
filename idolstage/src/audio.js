@@ -1,0 +1,41 @@
+// 会場の音。ぜんぶ合成: ざわめき・歓声・拍手・ペンライトの風。音が使えなくても作品は動く。
+export class Sound {
+  constructor() { this.on = true; this.ctx = null; this.L = {}; }
+  async start(bpm, beat) {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';          // iPhoneの消音スイッチ対策
+      const C = window.AudioContext || window.webkitAudioContext; if (!C || this.ctx) return;
+      const c = this.ctx = new C(); c.resume?.(); this.bpm = bpm; this.beat = beat;
+      const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3.5; comp.connect(c.destination);
+      this.master = c.createGain(); this.master.gain.value = this.on ? 1.5 : 0; this.master.connect(comp);
+      const rv = c.createConvolver(); rv.buffer = this.hall(c); this.wet = c.createGain(); this.wet.gain.value = .55; this.bus = c.createGain(); this.bus.connect(this.master); this.bus.connect(rv); rv.connect(this.wet); this.wet.connect(this.master);
+      document.addEventListener('visibilitychange', () => { document.hidden ? c.suspend() : c.resume(); });
+      const [a, b, d] = await Promise.all([this.crowd(c, 70, 11, .8, 0), this.crowd(c, 90, 9, 1, 1), this.claps(c, bpm)]);
+      const mk = (n, buf, lp) => { const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); s.buffer = buf; s.loop = true; g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); f.connect(g); g.connect(this.bus); this.L[n] = { s, g, f }; return s; };
+      mk('murmur', a, 1500).start(); mk('cheer', b, 5200).start(); const k = mk('clap', d, 6500), spb = 60 / bpm; k.start(0, ((beat() % 4) + 4) % 4 * spb);
+      const nz = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), q = nz.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; mk('air', nz, 900).start(); mk('rumble', nz, 95).start();
+      this.ready = true;
+    } catch (e) { this.ready = false; }
+  }
+  hall(c) { const n = c.sampleRate * 3.2 | 0, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += ((Math.random() * 2 - 1) - lp) * (.5 - .42 * t); d[i] = lp * (1 - t) ** 3.2 * (i < c.sampleRate * .02 ? .2 : 1); } } return b; }
+  async crowd(c, n, sec, k, cheer) { // 声の山: 声帯の波+口の形の共鳴を、人数ぶん重ねる
+    const sr = c.sampleRate, X = 1.5, O = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, (sec + X) * sr | 0, sr), out = O.createGain(); out.gain.value = .055 * k; out.connect(O.destination);
+    const R = Math.random, V = cheer ? [[820, 1250, 2900], [560, 920, 2700], [720, 1700, 2900]] : [[520, 1000, 2400], [420, 850, 2300], [650, 1250, 2500]];
+    for (let i = 0; i < n; i++) { const o = O.createOscillator(), g = O.createGain(), p = O.createStereoPanner ? O.createStereoPanner() : O.createGain(), fem = R() < .72, f0 = (fem ? 235 : 125) * (cheer ? 1.35 : .95) * (.82 + R() * .42); o.type = 'sawtooth'; o.frequency.value = f0; if (p.pan) p.pan.value = R() * 1.8 - .9;
+      const v = V[R() * 3 | 0]; for (let j = 0; j < 3; j++) { const b = O.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = v[j] * (fem ? 1.12 : .95) * (.93 + R() * .14); b.Q.value = 6 + R() * 4; const a = O.createGain(); a.gain.value = [1, .6, .25][j]; o.connect(b); b.connect(a); a.connect(g); }
+      g.gain.value = 0; let t = R() * -1.5; while (t < sec + X) { const l = cheer ? 1.1 + R() * 2.4 : .10 + R() * .28, a = .25 + R() * .75, s = Math.max(0, t), e = Math.max(s + .05, t + l); g.gain.setTargetAtTime(a, s, cheer ? .16 : .03); g.gain.setTargetAtTime(0, s + (e - s) * .6, cheer ? .3 : .05);
+        o.frequency.setTargetAtTime(f0 * (.9 + R() * .35), s, .12); o.frequency.setTargetAtTime(f0 * (.75 + R() * .2), s + (e - s) * .55, .35); t += l + (cheer ? R() * 1.2 : R() * (R() < .25 ? 1.4 : .16)); }
+      g.connect(p); p.connect(out); o.start(); }
+    // 息と遠い歓声のざらつき
+    const nb = O.createBuffer(2, (sec + X) * sr | 0, sr); for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const ns = O.createBufferSource(), nf = O.createBiquadFilter(), ng = O.createGain(); ns.buffer = nb; nf.type = 'bandpass'; nf.frequency.value = cheer ? 1500 : 700; nf.Q.value = .6; ng.gain.value = cheer ? 3.2 : .9; ns.connect(nf); nf.connect(ng); ng.connect(out); ns.start();
+    const r = await new Promise((res, rej) => { O.oncomplete = e => res(e.renderedBuffer); const pr = O.startRendering(); pr?.then?.(res, rej); }), N = sec * sr | 0, M = X * sr | 0, b = c.createBuffer(2, N, sr);
+    for (let ch = 0; ch < 2; ch++) { const s = r.getChannelData(ch), d = b.getChannelData(ch); for (let i = 0; i < N; i++) d[i] = s[i]; for (let i = 0; i < M; i++) { const w = i / M; d[i] = s[i] * Math.sqrt(w) + s[N + i] * Math.sqrt(1 - w); } } return b; }
+  async claps(c, bpm) { const sr = c.sampleRate, spb = 60 / bpm, N = Math.round(spb * 4 * sr), b = c.createBuffer(2, N, sr), D = [b.getChannelData(0), b.getChannelData(1)], g = () => (Math.random() + Math.random() + Math.random() - 1.5) * .06;
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 170; i++) { const t = (k + g() + .012) * spb, st = Math.round(t * sr), f = 900 + Math.random() * 1700, a = (.2 + Math.random() * .8) * .05, pan = Math.random(), len = sr * .035 | 0; let y1 = 0, y2 = 0; const r = .93, w = 2 * r * Math.cos(6.283 * f / sr);
+      for (let j = 0; j < len; j++) { const y = (Math.random() * 2 - 1) * Math.exp(-j / sr * 170) + w * y1 - r * r * y2; y2 = y1; y1 = y; const q = ((st + j) % N + N) % N; D[0][q] += y * a * (1 - pan); D[1][q] += y * a * pan; } if (i % 60 === 59) await 0; } return b; }
+  // 照明の状態に合わせて混ぜる。s: 0〜1 点灯 / m: 動き / t: 経過
+  mix(show, U) { if (!this.ready) return; const t = this.ctx.currentTime, set = (n, v, k = .5) => this.L[n].g.gain.setTargetAtTime(v, t, k), T = show.t, m = U.uMotion.value, sh = U.uShow.value, roar = Math.exp(-(((T - 12.6) / 2.2) ** 2)) + .55 * Math.exp(-(((T - 5) / 3) ** 2)), sw = show.pt > 0 && T > 20 ? Math.exp(-(((show.pt - 2.2) / 2) ** 2)) * .5 : 0, wv = U.uWave.value > -3 ? .5 : 0, slow = .5 + .5 * Math.sin(T * .21) * Math.sin(T * .083 + 1);
+    set('murmur', .55 + .25 * sh); set('cheer', T < 1 ? .02 : .07 + .85 * roar + .16 * m * (.5 + slow) + sw * .7 + wv * .5, .45); this.L.cheer.f.frequency.setTargetAtTime(2400 + 3600 * Math.min(1, roar + sw + .3 * m), t, .5);
+    set('clap', m * (.16 + .50 * Math.max(0, Math.sin(T * .131)) ** 2)); set('air', .012 * sh + .05 * m * Math.abs(Math.sin(U.uBeat.value * Math.PI)), .09); set('rumble', .22 + .2 * sh); }
+  toggle() { this.on = !this.on; if (this.master) this.master.gain.setTargetAtTime(this.on ? 1.5 : 0, this.ctx.currentTime, .15); return this.on; }
+}
