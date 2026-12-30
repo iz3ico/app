@@ -34,7 +34,7 @@ export class Player {
     if (ctl.jump && grounded && !this.frozen) { this.vy = 4.1; this.crouch = false; }
     this.vy -= 12.5 * dt; this.pos.y += this.vy * dt;
     if (this.pos.y <= floor) { if (this.vy < -3) onStep?.(1.4); this.pos.y = floor; this.vy = 0; }
-    else if (grounded && this.pos.y - floor < 0.3) { this.pos.y = floor; this.vy = 0; }
+    else if (grounded && this.vy <= 0 && this.pos.y - floor < 0.3) { this.pos.y = floor; this.vy = 0; }
     this.grounded = grounded;
     if (grounded && moved > 0) {
       this.stepAcc += moved;

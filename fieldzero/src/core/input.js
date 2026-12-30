@@ -1,5 +1,6 @@
 // キーボード・マウス・タッチ・ゲームパッドをまとめる。視点は「指やマウスを右へ → 右を向く」。
 import { clamp } from './util.js';
+import { Pad, BTN } from './pad.js';
 
 export class Input {
   constructor(el) {
@@ -7,7 +8,12 @@ export class Input {
     this.lookX = 0; this.lookY = 0; this.fire = false; this.firePulse = false; this.zoomHold = false; this.wheel = 0; this.stick = { x: 0, y: 0 };
     this.touchMode = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
     this.enabled = false; this.sens = 1; this.invertY = false; this.locked = false; this.drag = false;
-    this.onPadStart = null; this.onLockLost = null;
+    this.onLockLost = null;
+    this.pad = new Pad(); this.usingPad = false; this.padRun = false; this.nav = null; this.onPadPress = null;
+    // マウスや指を使ったら、画面の表示をそちら向けに戻す
+    addEventListener('mousedown', () => this.setPad(false), true);
+    addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) this.setPad(false); }, true);
+    addEventListener('touchstart', () => this.setPad(false), { capture: true, passive: true });
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && this.enabled) e.preventDefault();
@@ -113,25 +119,40 @@ export class Input {
     run = k.has('ShiftLeft') || k.has('ShiftRight') || !!this.runToggle;
     if (this.stick.x || this.stick.y) { s += this.stick.x; f -= this.stick.y; if (Math.hypot(this.stick.x, this.stick.y) > 0.98 && -this.stick.y > 0.8) run = true; }
     let fire = this.fire || this.firePulse || k.has('KeyF'), zoom = this.zoomHold; this.firePulse = false;
-    const pad = navigator.getGamepads?.()[0];
+    const pad = this.pad.read();
+    let wheel = this.wheel;
     if (pad) {
-      const dz = v => Math.abs(v) < 0.15 ? 0 : v;
-      s += dz(pad.axes[0] || 0); f -= dz(pad.axes[1] || 0);
-      this.lookX += dz(pad.axes[2] || 0) * 2.6 * dt * this.sens; this.lookY += dz(pad.axes[3] || 0) * 1.9 * dt * this.sens;
-      const b = i => pad.buttons[i]?.pressed;
-      if (b(7)) fire = true;
-      if (b(6)) zoom = true;
-      if (b(10)) run = true;
-      const prev = this.padPrev || [];
-      const edge = (i, code) => { if (b(i) && !prev[i]) this.pressed.add(code); };
-      edge(0, 'Space'); edge(1, 'KeyC'); edge(2, 'KeyE'); edge(2, 'KeyR'); edge(3, 'KeyQ'); edge(9, 'Escape');
-      this.padPrev = pad.buttons.map(x => x.pressed);
+      if (pad.active) this.setPad(true);
+      if (['A', 'B', 'X', 'Y', 'MENU', 'RT'].some(k => pad.edge(BTN[k]))) this.onPadPress?.();
+      // メニューが出ている間はメニュー操作だけ
+      if (this.usingPad && this.nav?.update(pad, dt)) { this.padRun = false; }
+      else {
+        s += pad.l.x; f -= pad.l.y;
+        // 右スティック:少し倒すとゆっくり、大きく倒すと速く
+        const k = pad.r.m ** 0.7;
+        this.lookX += pad.r.x * k * 2.9 * dt * this.sens; this.lookY += pad.r.y * k * 2.1 * dt * this.sens;
+        if (pad.down(BTN.RT)) fire = true;
+        if (pad.down(BTN.LT)) zoom = true;
+        // 左スティック押し込みで走る。スティックを戻すまで続く
+        if (pad.edge(BTN.LS)) this.padRun = !this.padRun;
+        if (pad.l.m < 0.3 && !pad.down(BTN.LS)) this.padRun = false;
+        if (this.padRun) run = true;
+        const press = (i, ...codes) => { if (pad.edge(i)) for (const c of codes) this.pressed.add(c); };
+        press(BTN.A, 'Space', 'PadA'); press(BTN.B, 'KeyC'); press(BTN.X, 'KeyE', 'KeyR'); press(BTN.Y, 'KeyQ'); press(BTN.RS, 'KeyV'); press(BTN.MENU, 'Escape'); press(BTN.VIEW, 'Escape');
+        if (pad.edge(BTN.RB) || pad.edge(BTN.RIGHT)) wheel = 1;
+        if (pad.edge(BTN.LB) || pad.edge(BTN.LEFT)) wheel = -1;
+      }
     }
     const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-    const out = { f, s, run, fire, zoom, wheel: this.wheel, lookX: this.lookX, lookY: this.lookY * (this.invertY ? -1 : 1) };
+    const out = { f, s, run, fire, zoom, wheel, lookX: this.lookX, lookY: this.lookY * (this.invertY ? -1 : 1) };
     this.wheel = 0;
     this.lookX = this.lookY = 0;
     return out;
+  }
+  setPad(on) {
+    if (on === this.usingPad) return;
+    this.usingPad = on; document.body.classList.toggle('pad', on);
+    if (on) { this.releaseAll?.(); if (this.nav) this.nav.fresh = true; } else this.nav?.clear();
   }
   take(code) { const h = this.pressed.has(code); this.pressed.delete(code); return h; }
   endFrame() { this.pressed.clear(); }

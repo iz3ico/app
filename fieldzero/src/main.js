@@ -19,6 +19,7 @@ import { ITEMS, defaultLoadout, normalizeLoadout } from './gear/catalog.js';
 import { armoryPanel } from './gear/panel.js';
 import { Online, ONLINE_MODES, MAX_PLAYERS } from './net/online.js';
 import { onlineScreens } from './net/lobby.js';
+import { PadNav } from './ui/padnav.js';
 
 const MAPS = { woodland, industrial, town, openfield };
 const $ = s => document.querySelector(s);
@@ -220,7 +221,7 @@ async function startMatch(game) {
   try {
     await loading(`${FIELDS[id].name} を読み込んでいます…`, async () => {
       map = await MAPS[id].build({ renderer, quality, weather, mode });
-      match = new Match({ mode, net, map, player, teamId: net ? net.myTeam : settings.team, look: settings.look, level: settings.level, loadout: settings.loadout, teamSize: settings.size, input, audio, hud, overlay, vibrate: p => navigator.vibrate?.(p) });
+      match = new Match({ mode, net, map, player, teamId: net ? net.myTeam : settings.team, look: settings.look, level: settings.level, loadout: settings.loadout, teamSize: settings.size, input, audio, hud, overlay, vibrate: p => { navigator.vibrate?.(p); if (input.usingPad) input.pad.rumble(p); } });
       match.onEnd = r => endMatch(r);
       if (net) { if (online === net) net.attach(match); else return; }
       renderer.shadowMap.needsUpdate = true;
@@ -332,8 +333,8 @@ function update(dt) {
     near = null; let best = 1e9;
     for (const it of fac.interact) { const d = Math.hypot(player.pos.x - it.x, player.pos.z - it.z); if (d < it.r && d < best) { best = d; near = it; } }
     const pr = $('#prompt'); pr.classList.toggle('hidden', !near);
-    if (near) pr.querySelector('span').textContent = near.label;
-    if (near && input.take('KeyE')) interact(near);
+    if (near) { pr.querySelector('span').textContent = near.label; pr.querySelector('kbd').textContent = input.usingPad ? 'A' : 'E'; }
+    if (near && (input.take('KeyE') || input.take('PadA'))) interact(near);
   } else if (state === 'custom') {
     const v = fac.previewCam(camera.aspect);
     camera.position.copy(v.pos); camera.lookAt(v.look); camera.fov = v.fov; camera.updateProjectionMatrix();
@@ -414,6 +415,13 @@ $('#bSettings').onclick = () => { unlockAudio(); $('#title').classList.add('hidd
 input.onLockLost = () => { if (paused || input.touchMode) return; if (state === 'match') matchMenu(); else if (state === 'facility') facilityMenu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'match' && !paused) matchMenu(); });
 if (coarse) { document.body.classList.add('touching'); input.touchMode = true; }
+input.onPadPress = unlockAudio;
+input.nav = new PadNav({
+  menuId: () => menus.open, escape: () => input.pressed.add('Escape'),
+  armory: () => state === 'armory', turn: dx => fac.armory.drag(dx, 0), zoom: k => fac.armory.zoomBy(k),
+});
+// 試合中にコントローラーが外れたら止める
+addEventListener('gamepaddisconnected', () => { if (input.usingPad) { input.setPad(false); if (state === 'match' && !paused) matchMenu(); } });
 window.addEventListener('error', e => console.error('FIELD ZERO', e.message));
 
 (async () => {
