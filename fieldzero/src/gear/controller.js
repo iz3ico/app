@@ -121,11 +121,14 @@ export class Gear {
     base.y += 0.5 * d.drop * (len / d.speed) / d.speed; // わずかな落下を照準に合わせる
     const p = m.player, move = p.speed > 4 ? 0.022 : p.speed > 1 ? 0.01 : p.crouch ? 0.001 : 0.002;
     const spread = d.spread + (d.zoom ? (this.zoomed ? move * 0.25 : 0.02) : move);
+    const sent = [];
     for (let i = 0; i < d.pellets; i++) {
       tmp.copy(base);
       tmp.x += (Math.random() - 0.5) * 2 * spread; tmp.y += (Math.random() - 0.5) * 2 * spread; tmp.z += (Math.random() - 0.5) * 2 * spread;
       m.pellets.fire(muzzle, tmp, this.team, m.me, { speed: d.speed, drop: d.drop, life: d.life });
+      if (m.net) sent.push(tmp.clone().normalize());
     }
+    m.net?.sendFire(muzzle, sent, d);
     m.audio.gear(d.sound);
   }
 
@@ -142,16 +145,24 @@ export class Gear {
       if (!m.map.world.clear(camera.position, tmp.set(b.pos.x, b.pos.y + 1.0, b.pos.z))) continue;
       best = b; bd = dist;
     }
-    if (best) m.onHit(best, { owner: m.me, v: dirV.clone() }, false, new THREE.Vector3(best.pos.x, best.pos.y + 1.1, best.pos.z));
+    if (best) m.onHit(best, { owner: m.me, v: dirV.clone(), direct: true }, false, new THREE.Vector3(best.pos.x, best.pos.y + 1.1, best.pos.z));
   }
 
   // 塗料の缶:放り投げて、少し後に色の霧が広がる
   throwCan(camera) {
     camera.getWorldDirection(dirV);
-    const mesh = makeItem('grenade', this.loadout.looks.grenade, { low: true });
-    mesh.position.copy(camera.position).addScaledVector(dirV, 0.5); mesh.position.y -= 0.12; this.fx.add(mesh);
+    const pos = camera.position.clone().addScaledVector(dirV, 0.5); pos.y -= 0.12;
     const v = dirV.clone().multiplyScalar(11.5); v.y += 2.6;
-    this.cans.push({ mesh, v, t: 0, color: accentOf(this.loadout.looks.grenade.accent) });
+    const color = accentOf(this.loadout.looks.grenade.accent);
+    this.addCan(pos, v, color, false);
+    this.m.net?.sendCan(pos, v, color);
+  }
+  // 相手が投げた缶は見た目と霧だけ(当たりは投げた側が知らせる)
+  remoteCan(pos, v, color) { if (this.cans.length < 16) this.addCan(pos, v, color, true); }
+  addCan(pos, v, color, ghost) {
+    const mesh = makeItem('grenade', this.loadout.looks.grenade, { low: true });
+    mesh.position.copy(pos); this.fx.add(mesh);
+    this.cans.push({ mesh, v: v.clone(), t: 0, color, ghost });
   }
   updateCans(dt) {
     const w = this.m.map.world;
@@ -187,11 +198,11 @@ export class Gear {
     const pts = new THREE.Points(g, mat); pts.frustumCulled = false; this.fx.add(pts);
     this.clouds.push({ pts, g, mat, dirs, at, t: 0 });
     m.audio.gear('puff', at);
-    for (const b of m.bodies) {
+    if (!c.ghost) for (const b of m.bodies) {
       if (b === m.me || b.out || b.team === this.team) continue;
       if (Math.hypot(b.pos.x - at.x, b.pos.z - at.z) > R || Math.abs(b.pos.y - at.y) > 2) continue;
       if (!m.map.world.clear(at, tmp.set(b.pos.x, b.pos.y + 1.0, b.pos.z))) continue;
-      m.onHit(b, { owner: m.me, v: new THREE.Vector3(0, -1, 0) }, false, new THREE.Vector3(b.pos.x, b.pos.y + 1.1, b.pos.z));
+      m.onHit(b, { owner: m.me, v: new THREE.Vector3(0, -1, 0), direct: true }, false, new THREE.Vector3(b.pos.x, b.pos.y + 1.1, b.pos.z));
     }
   }
 

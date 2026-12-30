@@ -15,14 +15,14 @@ export const MODES = {
 };
 
 export class Match {
-  constructor({ mode, map, player, teamId, look, loadout, level, teamSize, input, audio, hud, overlay, vibrate }) {
-    Object.assign(this, { mode, map, player, team: teamId, input, audio, hud, overlay, vibrate });
+  constructor({ mode, map, player, teamId, look, loadout, level, teamSize, input, audio, hud, overlay, vibrate, net = null }) {
+    Object.assign(this, { mode, map, player, team: teamId, input, audio, hud, overlay, vibrate, net });
     this.cfg = MODES[mode];
     this.r = rng((Math.random() * 1e9) | 0);
     this.group = new THREE.Group(); map.scene.add(this.group);
     this.pellets = new Pellets(this.group);
     this.bots = [];
-    if (mode !== 'practice') {
+    if (mode !== 'practice' && !net) {
       const seed = (Math.random() * 1e6) | 0;
       for (const t of [0, 1]) {
         const n = t === teamId ? teamSize - 1 : teamSize;
@@ -49,6 +49,53 @@ export class Match {
     if (mode === 'practice') this.makeTargets();
     hud.setup({ mode: this.cfg, teamId, practice: mode === 'practice', goal: this.cfg.goal });
     this.startRound(true);
+  }
+
+  // ---------- オンライン対戦:相手の出入りと、届いた出来事 ----------
+  addRemote(r, slot) { this.bots.push(r); const p = this.spawnFor(r.team, slot); r.reset(p.x, p.z, p.ry, this.map.world); }
+  removeRemote(r) {
+    const i = this.bots.indexOf(r); if (i < 0) return;
+    this.bots.splice(i, 1);
+    if (this.flag?.carrier === r) this.dropFlag(r);
+    r.dispose();
+  }
+  remoteFire(r, from, dirs, opts, sound) {
+    for (const d of dirs) this.pellets.fire(from, d, r.team, r, opts);
+    this.audio.gear(sound, from);
+  }
+  // 相手の刃や色の霧が自分に届いた
+  taggedBy(r, head) {
+    if (r.team === this.team) return;
+    this.onHit(this.me, { owner: r, v: new THREE.Vector3(0, -1, 0) }, head, this.player.pos.clone().setY(this.player.pos.y + 1.1));
+  }
+  remoteHit(victim, by, head) { if (this.phase === 'play' || this.phase === 'roundEnd') { victim.hit(); this.credit(victim, by, head); } }
+  dropFlag(victim) { this.flag.carrier = null; this.flag.back = 6; this.flag.pos.x = victim.pos.x; this.flag.pos.z = victim.pos.z; this.ev('旗が落ちた', 'warn'); }
+  // 進行役が決めた時間・得点・旗
+  snapshot() {
+    const f = this.flag, id = b => !b ? null : b === this.me ? this.net.id : b.id;
+    return { ph: this.phase, t: this.time, c: this.count, sc: this.scores, rd: this.round, fl: f && { c: id(f.carrier), x: f.pos.x, z: f.pos.z, b: f.back } };
+  }
+  applyState(s) {
+    if (this.phase === 'end' || !s || !Array.isArray(s.sc)) return;
+    const before = [...this.scores];
+    if (Number.isInteger(s.rd) && s.rd > this.round && s.rd < 20) { this.round = s.rd; this.startRound(false); }
+    this.scores = [s.sc[0] | 0, s.sc[1] | 0];
+    if (Number.isFinite(s.t)) this.time = s.t;
+    const scored = [0, 1].find(t => this.scores[t] > before[t]);
+    if (this.mode === 'flag' && scored !== undefined) { this.ev(`${TEAM[scored].jp}チーム 得点！`, scored === this.team ? 'good' : 'warn'); this.audio.whistle(); this.audio.chime(scored === this.team); }
+    if (s.ph === 'count' && this.phase === 'count' && Number.isFinite(s.c)) this.count = s.c;
+    else if (s.ph === 'play' && this.phase === 'count') this.count = Math.min(this.count, 0.01);
+    else if (s.ph === 'roundEnd' && this.phase === 'play') {
+      this.phase = 'roundEnd'; this.audio.whistle();
+      this.hud.center(scored === undefined ? 'DRAW' : `${TEAM[scored].name} WIN`, `ROUND ${this.round}　${this.scores[0]} - ${this.scores[1]}`, 3000);
+    } else if (s.ph === 'end') this.finish();
+    const f = this.flag;
+    if (f && s.fl) {
+      const c = s.fl.c === null ? null : s.fl.c === this.net.id ? this.me : this.bots.find(b => b.id === s.fl.c) || null;
+      if (c && c !== f.carrier) { this.ev(c === this.me ? '旗を取った！ 相手の拠点へ' : `${c.name} が旗を取った`, c.team === this.team ? 'good' : 'warn'); this.audio.tone(988, 0.3, 0.2, 'triangle'); }
+      f.carrier = c;
+      if (!c && Number.isFinite(s.fl.x) && Number.isFinite(s.fl.z)) { f.pos.x = s.fl.x; f.pos.z = s.fl.z; }
+    }
   }
 
   get bodies() { return this.targets ? [this.me, ...this.targets] : [this.me, ...this.bots]; }
@@ -79,10 +126,10 @@ export class Match {
 
   startRound(first) {
     const map = this.map, idx = [0, 0];
-    const s = this.spawnFor(this.team, idx[this.team]++);
+    const s = this.spawnFor(this.team, this.net ? this.net.slot(this.net.id) : idx[this.team]++);
     this.player.place(map.world, s.x, s.z, s.ry);
     this.me.out = false; this.myState = 'active'; this.immune = 2;
-    for (const b of this.bots) { const p = this.spawnFor(b.team, idx[b.team]++); b.reset(p.x, p.z, p.ry, map.world); }
+    for (const b of this.bots) { const p = this.spawnFor(b.team, this.net ? this.net.slot(b.id) : idx[b.team]++); b.reset(p.x, p.z, p.ry, map.world); }
     this.pellets.clear(); this.gear?.refill();
     if (this.mode === 'practice') { this.phase = 'count'; this.count = 1.2; }
     else { this.phase = 'count'; this.count = first ? 3.6 : 3.2; }
@@ -107,24 +154,34 @@ export class Match {
       this.audio.tagged(); this.hud.hitMarker(); this.ev(`HIT!  ${d}m${head ? '  HEAD' : ''}`, 'good');
       return;
     }
+    if (victim.remote) { // 相手が当たったかは相手の端末が決める。刃と霧だけは、当てた側から知らせる
+      if (pellet.direct && owner === this.me && this.phase === 'play') this.net.sendTag(victim.id, head);
+      return;
+    }
     if (victim.isPlayer) {
       if (this.immune > 0 || this.myState !== 'active' || this.phase !== 'play') return;
       this.me.out = true; this.myState = 'hit'; this.hitT = 0; this.stats.outs++; this.me.hitsTaken++; this.stats.streak = 0;
       this.flash = 1; this.audio.wasHit(); this.vibrate?.([60, 40, 120]); this.hud.hit(owner.name);
       this.audio.announce('Hit');
+      this.net?.sendHit(owner.id, head);
     } else {
       if (victim.immune > 0 || this.phase !== 'play') return;
       victim.hit();
     }
+    this.credit(victim, owner, head);
+  }
+
+  // 当てた人の得点と表示
+  credit(victim, owner, head) {
     owner.hits++; owner.score += 100 + (head ? 20 : 0);
-    if (this.mode === 'team') this.scores[owner.team]++;
+    if (this.mode === 'team' && (!this.net || this.net.isHost)) this.scores[owner.team]++;
     if (owner.isPlayer) {
       this.stats.hits++; if (head) this.stats.headHits++; this.stats.streak++; this.stats.best = Math.max(this.stats.best, this.stats.streak);
       this.stats.longest = Math.max(this.stats.longest, Math.round(victim.pos.distanceTo(this.player.pos)));
       this.audio.tagged(); this.hud.hitMarker(); this.ev(`HIT!  ${victim.name}`, 'good');
     }
     this.hud.feed(owner.name, owner.team, victim.name, victim.team);
-    if (this.flag && this.flag.carrier === victim) { this.flag.carrier = null; this.flag.back = 6; this.flag.pos.x = victim.pos.x; this.flag.pos.z = victim.pos.z; this.ev('旗が落ちた', 'warn'); }
+    if (this.flag && this.flag.carrier === victim) this.dropFlag(victim);
   }
 
   update(dt, ctl, camera, t) {
@@ -151,7 +208,8 @@ export class Match {
 
     // 参加者
     const bodies = this.bodies;
-    if (this.phase === 'play' || this.phase === 'end') {
+    if (this.net) for (const b of this.bots) b.update(dt); // 相手は通信で動く
+    else if (this.phase === 'play' || this.phase === 'end') {
       const ctx = { world: map.world, nav: map.nav, bodies, pellets: this.pellets, audio: this.audio, mode: this.mode, cover: map.cover, map, flag: this.flag && { carrier: this.flag.carrier, pos: this.flag.pos } };
       for (const b of this.bots) {
         if (playing) b.update(dt, ctx);
@@ -188,8 +246,9 @@ export class Match {
     this.pellets.update(dt, map.world, bodies, (v, q, h, at) => this.onHit(v, q, h, at), at => this.audio.impact(at));
 
     if (this.flag) this.updateFlag(dt, t);
-    if (playing) this.judge(dt);
-    if (this.phase === 'roundEnd') { this.count -= dt; if (this.count <= 0) { this.round++; this.startRound(false); } }
+    const lead = !this.net || this.net.isHost;
+    if (playing && lead) this.judge(dt);
+    if (this.phase === 'roundEnd') { this.count -= dt; if (this.count <= 0 && lead) { this.round++; this.startRound(false); } }
     if (this.phase === 'end') { this.count -= dt; this.fade = clamp(1 - this.count / 1.2, 0, 1); if (this.count <= 0 && !this.over) { this.over = true; this.onEnd?.(this.result()); } }
 
     this.gear.animate(dt, ctl, camera, this.myState !== 'active');
@@ -218,7 +277,7 @@ export class Match {
   updateFlag(dt, t) {
     const f = this.flag, w = this.map.world;
     this.rings.forEach((r, i) => r.material.opacity = f.carrier && f.carrier.team !== i ? 0.5 + 0.4 * Math.sin(t * 6) : 0.4);
-    if (this.phase === 'play') {
+    if (this.phase === 'play' && (!this.net || this.net.isHost)) {
       if (!f.carrier) {
         if (f.back > 0) { f.back -= dt; if (f.back <= 0) { this.resetFlag(); this.ev('旗が中央に戻った'); } }
         for (const b of this.bodies) {

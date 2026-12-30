@@ -205,7 +205,7 @@ export async function build(ctx) {
   const cover = [];
   for (const [x, z] of [[-5.5, 27.2], [5.5, 27.2], [0, 22], [-12, 20.6], [12.5, 21.3], [-4, 13.8], [7, 13], [-19.8, 9], [1.5, 7.8], [15, 9.4], [-9.5, 4.2], [10, 4.4], [21, 18], [24.8, 4], [-2.4, 3.3], [2.4, 3.3]]) { cover.push({ x, z }); cover.push({ x: -x, z: -z }); }
   return {
-    id: 'open', scene, root, world, nav, env, out, audio: 'open', rain, indoor: false,
+    id: 'openfield', scene, root, world, nav, env, out, audio: 'open', rain, indoor: false,
     spawns: [spawnLine(34.5, 0), spawnLine(-34.5, Math.PI)], bases: [{ x: 0, z: 35 }, { x: 0, z: -35 }], flag: { x: 0, z: 0 }, cover,
     targets: [[0, 16], [-8, 10], [9, 6], [-17, 2], [18, -2], [3, -11], [-6, -20], [13, -26], [-22, -12], [6, 25]],
     surface: (x, y, z) => paths(x, z) < 1.2 ? 'dirt' : 'grass',

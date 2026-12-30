@@ -30,6 +30,8 @@ function actions(parent, list) {
   for (const [label, fn, ghost, id] of list) { const b = el('button', 'btn' + (ghost ? ' ghost' : ''), label); if (id) b.id = id; b.onclick = fn; a.appendChild(b); }
 }
 
+export { chips, actions, el };
+
 export class Menus {
   constructor(audio) { this.audio = audio; this.screen = $('#screen'); this.panel = $('#panel'); this.bar = $('#customBar'); this.open = null; this.onClose = null; }
   begin(id, h2, h1) {
@@ -99,7 +101,7 @@ export class Menus {
     actions(p, [['閉じる', onBack]]);
   }
 
-  result(r, onLobby, onAgain) {
+  result(r, onLobby, onAgain, labels = ['ロビーへ戻る', 'もう一度']) {
     const p = this.begin('result', `RESULT　${r.modeName} ／ ${FIELDS[r.fieldId]?.name || ''}`, '');
     p.querySelector('h1').remove();
     const head = el('div'); head.id = 'resultHead'; p.appendChild(head);
@@ -122,7 +124,7 @@ export class Menus {
       tb.innerHTML = '<tr><th>名前</th><th>チーム</th><th>当てた</th><th>当たった</th><th>得点</th></tr>';
       for (const q of r.players) { const tr = el('tr', q.me ? 'me' : ''); [q.name, TEAM[q.team].name, q.hits, q.outs, q.score].forEach((v, i) => { const td = el('td', i === 1 ? 't' + q.team : '', v); tr.appendChild(td); }); tb.appendChild(tr); }
     }
-    actions(p, [['ロビーへ戻る', onLobby, true, 'bLobby'], ['もう一度', onAgain, false, 'bAgain']]);
+    actions(p, [[labels[0], onLobby, true, 'bLobby'], [labels[1], onAgain, false, 'bAgain']]);
   }
 
   custom(look, team, onChange, onClose) {

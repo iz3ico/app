@@ -17,6 +17,8 @@ import * as town from './maps/town.js';
 import * as openfield from './maps/openfield.js';
 import { ITEMS, defaultLoadout, normalizeLoadout } from './gear/catalog.js';
 import { armoryPanel } from './gear/panel.js';
+import { Online, ONLINE_MODES, MAX_PLAYERS } from './net/online.js';
+import { onlineScreens } from './net/lobby.js';
 
 const MAPS = { woodland, industrial, town, openfield };
 const $ = s => document.querySelector(s);
@@ -26,6 +28,9 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 const SAVE = 'fieldzero.v1';
 const settings = { sens: 1, vol: 0.8, bob: 1, quality: 'auto', invertY: false, voice: true, field: 'woodland', mode: 'team', weather: 'clear', team: 0, size: 5, level: 'normal', look: { ...DEFAULT_LOOK } };
 try { const s = JSON.parse(localStorage.getItem(SAVE) || '{}'); Object.assign(settings, s, { look: { ...DEFAULT_LOOK, ...(s.look || {}) } }); } catch { /* 保存が使えなくても遊べる */ }
+// 以前の版が保存した広場の名前を直す
+if (settings.field === 'open') settings.field = 'openfield';
+if (!MAPS[settings.field]) settings.field = 'woodland';
 // 装備と保存した4つのプリセット(壊れた保存は初期値にそろえる)
 settings.loadout = normalizeLoadout(settings.loadout);
 settings.presets = [0, 1, 2, 3].map(i => Array.isArray(settings.presets) && settings.presets[i] ? normalizeLoadout(settings.presets[i]) : null);
@@ -95,6 +100,7 @@ function ui({ touch = false, place = false, menu = false, hudOn = false } = {}) 
 function touchFacility(f) { for (const b of ['fire', 'jump', 'swap', 'recharge', 'zoom']) document.querySelector(`[data-btn=${b}]`).classList.toggle('hidden', f); }
 
 function title() {
+  quitOnline?.();
   state = 'title'; input.enabled = false; input.unlock(); menus.close(); $('#title').classList.remove('hidden'); ui(); $('#prompt').classList.add('hidden');
   audio.setEnv('facility', false, false);
 }
@@ -129,6 +135,7 @@ function facilityMenu() {
   openMenu(() => menus.pause('施設メニュー', [
     ['続ける', resume],
     ['フィールドを選んで試合へ', () => fieldSelect(), '受付の表示パネルからも選べます'],
+    ['オンライン対戦', () => onlineEntry(), '同じく開いている人と対戦'],
     ['装備ルームへ', () => { menus.close(); walk('equip'); openCustom(); }, '見た目と装備の変更'],
     ['ARMORY（装備展示室）へ', () => { menus.close(); walk('armory'); openArmory(); }, `メイン ${ITEMS[settings.loadout.primary].name}／サブ ${ITEMS[settings.loadout.secondary].name}`],
     ['セーフゾーンへ', () => { menus.close(); walk('safe'); }],
@@ -139,6 +146,11 @@ function facilityMenu() {
   ]));
 }
 function matchMenu() {
+  if (online) return openMenu(() => menus.pause('メニュー（対戦は止まりません）', [
+    ['試合に戻る', resume],
+    ['設定', () => showSettings(matchMenu)],
+    ['対戦から抜ける', () => { menus.close(); quitOnline(); leaveMatch(); walk('lobby'); }],
+  ]));
   openMenu(() => menus.pause('一時停止', [
     ['試合に戻る', resume],
     ...(match && match.mode === 'practice' ? [['練習を終えて結果を見る', () => { menus.close(); endMatch(match.result()); }]] : []),
@@ -197,22 +209,27 @@ function leaveMatch() {
   }
   hud.show(false); post.finalMat.uniforms.fade.value = 0; post.finalMat.uniforms.hitFlash.value = 0;
 }
-async function startMatch() {
+// game を渡すとオンライン対戦(進行役が決めたフィールドとルール)
+async function startMatch(game) {
   if (building) return;
+  if (!game && online) quitOnline();
   menus.close(); input.enabled = false; input.unlock(); ui(); $('#prompt').classList.add('hidden'); $('#title').classList.add('hidden');
-  leaveMatch(); state = 'loading';
-  const id = settings.field, weather = id === 'industrial' ? 'clear' : settings.weather;
+  leaveMatch(); state = 'loading'; paused = false;
+  const net = game ? online : null;
+  const id = game ? game.field : settings.field, mode = game ? game.mode : settings.mode, weather = id === 'industrial' ? 'clear' : game ? game.weather : settings.weather;
   try {
     await loading(`${FIELDS[id].name} を読み込んでいます…`, async () => {
-      map = await MAPS[id].build({ renderer, quality, weather, mode: settings.mode });
-      match = new Match({ mode: settings.mode, map, player, teamId: settings.team, look: settings.look, level: settings.level, loadout: settings.loadout, teamSize: settings.size, input, audio, hud, overlay, vibrate: p => navigator.vibrate?.(p) });
+      map = await MAPS[id].build({ renderer, quality, weather, mode });
+      match = new Match({ mode, net, map, player, teamId: net ? net.myTeam : settings.team, look: settings.look, level: settings.level, loadout: settings.loadout, teamSize: settings.size, input, audio, hud, overlay, vibrate: p => navigator.vibrate?.(p) });
       match.onEnd = r => endMatch(r);
+      if (net) { if (online === net) net.attach(match); else return; }
       renderer.shadowMap.needsUpdate = true;
       renderer.compile(map.scene, camera);
     });
   } catch (e) {
     console.error(e); showError(`フィールドの読み込みに失敗しました（${loadStats.failed.join(', ') || e.message}）。通信を確認して再読み込みしてください。`); return;
   }
+  if (net && online !== net) { leaveMatch(); title(); return; }
   state = 'match'; paused = false; input.enabled = true; ui({ touch: true, menu: true, hudOn: true }); touchFacility(false);
   overlay.scene.environment = map.scene.environment; overlay.scene.environmentIntensity = map.scene.environmentIntensity * 0.9;
   overlay.hemi.color.copy(map.env.zenith || map.env.horizon).lerp(new THREE.Color(1, 1, 1), 0.6); overlay.hemi.groundColor.copy(map.env.ground || new THREE.Color(0x333333));
@@ -225,13 +242,57 @@ function endMatch(r) {
   if (!r) return;
   lastResult = r; audio.chime(r.win); if (r.win !== null) audio.announce(r.win ? 'You win' : 'You lose');
   const fieldId = r.fieldId;
+  online?.ended();
   leaveMatch();
   fac.setResult(r); state = 'result'; paused = false; input.enabled = false; input.unlock(); ui();
   const s = fac.spawnAt.result; player.place(fac.world, s.x, s.z, s.yaw); player.apply(0.016);
   audio.setEnv('facility', false, false);
+  if (online) {
+    menus.result(r, () => { audio.click(); quitOnline(); menus.close(); walk('result'); }, () => { audio.click(); showLobby(); }, ['対戦から抜ける', '次の試合を待つ']);
+    return;
+  }
   settings.field = fieldId;
   menus.result(r, () => { audio.click(); menus.close(); walk('result'); }, () => { audio.click(); menus.close(); startMatch(); });
 }
+
+// ---------------- オンライン対戦 ----------------
+let online = null;
+// テスト用:手元の中継を使う(このコンピュータで開いた時だけ)
+const relayUrls = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.hash.slice(1)).get('relay')?.split(',') : null;
+const screens = onlineScreens({ menus, audio, settings, save, getOnline: () => online, join: joinOnline, quit: () => { quitOnline(); menus.close(); title(); } });
+function onlineEntry() {
+  if (online) return showLobby();
+  if (state === 'title') { $('#title').classList.add('hidden'); openMenu(() => screens.entry(() => resume())); }
+  else openMenu(() => screens.entry(() => resume()));
+}
+function joinOnline(word) {
+  try {
+    online = new Online({
+      word, relayUrls,
+      profile: () => ({ look: settings.look, loadout: settings.loadout }),
+      choice: () => ({ field: settings.field, mode: ONLINE_MODES.includes(settings.mode) ? settings.mode : 'team', weather: settings.weather }),
+      onStart: g => startMatch(g),
+      onAbort: () => { leaveMatch(); if (online) online.error = '相手がいなくなったので、試合を終えて待合室に戻りました。'; showLobby(); },
+      onNotice: t => { if (state === 'match') match?.ev(t, 'warn'); },
+    });
+  } catch (e) { console.error(e); online = null; showError('通信を始められませんでした。ページを開き直してください。'); return; }
+  showLobby();
+}
+function showLobby() {
+  state = 'lobby'; paused = false; input.enabled = false; input.unlock(); ui(); $('#title').classList.add('hidden'); $('#prompt').classList.add('hidden');
+  camera.clearViewOffset(); fac.setPreview(null);
+  screens.lobby();
+  audio.setEnv('facility', false, false);
+}
+function quitOnline() {
+  if (!online) return;
+  const o = online; online = null; o.leave();
+  if (state === 'lobby') state = 'title';
+}
+// 「戻る」で画面がそのまま復元された時は、切れた通信を残さず開き直す
+let left = false;
+addEventListener('pagehide', () => { if (online) { left = true; online.leave(); } });
+addEventListener('pageshow', e => { if (e.persisted && left) location.reload(); });
 
 // ---------------- 毎フレーム ----------------
 function interact(it) {
@@ -255,9 +316,9 @@ function update(dt) {
     else if (state === 'match') matchMenu();
     else if (state === 'facility') facilityMenu();
   }
-  if (state === 'title' || (paused && !map)) {
+  if (state === 'title' || state === 'lobby' || (paused && !map)) {
     if (fac) {
-      if (state === 'title') { const c = fac.titleCam(time); camera.position.copy(c.pos); camera.lookAt(c.look); }
+      if (state === 'title' || state === 'lobby') { const c = fac.titleCam(time); camera.position.copy(c.pos); camera.lookAt(c.look); }
       fac.update(dt, time, camera);
     }
   } else if (state === 'facility' || (state === 'result' && menus.open === null)) {
@@ -284,12 +345,15 @@ function update(dt) {
     fac.update(dt, time, camera);
   } else if (state === 'result') {
     fac.update(dt, time, camera);
-  } else if (state === 'match' && !paused && match) {
+  } else if (state === 'match' && (!paused || online) && match) {
+    // オンラインではメニューを開いても試合は進む(自分は動かない)
+    if (paused) Object.assign(ctl, { f: 0, s: 0, run: false, fire: false, zoom: false, lookX: 0, lookY: 0, wheel: 0 });
     if (player.zoomFov) { ctl.lookX *= player.zoomFov / 72; ctl.lookY *= player.zoomFov / 72; }
     player.look(ctl.lookX, ctl.lookY);
     ctl.crouch = input.take('KeyC') || input.take('ControlLeft'); ctl.jump = input.take('Space');
     ctl.cycle = input.take('KeyQ') ? 1 : ctl.wheel; ctl.recharge = input.take('KeyR'); ctl.zoomToggle = input.take('KeyZ'); ctl.inspect = input.take('KeyV');
     ctl.slot = -1; for (let i = 1; i <= 9; i++) if (input.take('Digit' + i)) ctl.slot = i - 1;
+    if (paused) Object.assign(ctl, { jump: false, crouch: false, cycle: 0, recharge: false, zoomToggle: false, inspect: false, slot: -1 });
     if (match.myState === 'active') player.update(dt, ctl, map.world, loud => audio.step(map.surface(player.pos.x, player.pos.y, player.pos.z), loud));
     else player.apply(dt);
     match.update(dt, ctl, camera, time);
@@ -299,6 +363,7 @@ function update(dt) {
       post.finalMat.uniforms.fade.value = match.fade; post.finalMat.uniforms.hitFlash.value = match.flash * 0.75;
     }
   }
+  if (online) { online.tick(building); if (online && state === 'lobby') screens.refresh(); }
   if (audio.ctx) {
     audio.update(dt);
     const f = new THREE.Vector3(); camera.getWorldDirection(f); audio.listener(camera.position, f);
@@ -341,6 +406,7 @@ addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 250));
 $('#menuBtn').onclick = () => { if (paused) resume(); else if (state === 'match') matchMenu(); else if (state === 'facility') facilityMenu(); else if (state === 'custom') { menus.close(); walk(); } else if (state === 'armory') armoryView.done(); };
 $('#prompt').onclick = () => { if (near && state === 'facility' && !paused) interact(near); };
+$('#bOnline').onclick = () => { unlockAudio(); audio.click(); onlineEntry(); };
 $('#bEnter').onclick = () => { unlockAudio(); audio.click(); walk('start'); };
 $('#bQuick').onclick = () => { unlockAudio(); audio.click(); player.place(fac.world, fac.spawnAt.lobby.x, fac.spawnAt.lobby.z, fac.spawnAt.lobby.yaw); player.apply(0.016); state = 'facility'; fieldSelect(); ui({ place: true, menu: true }); };
 $('#bArmory').onclick = () => { unlockAudio(); audio.click(); const s = fac.spawnAt.armory; player.place(fac.world, s.x, s.z, s.yaw); openArmory(null, () => walk('armory')); };
@@ -368,7 +434,7 @@ window.addEventListener('error', e => console.error('FIELD ZERO', e.message));
       THREE, settings, player, input, audio, camera, renderer,
       get state() { return state; }, get match() { return match; }, get map() { return map; }, get fac() { return fac; }, get paused() { return paused; },
       step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) update(dt); },
-      render, walk, startMatch, openCustom, title, resize, fieldSelect, facilityMenu, matchMenu, endMatch, interact,
+      render, walk, startMatch, openCustom, title, onlineEntry, joinOnline, get online() { return online; }, resize, fieldSelect, facilityMenu, matchMenu, endMatch, interact,
       info() { renderer.info.autoReset = false; renderer.info.reset(); render(); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries }; renderer.info.autoReset = true; return r; },
     };
   } else requestAnimationFrame(frame);
