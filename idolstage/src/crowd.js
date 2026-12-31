@@ -55,10 +55,10 @@ vec3 elbow(vec3 S,vec3 H,float sd){vec3 d=H-S;float l=length(d);float k=sqrt(max
 `;
 const CLOTH = /* glsl */`
 // 人影: 体は黒一色。輪郭にだけ、周りのペンライトと照明がうっすら回る
-vec3 lit(vec3 n,vec3 spot,float on,float h){
+vec3 lit(vec3 n,vec3 spot,float on,float h,float fs){
   float rim=pow(1.-clamp(n.z,0.,1.),2.6),up=.55+.45*n.y;
   vec3 c=vec3(.002)+uDeep*(.008+.018*uLit);
-  c+=rim*up*(uPen*uShow*(.034+.04*on)*smoothstep(.7,1.5,h)+mix(uMain,uWhite,.4)*uKey*.022+spot*.045);
+  c+=rim*up*(uPen*uShow*(.034+.04*on)*smoothstep(.7,1.5,h)+mix(uMain,uWhite,.4)*uKey*.022+spot*.045+(uPen*.16+uWhite*.03)*fs);
   return c;}
 `;
 export function buildCrowd(renderer, q) {
@@ -107,7 +107,7 @@ export function buildCrowd(renderer, q) {
   const m3 = near3dMat(), tier = [[q.seg, false, 420], [20, true, 60]].map(([sg, hi, cap]) => Array.from({ length: 6 }, (_, i) => { const base = person(i, sg, hi), g = new THREE.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
     const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', a); g.setAttribute('iS', b); g.instanceCount = 0;
     const x = new THREE.Mesh(g, m3); x.frustumCulled = false; x.userData.noReflect = true; group.add(x); return { g, a, b, cap, n: 0, x }; }));
-  const cand = ar.d, out = { group, total, near: 0, close: 0, around: [] }; let lx = 1e9, lz = 0, ly = 0;
+  const cand = ar.d, out = { cand, all: groups.flatMap(g => g.d), group, total, near: 0, close: 0, around: [] }; let lx = 1e9, lz = 0, ly = 0;
   out.update = (x, z, yaw, half) => { const dy = Math.atan2(Math.sin(yaw - ly), Math.cos(yaw - ly)); if (Math.hypot(x - lx, z - lz) < .5 && Math.abs(dy) < .22) return; lx = x; lz = z; ly = yaw;
     U.uNear.value.set(x, z, q.r3d); for (const t of tier) for (const m of t) m.n = 0; out.around.length = 0; out.near = out.close = 0; const fx = -Math.sin(yaw), fz = -Math.cos(yaw), cs = Math.cos(Math.min(3.1, half + .5));
     for (const s of cand) { const dx = s[0] - x, dz = s[2] - z, d2 = dx * dx + dz * dz; if (d2 > q.r3d * q.r3d + .5) continue; const d = Math.sqrt(d2); if (d < 7) out.around.push(s); if (d > 3.2 && (dx * fx + dz * fz) / d < cs) continue;
@@ -128,24 +128,24 @@ function bake(renderer) {
   return rt.texture;
 }
 const bodyMat = atlas => mat({ uniforms: { tA: { value: atlas } }, side: THREE.DoubleSide, vertexShader: POSE + LOCAL + /* glsl */`
-out vec3 vP,vX,vZ,vSp,vQ;out vec2 vU;flat out vec4 vS;out float vH,vOn;
-void main(){Pose P=pose(iP,iS);vec3 X,Z;basis(X,Z);float h=bodyH();vec3 q=position;vS=iS;vOn=P.on;vec3 l;vQ=vec3(q.xy,q.z);
+out vec3 vP,vX,vZ,vSp,vQ;out vec2 vU;flat out vec4 vS;out float vH,vOn,vFs;
+void main(){Pose P=pose(iP,iS);vec3 X,Z;basis(X,Z);float h=bodyH();vec3 q=position;vS=iS;vOn=P.on;vFs=P.fs;vec3 l;vQ=vec3(q.xy,q.z);
  if(q.z<.5){l=vec3(q.x*.36+P.sway*q.y,q.y*1.80+P.hop,0.);vU=vec2((q.x*.5+.5+floor(iS.w*5.99))/6.,q.y);}
  else{float sd=q.z<1.5?1.:-1.;vec3 S=vec3(sd*.175+P.sway,1.37+P.hop,.02),H=clampArm(S,q.z<1.5?P.hR:P.hL),E=elbow(S,H,sd);
   vec3 d=normalize((H-S).xy==vec2(0.)?vec3(0.,1.,0.):H-S);vec2 nn=normalize(vec2(-d.y,d.x)+1e-4);
   l=(q.y<.5?S:H)+vec3(nn*q.x*(q.y<.5?.05:.034),0.);l=mix(l,l+(E-(S+H)*.5)*.6,.0);vU=vec2(q.x,q.y);}
  vH=l.y;l*=h;vec3 w=iP+X*l.x+vec3(0.,l.y,0.)+Z*(l.z+(q.z>.5?.05:0.));vP=w;vX=X;vZ=Z;vSp=spotAt(iP+vec3(0.,1.4,0.),Z*.8+vec3(0.,.6,0.),.45);
  gl_Position=iP.y<-1.&&distance(iP.xz,uNear.xy)<uNear.z?vec4(9.,9.,9.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`, fragmentShader: CLOTH + /* glsl */`
-in vec3 vP,vX,vZ,vSp,vQ;in vec2 vU;flat in vec4 vS;in float vH,vOn;uniform sampler2D tA;
+in vec3 vP,vX,vZ,vSp,vQ;in vec2 vU;flat in vec4 vS;in float vH,vOn,vFs;uniform sampler2D tA;
 void main(){vec3 n;float k;
  if(vQ.z<.5){vec4 a=texture(tA,vU);if(a.a<.5)discard;a.rgb/=a.a;n=vec3(a.rg*2.-1.,0.);k=a.b;}else{n=vec3(vU.x*.9,.2,0.);k=vU.y<.3?.5:1.;}
  n.z=sqrt(max(.05,1.-dot(n.xy,n.xy)));
- vec3 c=lit(n,vSp,vOn,vH);
+ vec3 c=lit(n,vSp,vOn,vH,vFs);
  outC=vec4(air(c,vP),1.);}` });
 
 const near3dMat = () => mat({ side: THREE.DoubleSide, vertexShader: POSE + LOCAL + /* glsl */`
-in float aB,aC;out vec3 vP,vX,vZ,vSp,vNl,vHd;flat out vec4 vS;out float vH,vOn,vK,vBn,vEx;
-void main(){Pose P=pose(iP,iS);vec3 X,Z;basis(X,Z);float h=bodyH();vS=iS;vOn=P.on;vEx=P.ex;vK=aC;vBn=aB;vec3 l,n=normal;vHd=position-vec3(0.,1.605,0.);
+in float aB,aC;out vec3 vP,vX,vZ,vSp,vNl,vHd;flat out vec4 vS;out float vH,vOn,vK,vBn,vEx,vFs;
+void main(){Pose P=pose(iP,iS);vec3 X,Z;basis(X,Z);float h=bodyH();vS=iS;vOn=P.on;vFs=P.fs;vEx=P.ex;vK=aC;vBn=aB;vec3 l,n=normal;vHd=position-vec3(0.,1.605,0.);
  vec3 sh=vec3(P.sway,P.hop,0.);vec2 to=vec2(length(cameraPosition.xz-iP.xz),cameraPosition.y-iP.y-1.58*h);
  if(aB<.5){l=position;l.x+=P.sway*smoothstep(.3,1.4,l.y);l.y+=P.hop;}
  else if(aB>6.5){float a=P.sway*2.4+(iS.x-.5)*.20;float c=cos(a),s=sin(a);vec3 r=position-vec3(0.,1.47,0.);r.xy=mat2(c,-s,s,c)*r.xy;n.xy=mat2(c,-s,s,c)*n.xy;
@@ -156,9 +156,9 @@ void main(){Pose P=pose(iP,iS);vec3 X,Z;basis(X,Z);float h=bodyH();vS=iS;vOn=P.o
   else{l=mix(a,c,position.y)+u*position.x+v*position.z;n=normalize(u*n.x+v*n.z+d*n.y*.3);}}
  vH=l.y;vNl=n;l*=h;vec3 w=iP+X*l.x+vec3(0.,l.y,0.)+Z*l.z;vP=w;vX=X;vZ=Z;vSp=spotAt(iP+vec3(0.,1.4,0.),Z*.8+vec3(0.,.6,0.),.45);
  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`, fragmentShader: CLOTH + /* glsl */`
-in vec3 vP,vX,vZ,vSp,vNl,vHd;flat in vec4 vS;in float vH,vOn,vK,vBn,vEx;
+in vec3 vP,vX,vZ,vSp,vNl,vHd;flat in vec4 vS;in float vH,vOn,vK,vBn,vEx,vFs;
 void main(){vec3 n=normalize(vNl);if(vBn>6.5)n=normalize(vec3(vHd.x,vHd.y*.42,max(vHd.z,-.02)+.012));   // 頭は1つのかたまりの影にする(顔と髪の境目を出さない)
- vec3 c=lit(n,vSp,vOn,vH);
+ vec3 c=lit(n,vSp,vOn,vH,vFs);
  // 目の前では、手に持った光が腕と顔の縁を少しだけ照らす
  float ml=uMe.w*smoothstep(7.,1.5,length(vP.xz-uMe.xz));c+=uPen*ml*.035*pow(1.-clamp(n.z,0.,1.),2.)*(.5+.5*n.y);
  outC=vec4(air(c,vP),1.);}` });
@@ -173,7 +173,7 @@ void main(){Pose P=pose(iP,iS);vec3 X,Z;basis(X,Z);float h=bodyH();bool L=positi
  float show=(L?P.two:1.)*P.on;
  vec3 sd=normalize(cross(D,tc)+1e-5);float v=position.y*(ln+ww)-.09;
  w+=D*v+sd*position.x*ww;
- vU=vec2(position.x,v);vR=ww;vF=pow(hw/ww,.40)*show*(.82+.36*iS.z);vV=smoothstep(.5,3.,hw/px);vP=w;
+ vU=vec2(position.x,v);vR=ww;vF=pow(hw/ww,.40)*show*(.82+.36*iS.z)*(1.+1.5*P.fs);vV=smoothstep(.5,3.,hw/px);vP=w;
  gl_Position=(show<.01&&ds>40.)||(L&&P.two<.5)?vec4(9.,9.,9.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`, fragmentShader: /* glsl */`
 in vec3 vP;in vec2 vU;in float vF,vR,vV;
 void main(){if(uClip>.5&&vP.y<.015)discard;
