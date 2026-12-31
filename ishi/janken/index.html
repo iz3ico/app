@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>反射神経ジャンケン</title>
+<meta name="claude:search" content="スマホ縦画面で遊ぶ脳トレ・反射神経ジャンケンゲーム。相手の手を見て「勝って！」「負けて！」「あいこにして！」のお題どおりの手を制限時間内にタップする。赤・青・黄で画面全体が切り替わるポップなアーケード風で、コンボ倍率、ライフ3つ、ハイスコア、称号つき。後出しジャンケン、rock paper scissors reflex brain training game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@800&display=swap">
+<style>
+/* 色の役割：赤=勝って 青=負けて 黄=あいこ。画面全体がお題の色に変わる。ボタンや敵にはこの3色を使わない */
+:root{--ink:#1d1233;--mint:#35dcae;--paper:#fffaf0;--hot:#ff5fa2;--c1:#35dcae;--c2:#22c79a;
+  --pop:"Dela Gothic One","Hiragino Sans","Noto Sans JP",sans-serif;--txt:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif}
+*{box-sizing:border-box;min-width:0;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;color-scheme:light;color:var(--ink);font:800 16px/1.5 var(--txt);
+  background:repeating-conic-gradient(from 5deg at 50% 44%,var(--c1) 0 12deg,var(--c2) 12deg 24deg)}
+body.win{--c1:#f8283f;--c2:#dc1430}body.lose{--c1:#2a7bff;--c2:#1261ea}body.draw{--c1:#ffd81f;--c2:#ffc400}
+body.menu{background:repeating-conic-gradient(from 0deg at 50% 36%,#f8283f 0 20deg,#ffd81f 20deg 40deg,#2a7bff 40deg 60deg)}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible{outline:4px solid var(--hot);outline-offset:3px}
+[hidden]{display:none!important}
+.stroke{color:#fff;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;font-family:var(--pop);font-weight:400;line-height:1.1;white-space:nowrap}
+#app{height:100%;max-width:500px;margin:auto;container-type:size}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="menu">
+<div id="app">
+
+<style>
+#game{height:100cqh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+#hud{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 8px;background:var(--ink);color:#fff;border-radius:0 0 20px 20px}
+#hud div{flex:1;line-height:1.15}
+#score{font:400 30px/1.05 var(--pop);display:block;font-variant-numeric:tabular-nums}
+#hud small{font-size:13px;color:#d9cff2}
+#lives{display:flex;gap:4px}#lives svg{width:28px;height:28px;fill:var(--hot);transition:transform .3s,fill .3s}
+#lives .off{fill:#4a3d68;transform:scale(.75)}
+#mute{width:44px;height:44px;display:grid;place-items:center}#mute svg{width:28px;height:28px}
+#task{text-align:center;padding:min(2.4cqh,18px) 0 0;font-size:min(20cqw,13cqh)}
+#task.long{font-size:min(12.6cqw,13cqh);padding-block:min(3.6cqh,26px) 0}
+#arena{position:relative;min-height:0}
+#foe{position:absolute;inset:4px 0;height:calc(100% - 8px);width:100%;pointer-events:none}
+.pop{animation:pop .16s ease-out}@keyframes pop{from{transform:scale(.7)}60%{transform:scale(1.07)}}
+.shake{animation:shake .34s}@keyframes shake{20%{transform:translateX(-12px)}40%{transform:translateX(11px)}60%{transform:translateX(-8px)}80%{transform:translateX(5px)}}
+#combo{position:absolute;right:10px;top:8%;text-align:center;transform:rotate(7deg)}
+#combo b{display:block;font-size:min(13cqw,60px)}#combo span{font-size:min(5cqw,22px)}
+#combo.up{animation:up .3s}@keyframes up{40%{transform:rotate(7deg) scale(1.15)}}
+#mark{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#mark svg{position:absolute;inset:6% 0;height:88%;width:100%}
+.miss #mark svg{inset:18% auto auto 4%;width:27cqw;height:27cqw}
+#note{position:absolute;left:0;right:0;bottom:2%;text-align:center;font-size:min(7.6cqw,36px);pointer-events:none}
+.bit{position:absolute;left:50%;top:45%;width:20px;height:20px;margin:-10px;border:3px solid var(--ink);pointer-events:none}
+#gauge{margin:6px 14px 12px;height:30px;border-radius:15px;background:var(--ink);padding:5px;position:relative}
+#gauge div{height:100%;border-radius:10px;overflow:hidden}
+#bar{display:block;height:100%;background:#fff;transform-origin:left;border-radius:10px}
+.hurry #bar{background:var(--hot)}
+#deck{background:var(--ink);border-radius:24px 24px 0 0;padding:14px 12px calc(env(safe-area-inset-bottom,0px) + 24px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.key{height:clamp(112px,23cqh,190px);border-radius:26px;background:var(--paper);box-shadow:0 11px 0 #a99cc9,inset 0 -8px 0 #ece2d2;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;padding:8px 4px 12px;transition:opacity .15s}
+.key svg{height:100%;width:100%}.key span{font:400 min(6.2cqw,27px)/1.2 var(--pop)}
+.key.down,.key:active{transform:translateY(8px);box-shadow:0 3px 0 #a99cc9,inset 0 -8px 0 #ece2d2}
+.miss .key{opacity:.35}.miss .key.ans{opacity:1;background:var(--mint);box-shadow:0 11px 0 #14906d;animation:up2 .4s 2}@keyframes up2{50%{transform:scale(1.07)}}
+</style>
+<main id="game" hidden>
+  <header id="hud">
+    <div><b id="score">0</b><small>ハイスコア <span id="hi">0</span></small></div>
+    <span id="lives" role="img" aria-label="ライフ3"></span>
+    <button id="mute" aria-label="音のオン・オフ"></button>
+  </header>
+  <div id="task" class="stroke" aria-live="assertive"></div>
+  <div id="arena">
+    <svg id="foe" viewBox="0 0 200 292" aria-hidden="true"></svg>
+    <div id="combo" hidden><b class="stroke"></b><span class="stroke"></span></div>
+    <div id="mark"></div>
+    <div id="note" class="stroke"></div>
+  </div>
+  <div id="gauge" role="img" aria-label="残り時間"><div><i id="bar"></i></div></div>
+  <div id="deck"></div>
+</main>
+
+<style>
+.screen{height:100cqh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 2.5cqh) 16px calc(env(safe-area-inset-bottom,0px) + 22px);text-align:center}
+.screen h1{margin:0;font-size:min(16.5cqw,10cqh)}.screen h1 small{display:block;font-size:.5em}
+#titlefoe{flex:1 1 0;height:0;min-height:0;width:100%;overflow:visible}
+.card{width:100%;background:var(--paper);border:5px solid var(--ink);border-radius:24px;padding:12px 14px}
+.card p{margin:0;text-wrap:balance}
+.card>p{word-break:keep-all}
+#rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+#rules span{border-radius:12px;padding:5px 2px;font:400 min(4.6cqw,20px)/1.4 var(--pop);color:#fff}
+#rules small{display:block;font:800 13px/1.3 var(--txt)}
+.go{flex:none;width:100%;height:clamp(64px,11cqh,84px);border-radius:26px;background:var(--mint);border:5px solid var(--ink);box-shadow:0 9px 0 var(--ink);font:400 min(8.5cqw,36px)/1 var(--pop);margin-bottom:9px}
+.back{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:22px;background:var(--ink);color:#fff;font-size:15px;text-decoration:none}
+.back:focus-visible{outline:4px solid var(--hot);outline-offset:3px}
+.go:active{transform:translateY(7px);box-shadow:0 2px 0 var(--ink)}
+</style>
+<section id="title" class="screen">
+  <h1 class="stroke"><small>脳トレ</small>反射神経<br>ジャンケン</h1>
+  <svg id="titlefoe" viewBox="0 0 200 292" aria-hidden="true"></svg>
+  <div class="card">
+    <p>相手の手を見て、<wbr>お題どおりの手をタップ！</p>
+    <div id="rules">
+      <span style="background:#dc1430">勝って！<small>勝つ手</small></span>
+      <span style="background:#1261ea">負けて！<small>負ける手</small></span>
+      <span style="background:#ffd020;color:var(--ink)">あいこ！<small>同じ手</small></span>
+    </div>
+    <p>ミス3回で終了　ハイスコア <span id="hi0">0</span></p>
+  </div>
+  <button class="go" id="start">スタート</button>
+  <a class="back" href="../">石のページへもどる</a>
+</section>
+
+<style>
+#over h2{margin:0;font-size:min(11.5cqw,7.5cqh)}
+#overfoe{flex:1 1 0;height:0;min-height:0;width:100%;overflow:visible}
+#rank{margin:0 -14px 8px;background:var(--ink);color:#ffd81f;font:400 min(7.4cqw,32px)/1.25 var(--pop);padding:6px 8px 8px}
+#rank small{display:block;font:800 14px/1.4 var(--txt);color:#fff}
+#final{font:400 min(17cqw,9cqh)/1.25 var(--pop);font-variant-numeric:tabular-nums;display:block}
+#best{display:inline-block;padding:1px 14px;border-radius:14px}#best.new{background:var(--hot)}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 6px;border-block:3px solid var(--ink);padding:5px 0}
+#stats b{display:block;font:400 22px/1.2 var(--pop)}#stats span{font-size:13px;line-height:1.3}
+#next{font-size:14px}
+@media(max-height:560px){#titlefoe,#overfoe{visibility:hidden}}
+#pause{position:fixed;inset:0;background:#1d1233f2;color:#fff;display:grid;place-content:center;gap:24px;padding:24px;text-align:center;z-index:5}
+#pause .go{color:var(--ink);width:min(80vw,340px)}#pause p{margin:0;font:400 32px var(--pop)}
+</style>
+<section id="over" class="screen" hidden>
+  <h2 class="stroke">ゲームオーバー</h2>
+  <svg id="overfoe" viewBox="0 0 200 292" aria-hidden="true"></svg>
+  <div class="card" style="padding-top:0;overflow:hidden">
+    <p id="rank"><small>あなたの称号</small><span></span></p>
+    <b id="final">0</b>
+    <span id="best"></span>
+    <div id="stats"></div>
+    <p id="next"></p>
+  </div>
+  <button class="go" id="retry">もう一回！</button>
+  <a class="back" href="../">石のページへもどる</a>
+</section>
+<div id="pause" hidden><p>ひとやすみ中</p><button class="go" id="resume">つづける</button></div>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i), INK='#1d1233';
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+
+/* ===== 調整用の数値 ===== */
+const START=3, SHRINK=.96, FLOOR=.85, RELIEF=.5, LIVES=3;   // 最初の秒数 / 正解ごとの倍率 / 最短秒数 / ミス時に戻る秒数
+const MULT=[[30,5],[20,4],[10,3],[5,2],[0,1]];               // [コンボ数, 倍率]
+const RANKS=[[0,'ねぼけまなこ'],[1000,'ジャンケン見習い'],[3000,'ひらめきルーキー'],[6000,'あまのじゃく名人'],[11000,'反射神経マスター'],[20000,'電光石火の頭脳'],[35000,'ジャンケンの神']];
+const HANDS=['グー','チョキ','パー'];                          // h は (h+1)%3 に勝つ
+const TASKS=[{k:'win',t:'勝って！',add:2},{k:'lose',t:'負けて！',add:1},{k:'draw',t:'あいこにして！',add:0}]; // 正解 = (敵の手+add)%3
+
+/* ===== 絵（SVG） ===== */
+const ln=(p,w,c)=>`<line x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const both=(p,w,c)=>ln(p,w+13,INK)+ln(p,w,c);
+const palm=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="26" fill="${c}"/>`;
+function hand(h,c,sh){
+  const cuff=`<rect x="64" y="168" width="72" height="26" rx="10" fill="#ff5fa2" stroke="${INK}" stroke-width="6.5"/>`;
+  let s='';
+  if(h===2){
+    const f=[[72,112,50,42],[92,106,86,24],[113,106,122,26],[131,114,157,50]], th=[70,146,24,112];
+    s=f.map(p=>ln(p,36,INK)).join('')+ln(th,38,INK)+palm(51.5,88.5,97,94,INK)+f.map(p=>ln(p,23,c)).join('')+ln(th,25,c)+palm(58,95,84,81,c)
+      +`<path d="M78 150q22-22 48-16" fill="none" stroke="${sh}" stroke-width="7" stroke-linecap="round"/>`;
+  }else if(h===1){
+    const f=[[82,112,54,32],[112,112,146,32]];
+    s=f.map(p=>ln(p,39,INK)).join('')+palm(49.5,89.5,101,92,INK)+f.map(p=>ln(p,26,c)).join('')+palm(56,96,88,79,c)
+      +both([132,122,132,140],20,c)+both([110,126,110,146],20,c)+both([66,150,104,140],23,c);
+  }else{
+    s=palm(39.5,63.5,121,118,INK)+palm(46,70,108,105,c)+[60,87,114,140].map((x,i)=>both([x,72+(i%3?-6:0),x,114],22,c)).join('')
+      +both([56,146,112,138],26,c);
+  }
+  return s+cuff;
+}
+const EYES={
+  normal:`<circle cx="74" cy="236" r="15" fill="#fff"/><circle cx="126" cy="236" r="15" fill="#fff"/><circle cx="76" cy="233" r="7"/><circle cx="124" cy="233" r="7"/><path d="M84 264q16 11 32 0" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`,
+  ouch:`<path d="M64 226l20 20m0-20l-20 20M116 226l20 20m0-20l-20 20M80 268q7-9 14 0t14 0t14 0" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`,
+  laugh:`<path d="M60 240q14-20 28 0M112 240q14-20 28 0" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M76 252h48q-3 28-24 28t-24-28z" fill="${INK}"/><path d="M88 272q12-9 24 0q-12 11-24 0z" fill="#ff5fa2"/>`
+};
+const foe=(h,face)=>`<ellipse cx="100" cy="286" rx="92" ry="9" fill="${INK}" opacity=".35"/>
+<path d="M18 284q-4-92 82-92t82 92z" fill="#35dcae" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="M150 210q24 22 26 70h-20q6-40-6-70z" fill="#1fb98c"/>
+<g fill="${INK}">${EYES[face]}</g><g class="h">${hand(h,'#fff','#cfc6e6')}</g>`;
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 8-10 13z"/></svg>';
+
+/* ===== 保存 ===== */
+let mem={hi:0,mute:false};
+try{const m=JSON.parse(localStorage.getItem('reflex-janken'));if(m)mem={hi:+m.hi||0,mute:!!m.mute}}catch(e){}
+const save=()=>{try{localStorage.setItem('reflex-janken',JSON.stringify(mem))}catch(e){}};
+
+/* ===== 効果音（Web Audio API） ===== */
+let ac,out;
+function wake(){
+  try{
+    if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.5;
+      const c=ac.createDynamicsCompressor();out.connect(c);c.connect(ac.destination)}
+    if(ac.state!=='running')ac.resume().catch(()=>{});
+  }catch(e){}
+}
+function note(f,at,len,type='square',vol=.2,to){
+  if(!ac||mem.mute||ac.state!=='running')return;
+  const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+  o.connect(g);g.connect(out);o.start(t);o.stop(t+len+.02);
+}
+const semi=n=>523.25*2**(n/12), SCALE=[0,2,4,7,9,12,14,16];
+const sfx={
+  ok(c){const b=SCALE[Math.min(c-1,7)];[0,4,7].forEach((n,i)=>note(semi(b+n),i*.045,.13,'square',.13));note(semi(b+12),.135,.24,'triangle',.3)},
+  level(){[0,4,7,12,16].forEach((n,i)=>note(semi(12+n),.1+i*.05,.16,'square',.12))},
+  ng(){note(190,0,.4,'sawtooth',.28,60);note(140,.02,.42,'square',.18,48)},
+  tick(){note(1150,0,.05,'square',.09)},
+  count(n){note(n<2?440:880,0,n<2?.12:.3,'square',.16)},
+  over(){[7,4,0,-5].forEach((n,i)=>note(semi(n-12),.15+i*.17,.26,'triangle',.35))},
+  best(){[0,4,7,12,7,12,16].forEach((n,i)=>note(semi(n),.15+i*.1,.2,'square',.15))}
+};
+
+/* ===== 状態 ===== */
+let state='menu',score,combo,maxCombo,right,lives,limit,times,q,t0,timer,raf,ticks;
+const mult=()=>MULT.find(m=>combo>=m[0])[1];
+const fmt=n=>n.toLocaleString('ja-JP');
+const later=(f,ms)=>{clearTimeout(timer);timer=setTimeout(f,ms)};
+const replay=(el,c)=>{el.classList.remove(c);void el.getBoundingClientRect();el.classList.add(c)};
+const show=id=>{for(const s of['title','game','over'])$(s).hidden=s!==id};
+function hud(){
+  $('score').textContent=fmt(score);$('hi').textContent=fmt(Math.max(mem.hi,score));
+  [...$('lives').children].forEach((h,i)=>h.classList.toggle('off',i>=lives));$('lives').setAttribute('aria-label','ライフ'+lives);
+  $('combo').hidden=combo<2;const[b,s]=$('combo').children;b.textContent='×'+mult();s.textContent=combo+'コンボ';
+}
+function drawMute(){
+  $('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="#fff"/>${mem.mute?'<path d="M17 9l5 6m0-6l-5 6"/>':'<path d="M17 9q2 3 0 6M20 6q4 6 0 12"/>'}</svg>`;
+  $('mute').setAttribute('aria-pressed',mem.mute);
+}
+function clean(){$('mark').innerHTML='';$('note').textContent='';$('game').classList.remove('miss','hurry');document.querySelectorAll('.key').forEach(k=>k.classList.remove('ans','down'))}
+function say(t){$('task').textContent=t;$('task').classList.toggle('long',t.length>5)}
+
+/* ===== 進行 ===== */
+function begin(){
+  score=combo=maxCombo=right=0;lives=LIVES;limit=START;times=[];q=null;
+  hud();show('game');count(0);
+}
+function count(n){
+  state='count';clean();document.body.className='';$('bar').style.transform='';
+  if(n===3)return ask();
+  $('foe').innerHTML=foe(0,'normal');replay($('foe'),'pop');say(['じゃん','けん','ぽん！'][n]);sfx.count(n);later(()=>count(n+1),n<2?420:380);
+}
+function ask(){
+  clean();let e,k;
+  do{e=Math.random()*3|0;k=Math.random()*3|0}while(q&&q.e===e&&q.k===k);   // 同じ問題は続けて出さない
+  q={e,k,a:(e+TASKS[k].add)%3};
+  document.body.className=TASKS[k].k;say(TASKS[k].t);$('foe').innerHTML=foe(e,'normal');replay($('foe'),'pop');
+  ticks=[.45,.3,.15];state='play';t0=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+}
+function loop(){
+  if(state!=='play')return;
+  const r=1-(performance.now()-t0)/1000/limit;
+  if(r<=0)return miss(-1);
+  $('bar').style.transform=`scaleX(${r})`;
+  if(r<ticks[0]){ticks.shift();sfx.tick();$('game').classList.toggle('hurry',r<.33)}
+  raf=requestAnimationFrame(loop);
+}
+function answer(i){
+  if(state!=='play')return;
+  const s=(performance.now()-t0)/1000;
+  if(s<.12)return;                       // 前の問題の連打が次に入るのを防ぐ
+  if(s>=limit)return miss(-1);
+  i===q.a?hit(s):miss(i);
+}
+function hit(s){
+  state='wait';const before=mult();
+  combo++;right++;maxCombo=Math.max(maxCombo,combo);times.push(s);
+  const m=mult(),pt=Math.round((100+50*(1-s/limit))/10)*10*m;
+  score+=pt;limit=Math.max(FLOOR,limit*SHRINK);
+  hud();replay($('combo'),'up');sfx.ok(combo);if(m>before)sfx.level();
+  $('foe').innerHTML=foe(q.e,'ouch');$('note').textContent=(m>before?`倍率×${m}！ `:'')+'+'+fmt(pt);
+  $('mark').innerHTML=`<svg viewBox="0 0 200 200" fill="none"><circle cx="100" cy="100" r="78" stroke="${INK}" stroke-width="32"/><circle cx="100" cy="100" r="78" stroke="#fff" stroke-width="18"/></svg>`;
+  burst();later(ask,m>before?480:300);
+}
+function miss(i){
+  state='wait';cancelAnimationFrame(raf);lives--;combo=0;limit=Math.min(START,limit+RELIEF);
+  hud();sfx.ng();if(i<0)$('bar').style.transform='scaleX(0)';
+  $('foe').innerHTML=foe(q.e,'laugh');replay($('arena'),'shake');
+  $('mark').innerHTML=i<0?'':`<svg viewBox="0 0 200 200" fill="none" stroke-linecap="round"><path d="M36 36l128 128m0-128L36 164" stroke="${INK}" stroke-width="42"/><path d="M36 36l128 128m0-128L36 164" stroke="#ff5fa2" stroke-width="26"/></svg>`;
+  $('note').textContent=(i<0?'時間切れ！ ':'')+'正解は'+HANDS[q.a];
+  $('game').classList.add('miss');$('deck').children[q.a].classList.add('ans');
+  later(lives?ask:finish,1150);
+}
+function burst(){
+  if(calm.matches||!$('arena').animate)return;
+  for(let i=0;i<12;i++){
+    const d=document.createElement('i'),a=i/12*6.283+Math.random()*.4,r=130+Math.random()*90;
+    d.className='bit';d.style.cssText=`background:${['#fff','#35dcae','#ff5fa2'][i%3]};border-radius:${i%2?'50%':'4px'}`;$('arena').append(d);
+    d.animate([{transform:'scale(1)'},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) rotate(${a*90}deg) scale(.2)`}],{duration:480,easing:'cubic-bezier(.1,.7,.4,1)'}).onfinish=()=>d.remove();
+  }
+}
+function finish(){
+  state='over';const best=score>mem.hi,old=mem.hi;if(best){mem.hi=score;save()}
+  const n=RANKS.filter(r=>score>=r[0]).length,nx=RANKS[n];
+  document.body.className='menu';show('over');
+  $('overfoe').innerHTML=foe(best?1:2,best?'ouch':'laugh');
+  $('rank').lastChild.textContent=RANKS[n-1][1];$('final').textContent=fmt(score);
+  $('best').textContent=best?'ハイスコア更新！':'ハイスコア '+fmt(old);$('best').classList.toggle('new',best);
+  const avg=times.length?(times.reduce((a,b)=>a+b)/times.length).toFixed(2)+'秒':'—';
+  $('stats').innerHTML=[['正解',right+'問'],['最大コンボ',maxCombo],['平均タイム',avg]].map(s=>`<span>${s[0]}<b>${s[1]}</b></span>`).join('');
+  $('next').textContent=nx?`次の称号まで あと${fmt(nx[0]-score)}点`:'最高の称号に到達！';
+  best?sfx.best():sfx.over();
+  const b=$('retry');b.disabled=true;setTimeout(()=>b.disabled=false,450);   // 勢いの連打で結果を飛ばさない
+}
+
+/* ===== 操作 ===== */
+$('deck').innerHTML=HANDS.map((h,i)=>`<button class="key" data-i="${i}"><svg viewBox="10 0 180 200" aria-hidden="true">${hand(i,'#ffd3a1','#e9a868')}</svg><span>${h}</span></button>`).join('');
+$('lives').innerHTML=HEART.repeat(LIVES);
+[...$('deck').children].forEach((k,i)=>{
+  k.addEventListener('pointerdown',e=>{e.preventDefault();wake();k.classList.add('down');setTimeout(()=>k.classList.remove('down'),110);answer(i)});
+  k.addEventListener('click',e=>{if(e.detail===0)answer(i)});            // キーボード・読み上げ操作用
+});
+addEventListener('keydown',e=>{const i=['1','2','3'].indexOf(e.key);if(i>=0&&!e.repeat){wake();answer(i)}});
+$('start').onclick=$('retry').onclick=()=>{wake();begin()};
+$('mute').onclick=()=>{mem.mute=!mem.mute;save();drawMute();wake();sfx.tick()};
+$('resume').onclick=()=>{wake();$('pause').hidden=true;count(0)};
+// アプリを切り替えたら一時停止
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden||!['count','play','wait'].includes(state))return;
+  clearTimeout(timer);cancelAnimationFrame(raf);
+  if(lives<1)return finish();
+  state='pause';$('pause').hidden=false;
+});
+// スクロール・ピンチ拡大・長押しメニューを止める
+for(const n of['touchmove','gesturestart','dblclick','contextmenu'])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
+
+/* ===== 起動 ===== */
+$('hi0').textContent=fmt(mem.hi);drawMute();$('titlefoe').innerHTML=foe(1,'normal');
+document.fonts?.load('40px "Dela Gothic One"','勝って負けあいこにし！じゃんぽグーチョキパ×コンボ倍率時間切れ正解は+0123456789').catch(()=>{});
+}
+</script>
+</body>
+</html>
