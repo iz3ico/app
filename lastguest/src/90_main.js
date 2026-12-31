@@ -1,0 +1,2 @@
+if(location.hash==='#dev')window.__lg={hideTitle,get sc(){return sc},get show(){return show},get S(){return S},set S(v){S=v},Steps,Rooms,Items,Def,next,run,warp,setMap,frame,scene,hud,step,keys,press,interact,store,Nav,get busy(){return busy},get mode(){return mode},set mode(v){mode=v},get advance(){return advance},get near(){return near},hit,findNear,EDGE,get actors(){return actors},goalMark,snapCam,toTitle,newGame,reset,cfg,layout,Snd,view,set fast(v){fast=v},set tt(v){titleT=v},give,look,T_:()=>T,rc,ending,dance,truth,set fade(v){fade=fadeTo=v}};
+boot();

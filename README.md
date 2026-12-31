@@ -1,10 +1,10 @@
-# あそびば — きゅうじゅういちの扉
+# あそびば — きゅうじゅうさんの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — きゅうじゅういちの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — きゅうじゅうさんの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -100,3 +100,4 @@
 | `idolstage/` | IDOL STAGE — YOUR COLOR, YOUR STAGE. 担当カラーを選び、満員のドームのステージ中央から客席を眺める 3D ライブ鑑賞空間。ペンライト・照明・床の映り込みが選んだ色に連動。花道とセンターステージを歩けて（指・キーボード）、近づいたファンが手を振って叫ぶ。ウインク・手を振る・投げキスのファンサに、向けた方向のファンが応える。何もしなくても照明演出が続く。Three.js、形・質感・音はすべてコードで生成（外部の画像・音源なし、書体は SIL OFL）。PC とスマホ対応。`npm install` のあと `idolstage/src/` を `build.py` で 1 ファイルにまとめる |
 | `sunken/` | THE SUNKEN SANCTUARY（月下の水没神殿）— 満月の下、水に沈んだ古代神殿を一人称で歩いて眺める 3D 景観ゲーム。溝のある列柱と彫刻の破風、崩れた天井と翼の像の祭壇、水面の映り込み・屈折・水底の光、苔と蔦、正体不明の発光植物 3 種（水面の蓮・水底の小花・石の間の花）。音楽と環境音はコードで合成（音量は別々に調整）。Three.js（単一 HTML、WASD / スマホはスティック） |
 | `tabiji/` | 旅路 — 焚き火から、地の底へ。CAMPFIRE・THE HIDDEN SHRINE・CRYSTAL ABYSS を出口でつないで歩く 3D 景観。元の 3 作は読み込むだけで書き換えず、歩行と出口を `tabiji/*.js` で足している（元の 3 作のコードを大きく変えたら `tabiji` も確認する） |
+| `lastguest/` | LAST GUEST（THE HOTEL OF FORGOTTEN SOULS）— 夜勤の受付係として古いホテルの一夜を過ごす、2D ドット絵のミステリーアドベンチャー。全章とエンディングまで。セーブ・会話ログ・記録、PC とスマホ（縦横）対応。絵・音楽・効果音はコードで作成（題字と外観は原画から変換、文字は DotGothic16 と IM Fell の OFL）。`lastguest/src/` を `python3 build.py` で 1 ファイルにまとめる |
