@@ -51,7 +51,9 @@ const MEM={
 
 const STORY={
 has(m,id){if(m==='cafe'&&id==='seat')return G.ch===2&&!F().ate;if(m==='room'&&id==='bed')return true;return!!lookText(m,id)},
-hint(){const f=F();switch(G.ch){
+parkDone(){const f=F();return G.ch===3?!!f.key3:G.ch===4?!!(f.mA&&f.mB&&f.mD):true},
+mark(){const f=F(),c=G.ch,gate={x:240,y:340,up:0};if(G.map!=='park')return null;if(this.parkDone())return gate;const it=ents.find(e=>e.item);if(it)return{x:it.x,y:it.y,up:26};if(c===4&&!f.mB){const e=find('friend');if(e)return{x:e.x,y:e.y,up:52}}if(c===3&&!f.surround&&!ents.some(e=>e.kind))return{x:240,y:226,up:0};return null},
+hint(){const f=F();if(G.map==='park'){if(this.parkDone())return'下の出口から、公園を出る';if(G.ch===3&&!f.surround)return ents.some(e=>e.kind)?'化け物を倒す':'公園の奥へ進む'}switch(G.ch){
  case 0:return!f.win?'窓の外を調べる':'外へ出て、右へ進む';
  case 1:return!f.k1?'右へ進む':!f.looked?'商店街の様子を見に行く':'家に帰って、ベッドを調べる';
  case 2:return!f.meet?'交差点で友人に会う':!f.bread?'商店街でパンを買う':!f.ate?'喫茶店に入る':'家に帰って、ベッドを調べる';
@@ -107,7 +109,7 @@ async gate(m,id){const f=F(),c=G.ch;
   if(id==='left'&&c===5&&f.police&&!f.k10)return'……ふさがれている。'}
  if(m==='shotengai'&&id==='cafe'){if(c===1)return'扉が、内側から花に押さえられている。';if(c===2&&!f.bread)return'先に、パンを買っていこう。';if(c===2&&f.ate)return'また明日、来よう。';if(c===5&&f.police)return'……逃げないと。'}
  if(m==='shotengai'&&id==='left'&&c===2&&f.meet&&!f.ate)return'友人が、喫茶店で待っている。';
- if(m==='park'){if(c===3&&!f.key3)return f.surround?'……何か、落ちている。':null;if(c===4&&!(f.mA&&f.mB&&f.mD))return'もう少し、ここにいよう。'}
+ if(m==='park'){if(c===3&&!f.key3)return f.surround?'道の真ん中で、何かが光っている。\nまだ、行けない。':null;if(c===4&&!(f.mA&&f.mB&&f.mD))return f.mB?'公園の中で、花びらが光っている。\nまだ、行けない。':'ベンチで、友人が待っている。'}
  return null},
 
 /* ---- 調べる・話す ---- */
@@ -192,7 +194,7 @@ async meet2(){const f=F(),e=find('friend');cine=1;f.meet=1;await lines([FR_,'あ
 async lunch(){const f=F();cine=1;await walkTo(P,164,50);P.dir=1;P.sit=7;await wait(.4);const m=find('master');await lines([FR_,'遅ーい。もう頼んじゃったよ。']);await walkTo(m,262,46);await say('店主','オムライスふたつ、お待たせしました。');walkTo(m,330,46);Snd.sfx('eat');await wait(1.4);await lines('温かい。ちゃんと、味がする。');G.hp=5;await lines([FR_,'ちゃんと食べてるとこ見ると、安心する。'],'「大げさだよ」',[FR_,'……大げさじゃ、ないよ。'],'それから、他愛のない話をした。','何も起きなかった。','何も起きないことが、こんなに嬉しい。');f.ate=1;await fadeOut(1.2);G.time='evening';place('shotengai',552,138,1);setMusic();cine=1;await fadeIn(1.4);cine=0;return this.bye()},
 async bye(){const f=F(),e=find('friend');if(f.bye)return;f.bye=1;cine=1;P.dir=1;await lines([FR_,'おいしかったー。\nじゃあ、また明日ね。'],'「うん、また明日」',[FR_,'……約束だよ？']);if(e){await walkTo(e,820,56);gone(e)}cine=0;await lines('夕焼けがきれいだ。……帰ろう。');save('auto')},
 /* ---- 第3章 ---- */
-async ambush(){const f=F();cine=1;await wait(.3);const S=[['m6',96,176],['m9',392,178],['m5',150,292],['m6',330,296]];Snd.garble(.2,1.2);for(const[k,x,y]of S){const e=addE(k,x,{y,still:1,range:999,awake:1});burst(x,y,10);await wait(.25)}shake=3;await lines('……囲まれた。');cine=0;for(const e of ents)if(e.kind){e.still=0;e.sp*=.8;e.onKill=q=>{if(!ents.some(z=>z.kind)){run(async()=>{f.surround=1;await wait(1.2);item('key','key',clamp(q.x,60,420),clamp(q.y,120,310));const it=find('key');if(blocked(it.x,it.y,10)){it.x=240;it.y=232}Snd.sfx('shine');await lines('……静かになった。');save('auto')})}}}},
+async ambush(){const f=F();cine=1;G.hp=5;await wait(.3);const S=[['m6',96,176],['m9',392,178],['m5',150,292],['m6',330,296]].slice(Math.min(3,Math.max(f.parkK||0,f.tryP||0)));Snd.garble(.2,1.2);for(const[k,x,y]of S){const e=addE(k,x,{y,still:1,range:999,awake:1});burst(x,y,10);await wait(.25)}shake=3;await lines('……囲まれた。');cine=0;const go=n=>ents.filter(e=>e.kind).slice(0,n).forEach(e=>e.still=0);go(2);for(const e of ents)if(e.kind){e.sp*=.8;e.onKill=q=>{f.parkK=(f.parkK||0)+1;go(2);if(!ents.some(z=>z.kind)){run(async()=>{f.surround=1;await wait(1.2);await lines('……静かになった。');item('key','key',240,232);Snd.sfx('shine');save('auto');await lines('道の真ん中で、何かが光っている。')})}}}},
 /* ---- 第4章 ---- */
 async meet4(){const f=F(),e=find('friend');f.meet4=1;cine=1;await lines([FR_,'おはよう。\n……今日は、来てくれたんだ。'],'「昨日も会ったよ」',[FR_,'え？ ……うん、そうだね。']);await say(FR_,'それでね、昨日───',{auto:.25});Snd.duck(1);glitch=.25;await wait(.9);await say(FR_,'　　　　　　　　　　　　　　　　　',{auto:.9,pitch:1});e.view='front';e.pose='hurt';await say('口は動いている。\nでも、声が聞こえない。');await wait(.7);floatText('「……もう、いないんだよ」',W/2,60,.55,'#ffffff');await wait(1);e.view='side';e.pose=null;glitch=.2;Snd.duck(0);await lines([FR_,'……って話。ちゃんと聞いてた？'],'「うん、聞いてたよ」','一瞬、とても悲しそうな顔に見えた。',[FR_,'公園、寄っていかない？\n桜、きれいだよ。']);await walkTo(e,61,60);gone(e);cine=0;save('auto')},
 async bench4(){const f=F();cine=1;await lines([FR_,'ここ、よく三人で来たよね。'],'「……三人？」');await memory([['───','先に帰ってて。すぐ追いつくから。',{slow:1}],'いつもの別れ道だった。','いつものように、手を振った。','それが、最後に交わした言葉だった。'],MEM.back);cine=1;await lines([FR_,'……ううん。なんでもない。'],'友人のカバンに、キーホルダーがない。');f.mB=1;cine=0;item('mA','f5',240,190);item('mD','f5',372,292);Snd.sfx('shine');await lines('公園のあちこちで、\n花びらが光っている気がする。');save('auto')},
@@ -219,7 +221,7 @@ async truth(){cine=1;await walkTo(P,132,30);P.dir=-1;bigItem={n:'pill2',t:0};awa
 async ending(){store.cleared=1;delete store.auto;flush();await wait(4);Snd.sfx('alarmFar');await wait(6);scene='ending';END.t=0;END.logo=0;fadeCol='#fff4e0';fade=1;Snd.bgm('end',1);await fadeIn(5);await wait(1.5);await tween(3,k=>END.logo=k);await wait(8);await fadeOut(3,'#07050f');await wait(1);await centerText('END',4);await wait(1);toTitle()},
 
 async down(){cine=1;stop=0;P.anim='hurt';Snd.duck(1);await fadeOut(1.2);await centerText('……まだ、覚めない。',2.2);G.hp=5;const m=G.map;const E=MAPS[m];Snd.duck(0);
- if(G.ch===3&&m==='park'){G.f.amb3=0;place('park',240,318)}else{const x=G.ch===5&&G.f.police?(m==='front'?610:m==='crossing'?(G.f.k10?230:390):560):16;place(m,x,138,x>100?-1:1);if(G.f.police)P.dir=-1}
+ if(G.ch===3&&m==='park'){G.f.amb3=0;G.f.tryP=(G.f.tryP||0)+1;place('park',240,318)}else{const x=G.ch===5&&G.f.police?(m==='front'?610:m==='crossing'?(G.f.k10?230:390):560):16;place(m,x,138,x>100?-1:1);if(G.f.police)P.dir=-1}
  P.inv=1.5;cine=0;setMusic();await fadeIn(.8)}
 };
 const END={t:0,logo:0};

@@ -92,7 +92,7 @@ function killE(e){e.dead=1;burst(e.x,e.y,54,1);Snd.sfx('kill');shake=5;stop=.12;
 function blocked(x,y,r=6){const M=MAPS[G.map];if(M.type==='side')return false;if(x<24||x>M.w-24||y<38||y>M.h-2)return true;for(const w of M.walls)if(x>w[0]-r&&x<w[0]+w[2]+r&&y>w[1]&&y<w[1]+w[3]+4)return true;for(const t of M.trees)if(Math.abs(x-t[1])<r+4&&y>t[2]-6&&y<t[2]+5)return true;return false}
 function lims(){const M=MAPS[G.map];let a=M.min,b=M.max;if(P.lim){a=Math.max(a,P.lim[0]);b=Math.min(b,P.lim[1])}return[a,b]}
 /* ---- 更新 ---- */
-function near(){const M=MAPS[G.map];let best=null,bd=99;const all=[...M.objs.map(o=>({...o,obj:1})),...M.exits.filter(e=>!e.edge).map(e=>({...e,exit:1})),...ents.filter(e=>e.npc&&!e.hide).map(e=>({id:e.id,x:e.x,y:e.y,r:22,npc:e})),...ents.filter(e=>e.item).map(e=>({id:e.id,x:e.x,y:e.y,r:16,item:e}))];
+function near(){const M=MAPS[G.map];let best=null,bd=99;const all=[...M.objs.map(o=>({...o,obj:1})),...M.exits.filter(e=>!e.edge).map(e=>({...e,exit:1})),...ents.filter(e=>e.npc&&!e.hide).map(e=>({id:e.id,x:e.x,y:e.y,r:22,npc:e})),...ents.filter(e=>e.item).map(e=>({id:e.id,x:e.x,y:e.y,r:28,item:e}))];
  for(const o of all){if(o.obj&&!STORY.has(G.map,o.id))continue;const d=M.type==='top'?Math.hypot(P.x-o.x,(P.y-o.y)*1.2):Math.abs(P.x-o.x);const pr=o.npc||o.item?-14:0;if(d<=o.r+(M.type==='top'?4:2)&&d+pr<bd){bd=d+pr;best=o}}return best}
 let target=null,stepT=0,idleT=0;
 function updPlayer(dt){const M=MAPS[G.map];P.inv=Math.max(0,P.inv-dt);
@@ -108,9 +108,10 @@ function updPlayer(dt){const M=MAPS[G.map];P.inv=Math.max(0,P.inv-dt);
   P.view=M.type==='side'?'side':dx&&Math.abs(dx)>=Math.abs(dy)?'side':dy<0?'back':'front';
   if(M.type==='side'){const[a,b]=lims();P.x+=vx;for(const e of M.exits)if(e.edge){if(e.edge>0&&P.x>=M.w-6&&(!P.lim||P.lim[1]>=M.w)){P.x=M.w-8;goExit(e);return}if(e.edge<0&&P.x<=9){P.x=10;goExit(e);return}}
    for(const e of ents)if(e.kind&&e.solid&&Math.abs(e.x-P.x)<20)P.x=e.x+Math.sign(P.x-e.x)*20;P.x=clamp(P.x,a,b)}
-  else{if(!blocked(P.x+vx,P.y))P.x+=vx;if(!blocked(P.x,P.y+vy))P.y+=vy}
+  else{if(!blocked(P.x+vx,P.y))P.x+=vx;if(!blocked(P.x,P.y+vy))P.y+=vy;if(dy>0&&P.y>M.h-14)for(const e of M.exits)if(e.down&&Math.abs(P.x-e.x)<30){goExit(e);return}}
   P.anim=run?'run':'walk';P.ft+=dt*(run?11:7.4);const f=P.ft|0;if(f!==P.lf&&f%2===0)Snd.sfx(M.indoor?'stepIn':'step');P.lf=f;P.fr=f}
  else{P.anim='idle';P.fr=T0*1.6|0;if(M.type==='side')P.view='side'}
+ if(dx||dy)for(const e of ents)if(e.item&&Math.hypot(P.x-e.x,(P.y-e.y)*1.2)<15){interact({id:e.id,x:e.x,y:e.y,item:e});return}
  STORY.tick&&STORY.tick()}
 function damage(e){if(P.inv>0||busy||!e.dmg)return;G.hp--;P.inv=1.3;P.hurtT=.28;P.kx=Math.sign(P.x-e.x||1)*110;P.dir=-Math.sign(P.x-e.x||1);shake=4;flash=.25;Snd.sfx('hurt');burst(P.x,P.y,6);if(G.hp<=0)run(STORY.down)}
 function updE(e,dt){e.t+=0;e.flash-=dt;if(e.talk){e.talk.t+=dt;if(e.talk.t>e.talk.L)e.talk=null}
@@ -147,8 +148,8 @@ function drawWorld(c,w){const M=MAPS[G.map],ox=Math.round(cam.x),oy=Math.round(c
  if(w==='flower'){for(const s of M.stamps)if(s[0]<=LV()&&(s[4]==='x'&&G.ch<=1||s[4]==='w'&&s[2]>0&&(G.map==='shotengai'?G.ch<=3:G.ch===3)))sway(c,s[1],s[2],s[3],1.2);
   for(const h of G.heaps)if(h[0]===G.map&&h[3]===G.ch)stamp(c,'heap',h[1],h[2]+4)}
  if(G.map==='room'){STORY.roomDraw&&STORY.roomDraw(c,w);if(w!=='real'){c.fillStyle=w==='flower'?'#e58abb':'#fff6dc';for(const m of motes){c.globalAlpha=.3+.3*Math.sin(T0*1.3+m.s);c.fillRect(m.x+Math.sin(T0*.4+m.s)*9|0,m.y+Math.sin(T0*.27+m.s*3)*12|0,1,1)}c.globalAlpha=1}}
- const L=[];for(const e of ents)if(!e.hide)L.push([e.y+(e.z||0),()=>{if(e.only&&e.only!==w)return;if(e.kind)shadow(c,e.x,e.y,e.kind==='m10'?34:16),drawE(c,e,w);else if(e.item){const b=Math.sin(T0*3)*1.5|0;stamp(c,e.item,e.x,e.y-2+b);if(Math.sin(T0*4)>.6){c.fillStyle='#fff';c.fillRect(e.x+3|0,e.y-14+b|0,1,3);c.fillRect(e.x+2|0,e.y-13+b|0,3,1)}}else if(e.npc){shadow(c,e.x,e.y,9);person(c,e.who,e.view||'side',e.mv?'walk':e.pose||'idle',T0*(e.mv?7:1.5)+e.t|0,e.x,e.y,e.dir,{world:w,sit:e.sit,alpha:e.alpha})}else if(e.lie)drawLie(c,e,w)}]);
- if(top){for(const t of M.trees)L.push([t[2],()=>stamp(c,t[0]+(w==='flower'?'F':'D'),t[1],t[2]+2)]);if(w==='flower')for(const s of M.stamps)if(s[4]==='y'&&s[0]<=LV())L.push([s[3],()=>sway(c,s[1],s[2],s[3],1.2)])}
+ const L=[];for(const e of ents)if(!e.hide)L.push([e.y+(e.z||0),()=>{if(e.only&&e.only!==w)return;if(e.kind)shadow(c,e.x,e.y,e.kind==='m10'?34:16),drawE(c,e,w);else if(e.item){const b=Math.sin(T0*3)*1.5|0,g=9+Math.sin(T0*3)*2|0;c.fillStyle='#ffe9c4';for(let i=-g;i<=g;i++){c.globalAlpha=.3;const q=g-Math.abs(i);c.fillRect(e.x-q|0,e.y-7+i*.8|0,q*2,1)}c.globalAlpha=1;stamp(c,e.item,e.x,e.y-2+b);if(Math.sin(T0*4)>.6){c.fillStyle='#fff';c.fillRect(e.x+3|0,e.y-14+b|0,1,3);c.fillRect(e.x+2|0,e.y-13+b|0,3,1)}}else if(e.npc){shadow(c,e.x,e.y,9);person(c,e.who,e.view||'side',e.mv?'walk':e.pose||'idle',T0*(e.mv?7:1.5)+e.t|0,e.x,e.y,e.dir,{world:w,sit:e.sit,alpha:e.alpha})}else if(e.lie)drawLie(c,e,w)}]);
+ if(top){for(const t of M.trees)L.push([t[2],()=>{const hid=o=>o.y<t[2]&&o.y>t[2]-92&&Math.abs(o.x-t[1])<44;if(hid(P)||ents.some(e=>!e.hide&&hid(e)))c.globalAlpha=.38;stamp(c,t[0]+(w==='flower'?'F':'D'),t[1],t[2]+2);c.globalAlpha=1}]);if(w==='flower')for(const s of M.stamps)if(s[4]==='y'&&s[0]<=LV())L.push([s[3],()=>sway(c,s[1],s[2],s[3],1.2)])}
  if(!P.hide)L.push([P.y+.5,()=>{if(P.inv>0&&!busy&&(T0*14|0)%2)return;if(P.lie){person(c,'hero','side','idle',0,P.x,P.y,1,{lie:1,world:w});if(P.cover)cover(c,w);return}shadow(c,P.x,P.y,9);const bk=P.view==='back'||(P.anim==='atk'&&P.fr===0);if(bk)weapon(c,P,w);person(c,'hero',P.view,P.anim,P.fr,P.x,P.y,P.dir,{world:w,sit:P.sit});if(!bk)weapon(c,P,w)}]);
  L.sort((a,b)=>a[0]-b[0]);for(const l of L)l[1]();
  if(w==='flower')for(const s of M.stamps)if(s[0]<=LV()&&s[4]==='f')sway(c,s[1],s[2],s[3],1.8);
@@ -181,7 +182,11 @@ function render(){const c=cx;c.setTransform(1,0,0,1,0,0);hits=[];
  if(saveMsg>0&&!dlg){c.globalAlpha=Math.min(1,saveMsg);text(c,'セーブしました',W-122,H-20,'#f6e6f0','#1a1030');c.globalAlpha=1}}
 let sepia=0,memo=null,bigItem=null;
 function drawTalk(c){const ox=Math.round(cam.x),oy=Math.round(cam.y);for(const e of ents){const k=e.talk;if(!k||G.world!=='flower'||mix>=1)continue;const a=AT()[e.kind]||[0,0,0,60],y=e.y-a[3]-18-oy;let s;const real=k.w&&k.t>.38&&k.t<.86;s=real?k.w:noiseStr(k.n);c.globalAlpha=real?.72:.5+rnd(.4);ctext(c,s,clamp(e.x-ox+rnd(-1,1.5),tw(s)/2+4,W-tw(s)/2-4),Math.max(22,y)+rnd(-1,1),real?'#fff0f6':'#c98ab8','#150d2c');c.globalAlpha=1}
- if(target&&!busy&&scene==='play'&&!UI.menu){const M=MAPS[G.map],y=(M.type==='top'?target.y-(target.npc?52:34):P.y-54)-oy+(Math.sin(T0*4)>0?1:0),x=(target.npc?target.x:P.x)-ox|0;const s=target.exit?'▲':target.npc?'…':'！';c.fillStyle='#1a1434';c.fillRect(x-9,y-1|0,18,17);c.fillStyle=G.world==='flower'?'#f0a0c8':'#ffffff';c.fillRect(x-8,y|0,16,15);c.fillRect(x-1,y+15|0,3,2);text(c,s,x-8,y-2|0,'#2a2048')}}
+ drawMarks(c);if(target&&!target.down&&!busy&&scene==='play'&&!UI.menu){const M=MAPS[G.map],y=(M.type==='top'?target.y-(target.npc?52:34):P.y-54)-oy+(Math.sin(T0*4)>0?1:0),x=(target.npc?target.x:P.x)-ox|0;const s=target.exit?'▲':target.npc?'…':'！';c.fillStyle='#1a1434';c.fillRect(x-9,y-1|0,18,17);c.fillStyle=G.world==='flower'?'#f0a0c8':'#ffffff';c.fillRect(x-8,y|0,16,15);c.fillRect(x-1,y+15|0,3,2);text(c,s,x-8,y-2|0,'#2a2048')}}
+/* 見下ろしのマップ：次に向かう場所の印（画面の外なら端に出す） */
+function drawMarks(c){if(busy||UI.menu||scene!=='play'||MAPS[G.map].type!=='top')return;const m=STORY.mark();if(!m||target&&!target.down&&Math.hypot(P.x-m.x,P.y-m.y)<30)return;
+ const b=Math.round(Math.sin(T0*5)*2),x=clamp(m.x-cam.x,14,W-14)|0,yy=m.y-cam.y-(m.up||0),y=clamp(yy,m.x-cam.x>W-70&&yy<56?56:30,H-16)+b|0,side=m.x-cam.x<6?-1:m.x-cam.x>W-6?1:0,up=yy<14;
+ for(const[o,k]of[[1,'#1a1030'],[0,'#fff0d8']]){c.fillStyle=k;for(let i=-o;i<7+o;i++){const w=(7-i)+o,j=side?0:up?6-i:i;if(side)c.fillRect(x+side*(i-3),y-w,1,w*2);else c.fillRect(x-w,y+j-6,w*2,1)}}}
 function drawHUD(c){for(let i=0;i<5;i++){const a=AT()[i<G.hp?'heart1':'heart0'];c.drawImage(IMG.atlas,a[0],a[1],a[2],a[3],8+i*13,7,a[2],a[3])}
  const x=W-54,y=6,fl=G.world==='flower';c.fillStyle=fl?'#8c5197':'#f0eaf2';c.fillRect(x,y,48,34);c.fillStyle=fl?'#1b1538':'#6b7196';c.fillRect(x+1,y+1,46,32);for(const l of LINKS){c.fillStyle=l[0]===G.map?(fl?'#a65a9c':'#dfe6fa'):(fl?'#46366d':'#929bc0');c.fillRect(x+l[1],y+l[2],l[3],l[4])}
  const l=LINKS.find(l=>l[0]===G.map),M=MAPS[G.map];if((T0*2|0)%2){c.fillStyle=fl?'#ffd6e8':'#e0607e';c.fillRect(x+l[1]+(P.x/M.w)*(l[3]-2)|0,y+l[2]+(M.type==='top'?P.y/M.h*(l[4]-2):l[4]/2-1)|0,2,2)}}
@@ -221,7 +226,7 @@ const floatText=(s,x,y,L=2.6,c)=>floats.push({s,x,y,L,t:0,fx:1,c});
 function setMusic(){const[b,a]=STORY.sound();Snd.bgm(b);Snd.ambience(a)}
 function place(map,x,y,dir=1){G.map=map;const M=MAPS[map];P={x,y:M.type==='side'?M.floor:y,dir,view:M.type==='side'?'side':'back',anim:'idle',fr:0,ft:0,inv:0,hurtT:0,at:0,kx:0};ents=[];parts=[];target=null;delete cam.fx;STORY.spawn(map);updCam(0,1)}
 async function goMap(to){await fadeOut(.35);const M=MAPS[to[0]];place(to[0],to[1],M.type==='top'?to[2]:M.floor,M.type==='top'?1:to[2]);setMusic();G.hp0=G.hp;save('auto');await fadeIn(.4);await STORY.enter(to[0])}
-function goExit(e){run(async()=>{const r=await STORY.gate(G.map,e.id);if(r){await say(r);if(e.edge)P.x-=e.edge*10;return}if(!e.edge&&MAPS[G.map].type==='side'||MAPS[e.to[0]].indoor)Snd.sfx('door');await goMap(e.to)})}
+function goExit(e){run(async()=>{const r=await STORY.gate(G.map,e.id);if(r){await say(r);if(e.edge)P.x-=e.edge*10;if(e.down){P.y=Math.min(P.y,MAPS[G.map].h-26);P.view='back'}return}if(!e.edge&&MAPS[G.map].type==='side'||MAPS[e.to[0]].indoor)Snd.sfx('door');await goMap(e.to)})}
 function interact(t){if(t.exit)return goExit(t);run(async()=>{if(t.npc){const e=t.npc;if(!e.sit&&!e.fix)e.dir=P.x<e.x?-1:1;if(MAPS[G.map].type==='side'){const d=Math.sign(P.x-e.x)||-P.dir;if(Math.abs(P.x-e.x)<22&&!e.sit){await walkTo(P,clamp(e.x+d*24,14,MAPS[G.map].w-14),50)}P.dir=e.x<P.x?-1:1;if(!e.sit&&!e.fix)e.dir=-P.dir}}await STORY.look(G.map,t.id,t.npc||t.item)})}
 async function changeWorld(ch,world,time='day'){G.ch=ch;G.world=world;G.time=time;G.hp=5;for(const k in cache)delete cache[k]}
 /* ベッドの場面転換（全章共通） */

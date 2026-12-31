@@ -3,6 +3,7 @@ const CHN=['プロローグ','第一章','第二章','第三章','第四章','�
 const UI={menu:null,stack:[],tip:null,help:0,get any(){return!!this.menu||scene==='title'},
  open(m){if(this.menu)this.stack.push(this.menu);this.menu={sel:0,...m}},back(){this.menu=this.stack.pop()||null},close(){this.stack=[];this.menu=null},
  update(dt){if(this.help&&!busy&&!dlg&&!card&&scene==='play'){this.help=0;helpScreen()}
+  if(scene==='play'&&!busy&&!dlg&&!this.menu){const k=G.ch+G.world+Object.keys(G.f).length+G.kills.length;if(k!==this.pk){this.pk=k;this.pt=0}else if((this.pt=(this.pt||0)+dt)>25){this.pt=0;if(!this.tip)this.tip=['目的：'+STORY.hint(),6]}}
   if(this.tip){this.tip[1]-=dt;if(this.tip[1]<=0)this.tip=null}
   const m=this.menu;if(!m||dlg)return;const L=m.items;
   if(Hit.up||Hit.down){let n=m.sel;do n=(n+(Hit.down?1:-1)+L.length)%L.length;while(L[n].off&&n!==m.sel);if(n!==m.sel)Snd.sfx('cursor');m.sel=n}
@@ -16,7 +17,7 @@ const UI={menu:null,stack:[],tip:null,help:0,get any(){return!!this.menu||scene=
   m.items.forEach((it,i)=>{const Y=y+31+i*rh;if(i===m.sel){c.fillStyle=s.b;c.globalAlpha=.24;c.fillRect(x+6,Y,w-12,rh-1);c.globalAlpha=1}const col=it.off?'#6d6488':i===m.sel?'#ffffff':s.t;if(it.val){text(c,it.label,x+16,Y+(rh-18)/2,col);it.val(c,x+w-16,Y+(rh-18)/2,col,s)}else if(m.left)text(c,it.label,x+16,Y+(rh-18)/2,col);else ctext(c,it.label,W/2,Y+(rh-18)/2,col);
    hits.push([x,Y,w,rh,px=>{m.sel=i;if(it.adj&&it.val){it.adj(px>x+w-60?1:px>x+w-122?-1:1);Snd.sfx('cursor')}else Hit.ok=1}])});
   if(m.foot)ctext(c,m.foot(),W/2,y+h-23,s.t)}};
-function drawTip(c,t){const tch=lastInput==='touch',pad=lastInput==='pad';const s=t==='攻撃'?(tch?'「攻撃」ボタンで攻撃':pad?'Xボタンで攻撃':'Xキーで攻撃'):(tch?'スティックを大きく倒して走る':pad?'スティックを倒しきって走る':'Shiftキーで走る');const w=tw(s)+20;c.fillStyle='#0e0a24';c.fillRect((W-w)/2|0,178,w,24);c.fillStyle='#d08cc4';c.fillRect((W-w)/2|0,178,w,1);c.fillRect((W-w)/2|0,201,w,1);ctext(c,s,W/2,181,'#ffe3ee');if(t==='攻撃')hits.push([(W-w)/2,170,w,40,()=>{Hit.atk=1}])}
+function drawTip(c,t){const tch=lastInput==='touch',pad=lastInput==='pad';const s=t.startsWith('目的')?t:t==='攻撃'?(tch?'「攻撃」ボタンで攻撃':pad?'Xボタンで攻撃':'Xキーで攻撃'):(tch?'スティックを大きく倒して走る':pad?'スティックを倒しきって走る':'Shiftキーで走る');const w=tw(s)+20;c.fillStyle='#0e0a24';c.fillRect((W-w)/2|0,178,w,24);c.fillStyle='#d08cc4';c.fillRect((W-w)/2|0,178,w,1);c.fillRect((W-w)/2|0,201,w,1);ctext(c,s,W/2,181,'#ffe3ee');if(t==='攻撃')hits.push([(W-w)/2,170,w,40,()=>{Hit.atk=1}])}
 function openMenu(){Hit.menu=0;Snd.sfx('decide');UI.open({title:CHN[G.ch]+'　'+MAPS[G.map].name,w:250,foot:()=>'目的：'+STORY.hint(),items:[{label:'つづける',fn:()=>UI.close()},{label:'セーブ',fn:()=>slots('save')},{label:'ロード',fn:()=>slots('load')},{label:'設定',fn:settings},{label:'操作説明',fn:helpScreen},{label:'タイトルへ',fn:()=>confirmBox('タイトルに戻りますか？',toTitle)}]});UI.menu.w=Math.max(250,tw(UI.menu.foot())+28)}
 function confirmBox(t,fn){UI.open({title:t,w:Math.max(200,tw(t)+30),sel:1,items:[{label:'はい',fn},{label:'いいえ',fn:()=>UI.back()}]})}
 const slotLabel=(k,n)=>{const s=store[k];if(!s)return n+'　───';const d=new Date(s.at),z=v=>(''+v).padStart(2,'0');return`${n}　${CHN[s.ch]}　${MAPS[s.map].name}　${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
