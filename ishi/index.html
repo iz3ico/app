@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>名前はまだない</title>
+<meta name="claude:search" content="澄んだ浅い水の底に、オパール・瑪瑙・月長石などの磨かれた石が沈む、小さなゲーム置き場のトップページ。まんなかの石か、下の札からゲームを開く。水面にふれると波紋がひろがる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#12302f;--sub:#48605f;--deep:#0c5157;--paper:#fbfcfa}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:#a9c9c4 url(poster.jpg) center/cover;color:var(--ink);font:500 16px/1.7 "Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;overflow:hidden;-webkit-text-size-adjust:100%}
+#water{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity 1.2s}
+#water.on{opacity:1}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--deep);outline-offset:3px}
+/* 名札：サイトの名前 */
+h1{position:fixed;top:0;right:clamp(18px,6vw,84px);margin:0;padding:34px 13px 26px;background:var(--paper);writing-mode:vertical-rl;font-weight:700;font-size:clamp(24px,3.4vh + 6px,38px);line-height:1.2;letter-spacing:.16em;box-shadow:0 14px 30px -12px #0b2f3180;pointer-events:none}
+#back{position:fixed;top:14px;left:14px;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;background:var(--paper);border-radius:22px;text-decoration:none;font-size:15px;box-shadow:0 8px 20px -10px #0b2f3180}
+#back:hover{background:#fff;color:var(--deep)}
+/* 札：えらんだ石のゲーム */
+#card{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100% - 28px));background:var(--paper);border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:4px 18px;box-shadow:0 24px 50px -18px #0b2f3199}
+#card img{grid-row:1/4;width:100%;height:100%;object-fit:cover;border-radius:8px;display:block;background:#000}
+#card h2{margin:4px 0 0;font-size:clamp(19px,3vw,26px);line-height:1.3;font-weight:700}
+#card p{margin:0;font-size:15px;line-height:1.65;color:var(--sub)}
+#play{justify-self:start;align-self:end;display:inline-flex;align-items:center;justify-content:center;min-height:46px;min-width:132px;margin-top:8px;padding:0 26px;border-radius:23px;background:var(--deep);color:#fff;text-decoration:none;font-size:17px;font-weight:700}
+#play:hover{background:#08393e}
+@media(max-width:560px){
+#card{grid-template-columns:minmax(0,34%) minmax(0,1fr);gap:2px 14px;padding:12px}
+#card img{grid-row:1/3}
+#card h2{margin:0;font-size:19px}
+#play{grid-column:1/-1;justify-self:stretch}
+h1{right:16px;padding:22px 9px 18px;font-size:23px}}
+@media(max-height:560px){#card img{aspect-ratio:auto}h1{font-size:22px;padding:18px 9px 14px}}
+@media(prefers-reduced-motion:reduce){#water{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="water" aria-hidden="true"></canvas>
+<h1 id="site"></h1>
+<a id="back" href="../">あそびばへ</a>
+<article id="card" aria-live="polite">
+  <img id="pic" alt="" width="960" height="540">
+  <h2 id="name"></h2>
+  <p id="desc"></p>
+  <a id="play" href="#">あそぶ</a>
+</article>
+
+<script>
+'use strict';
+/* ==========================================================
+   サイトの名前。きまったら、ここと <title> を書きかえる
+   ========================================================== */
+const SITE='名前はまだない';
+/* ==========================================================
+   ゲームの一覧。1 行ふやすと、stone 番の石がそのゲームの入口になる
+   石の番号：0 オパール(中央) 1 瑪瑙 2 月長石 3 紅水晶 4 瑠璃 5 孔雀石 6 紅玉髄 7 紫水晶 8 曹灰長石
+   ========================================================== */
+const GAMES=[
+  {stone:0,title:'異世界落とし物センター',path:'otoshimono/',pic:'otoshimono.jpg',alt:'窓口に並ぶ勇者やスライムたちのドット絵',
+   desc:'勇者もスライムも、落とし物をさがしている。ヒントを聞いて、正しい品を渡す窓口のゲーム。'},
+];
+const $=i=>document.getElementById(i);
+let cur=0;
+const href=g=>location.protocol==='file:'?g.path+'index.html':g.path;
+function choose(i){cur=i;const g=GAMES[i];$('pic').src=g.pic;$('pic').alt=g.alt;$('name').textContent=g.title;$('desc').textContent=g.desc;$('play').href=href(g)}
+$('site').textContent=SITE;choose(0);
+</script>
+
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform vec2 uRes;uniform float uT;uniform vec3 uRo,uTa;uniform float uF,uShift,uOn;
+uniform vec4 uS[9];      // x,z,大きさ,向き
+uniform vec4 uW[6];      // 波紋 x,z,経過,強さ
+out vec4 O;
+const vec3 L=normalize(vec3(-.52,.78,-.36));
+const float WY=1.55;     // 水面の高さ
+vec3 R(int i){           // 石ごとの半径
+  if(i==0)return vec3(1.12,.66,.88);if(i==1)return vec3(.86,.46,.7);if(i==2)return vec3(.62,.5,.55);
+  if(i==3)return vec3(.74,.55,.6);if(i==4)return vec3(.66,.42,.5);if(i==5)return vec3(.7,.44,.58);
+  if(i==6)return vec3(.46,.34,.4);if(i==7)return vec3(.6,.46,.5);return vec3(.56,.36,.44);}
+vec3 TINT(int i){        // 石を抜けた光の色
+  if(i==0)return vec3(.86,.93,1.);if(i==1)return vec3(.25,.72,.78);if(i==2)return vec3(.7,.84,1.);
+  if(i==3)return vec3(1.,.5,.6);if(i==4)return vec3(.08,.16,.6);if(i==5)return vec3(.05,.45,.28);
+  if(i==6)return vec3(1.,.34,.06);if(i==7)return vec3(.56,.26,.9);return vec3(.2,.26,.34);}
+float TR(int i){if(i==4||i==5||i==8)return .06;if(i==0)return .5;return .85;}
+
+float h1(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){return ns(p)*.53+ns(p*2.03+7.)*.27+ns(p*4.1+3.)*.13+ns(p*8.2)*.07;}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+
+float sd(int i,vec3 p){  // 角のとれた、すこしいびつな石
+  vec3 r=R(i);float s=float(i)*5.3;
+  p+=(vec3(ns(p*1.25+s),ns(p*1.25+s+9.),ns(p*1.25+s+19.))-.5)*.3*r.x;
+  float a=length(p/r),b=length(p/(r*r));return a*(a-1.)/max(b,1e-3);}
+vec3 loc(int i,vec3 p){vec4 s=uS[i];p-=vec3(s.x,R(i).y*s.z*.86,s.y);p.xz*=rot(s.w);return p/s.z;}
+
+vec3 env(vec3 d){
+  vec3 c=mix(vec3(.30,.46,.46),vec3(.93,.98,1.),smoothstep(-.15,.75,d.y));
+  float w=smoothstep(.86,.93,dot(d,normalize(vec3(-.55,.8,-.1))));   // 明るい空の切れま
+  float leaf=smoothstep(.42,.6,ns(d*5.+2.));
+  return c*mix(.62,1.05,leaf)+w*vec3(2.6,2.5,2.3);}
+
+float caus(vec2 p){      // 水底の光の網
+  float t=uT*.35;vec2 q=p*2.1;float c=0.;
+  for(int k=0;k<3;k++){q+=vec2(sin(q.y*1.35+t*1.1+float(k)*1.7),cos(q.x*1.2-t+float(k)*2.3))*.62;
+    float a=abs(sin(q.x*1.15+t*.4)+sin(q.y*1.2-t*.3)+sin((q.x+q.y)*.85+t*.2))*.5;c+=pow(max(0.,1.-a),7.);}
+  return c*.8;}
+
+vec3 sand(vec2 p,out vec3 n){   // 白い砂と、まばらな小石
+  float wv=p.y*5.2+p.x*1.3+fb(vec3(p*.55,2.))*7.;vec2 g=vec2(1.3,5.2)*cos(wv)*.018+vec2(ns(vec3(p*3.,5.)),ns(vec3(p*3.,9.)))*.16-.08;
+  float gr=h2(floor(p*150.)).x,gb=ns(vec3(p*26.,1.));
+  vec3 c=mix(vec3(.96,.92,.84),vec3(1.06,1.03,.97),.5+.5*sin(wv)*.35+(gb-.5)*.5);c*=.90+.14*gr;c=mix(c,vec3(.52,.50,.47),step(.975,gr)*.55);
+  n=normalize(vec3(-g.x,1.,-g.y));
+  for(int k=0;k<2;k++){float s=k==0?1.55:4.1;vec2 q=p*s+float(k)*7.3,ip=floor(q);
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 id=ip+vec2(x,y),o=h2(id),z=h2(id+31.7);if(z.x>(k==0?.34:.26))continue;
+      vec2 v=q-(id+.25+o*.5);v*=rot(z.y*6.28);float sz=(k==0?.13:.17)*(.6+z.y*.8);v/=vec2(sz*1.35,sz);float d=dot(v,v);
+      vec2 w=q-(id+.25+o*.5)-vec2(.55,.4)*sz;float sd2=dot(w,w)/(sz*sz*1.3);c*=mix(1.,.55+.45*smoothstep(.2,1.35,sd2),step(1.,d));
+      if(d<1.){float t=fract(z.x*37.);vec3 m=t<.3?vec3(.96,.95,.92):t<.5?vec3(.55,.62,.64):t<.65?vec3(.90,.62,.50):t<.8?vec3(.45,.68,.64):vec3(.80,.74,.66);
+        c=m*(.86+.2*ns(vec3(v*3.,z.x*50.)));vec2 wv2=v*rot(-z.y*6.28);n=normalize(vec3(wv2.x,1.1*sqrt(1.-d)+.12,wv2.y));c+=.5*pow(max(dot(n,normalize(L+vec3(0,.7,.4))),0.),50.);}
+    }}
+  return c;}
+
+vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.67,.33))*6.-3.)-1.,0.,1.);}
+vec3 stone(int i,vec3 p,vec3 n,vec3 v,out float gl){ // 石の模様
+  float s=float(i)*7.1;gl=1.;float f=fb(p*1.7+s);vec3 c;float fr=1.-max(dot(n,v),0.);
+  if(i==0){              // オパール：遊色
+    c=mix(vec3(.10,.36,.56),vec3(.62,.78,.88),smoothstep(.22,.78,f+fr*.25));
+    for(int k=0;k<2;k++){float z=k==0?5.:8.5;vec3 q=(p-v*.13*float(k+1))*z;q.y*=.62;q+=vec3(fb(p*3.2),fb(p*3.2+4.),fb(p*3.2+8.))*2.4;vec3 ip=floor(q);float m=9.,id=0.;
+      for(int a=0;a<8;a++){vec3 g=vec3(a&1,(a>>1)&1,(a>>2)&1);float r=h1(ip+g);vec3 w=g+vec3(r,h1(ip+g+5.),h1(ip+g+9.))*.7-.1-fract(q);float d=dot(w,w);if(d<m){m=d;id=r;}}
+      float ph=id*3.+dot(n,v)*1.5+dot(v.xz,vec2(1.2,.8))+uT*.035;
+      float on=pow(max(0.,sin(id*40.+dot(v+n,vec3(3.,2.,4.))+uT*.16)),2.);
+      vec3 fire=pow(hue(ph*.62+.30),vec3(1.15));c=mix(c,c*.25+fire*vec3(1.05,1.,1.15),on*(k==0?.9:.7)*smoothstep(.62,.02,m));}
+    c+=vec3(.0,.03,.08)*fr;
+  }else if(i==1){        // 瑪瑙：縞
+    vec3 q=p+vec3(.18,-.1,.1);float d=length(q*vec3(1.,1.1,1.25))+fb(p*2.1+s)*.34-.12;float b=d*25.;
+    float a=.5+.5*sin(b+sin(b*.37)*1.6);float t=.5+.5*sin(b*2.7+1.);
+    c=mix(vec3(.0,.17,.27),vec3(.10,.60,.66),a);c=mix(c,vec3(.96,.99,.97),smoothstep(.72,.95,t)*.85);
+    c=mix(c,vec3(.90,.97,1.)*(.75+.5*ns(p*26.)),smoothstep(.34,.27,d));c=mix(c,vec3(.80,.62,.36),smoothstep(.86,1.02,d)*.6);
+  }else if(i==2){        // 月長石：青い光がすべる
+    c=mix(vec3(.52,.62,.70),vec3(.80,.84,.86),f);float a=dot(normalize(p),normalize(v+vec3(.25*sin(uT*.3),0.,.3)));
+    c=mix(c,vec3(.12,.42,1.),smoothstep(.45,.98,a)*.85);c+=vec3(.25,.35,.4)*smoothstep(.9,1.,a);
+  }else if(i==3){        // 紅水晶
+    float w=fb(p*3.4+s);c=mix(vec3(.86,.26,.40),vec3(.97,.58,.66),w);c=mix(c,vec3(1.,.95,.95),smoothstep(.035,.0,abs(fb(p*2.1+20.)-.5))*.75);
+  }else if(i==4){        // 瑠璃：金の粒
+    c=mix(vec3(.015,.05,.34),vec3(.08,.22,.72),fb(p*4.+s));c=mix(c,vec3(.72,.80,.92),smoothstep(.03,.0,abs(fb(p*2.6+4.)-.47))*.55);
+    float g=smoothstep(.76,.84,ns(p*17.+s))*smoothstep(.42,.6,ns(p*3.+2.));c=mix(c,vec3(1.,.74,.26)*1.25,g);
+  }else if(i==5){        // 孔雀石：年輪
+    vec3 q=p-vec3(.25,.1,.12);float d=min(length(q),length(p+vec3(.42,-.1,.22))*1.1)+f*.16;float b=.5+.5*sin(d*52.);float w=.5+.5*sin(d*17.);
+    c=mix(vec3(.0,.17,.12),vec3(.10,.60,.40),b*.75+w*.25);c=mix(c,vec3(.55,.88,.70),smoothstep(.85,1.,b*w)*.6);
+  }else if(i==6){        // 紅玉髄
+    c=mix(vec3(.80,.12,.02),vec3(1.,.55,.12),smoothstep(.25,.75,fb(p*2.6+s)));c=mix(c,vec3(1.,.82,.58),smoothstep(.8,1.,sin(p.y*30.+f*14.))*.35);
+  }else if(i==7){        // 紫水晶
+    float w=p.y*1.4+fb(p*2.8+s)*1.1;c=mix(vec3(.60,.34,.90),vec3(.20,.03,.44),smoothstep(.15,.95,w));c=mix(c,vec3(.93,.88,1.),smoothstep(.16,-.12,w)*.8);
+    c+=vec3(.30,.16,.42)*pow(ns(p*9.+n*2.),4.);
+  }else{                 // 曹灰長石：灰に青い閃き
+    c=mix(vec3(.09,.12,.14),vec3(.26,.30,.32),fb(p*7.));float a=dot(n,normalize(v+vec3(.3*sin(uT*.23),.2,-.3)));
+    float lam=.7+.3*ns(vec3(p.x*30.,p.y*4.,p.z*4.));vec3 fl=mix(vec3(.02,.42,.95),vec3(.95,.72,.2),smoothstep(.45,.72,f));c+=fl*smoothstep(.72,.98,a)*lam*.95;}
+  return c;}
+
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-uRes)/uRes.x;uv.y-=uShift;
+  vec3 w=normalize(uTa-uRo),u=normalize(cross(w,vec3(0,1,0))),vv=cross(u,w);
+  vec3 rd=normalize(uv.x*u+uv.y*vv+uF*w),ro=uRo;
+  // 水面
+  float tw=(WY-ro.y)/rd.y;vec3 wp=ro+rd*tw;vec2 g=vec2(0);
+  float T=uT*.55;
+  g+=.020*vec2(cos(wp.x*2.1+wp.z*.9+T*1.3),cos(wp.z*2.4-wp.x*.7-T*1.1));
+  g+=.012*vec2(cos(wp.x*4.7-wp.z*3.1-T*1.9),cos(wp.z*5.3+wp.x*2.2+T*1.6));
+  for(int k=0;k<6;k++){vec4 q=uW[k];if(q.w<.001)continue;vec2 d=wp.xz-q.xy;float l=length(d)+1e-3,x=l-q.z*1.25;
+    g+=d/l*cos(x*13.)*exp(-x*x*7.)*q.w*exp(-q.z*1.0)*.26;}
+  vec3 wn=normalize(vec3(-g.x,1.,-g.y));
+  vec3 rr=refract(rd,wn,.752);vec3 p0=wp;
+  // 水底
+  float tg=-p0.y/rr.y;float tm=tg;int id=-1;vec3 lp=vec3(0);
+  for(int i=0;i<9;i++){vec4 s=uS[i];if(s.z<.01)continue;vec3 o=loc(i,p0),d=rr;d.xz*=rot(s.w);d/=s.z;vec3 r=R(i)*1.2;
+    vec3 a=o/r,b=d/r;float A=dot(b,b),B=dot(a,b),C=dot(a,a)-1.,D=B*B-A*C;if(D<0.)continue;D=sqrt(D);float t=(-B-D)/A,te=(-B+D)/A;if(t>tm)continue;
+    for(int k=0;k<22;k++){float q=sd(i,o+d*t);if(q<.0025){if(t<tm){tm=t;id=i;lp=o+d*t;}break;}t+=q*s.z*.8;if(t>te)break;}}
+  vec3 P=p0+rr*tm,V=-rr,col;float ca=caus(P.xz+L.xz/L.y*(WY-P.y)+g*6.);
+  vec3 sun=vec3(1.18,1.10,.98),sky=vec3(.50,.60,.64);
+  if(id<0){
+    vec3 n;vec3 al=sand(P.xz,n);float df=max(dot(n,L),0.);vec3 sh=vec3(1);float ao=1.;vec3 glow=vec3(0);
+    for(int i=0;i<9;i++){vec4 s=uS[i];if(s.z<.01)continue;vec3 r=R(i);vec3 o=loc(i,P),l=L;l.xz*=rot(s.w);vec3 a=o/r,b=l/r;float A=dot(b,b),B=dot(a,b)/A;
+      float d2=dot(a,a)-B*B*A,d=sqrt(max(d2,0.));
+      if(B<0.){float k=1.-smoothstep(.62,1.12,d);vec3 tn=TINT(i);float tr=TR(i);
+        sh*=mix(vec3(1),mix(vec3(.16,.2,.24),tn*.62,tr*.72),k);glow+=tn*tr*pow(max(0.,1.-d*1.05),1.6)*.95;}
+      ao*=mix(.38,1.,smoothstep(.72,1.55,length(a.xz)));}
+    col=al*(sun*(df*(.46+ca*1.55))*sh+sky*ao*.60+glow*.42*ao);
+  }else{
+    vec2 e=vec2(.006,0);float d0=sd(id,lp);
+    vec3 n=normalize(vec3(sd(id,lp+e.xyy),sd(id,lp+e.yxy),sd(id,lp+e.yyx))-d0);
+    vec3 v=V;v.xz*=rot(uS[id].w);vec3 l=L;l.xz*=rot(uS[id].w);
+    float gl;vec3 al=stone(id,lp,n,v,gl);float tr=TR(id);
+    float df=dot(n,l),wrap=mix(max(df,0.),max(0.,(df+.55)/1.55),tr);
+    float shd=1.;for(int i=0;i<9;i++){vec4 s=uS[i];if(i==id||s.z<.01)continue;vec3 r=R(i);vec3 o=loc(i,P),q=L;q.xz*=rot(s.w);vec3 a=o/r,b=q/r;float A=dot(b,b),B=dot(a,b)/A;if(B<0.)shd*=mix(.4,1.,smoothstep(.6,1.1,sqrt(max(dot(a,a)-B*B*A,0.))));}
+    float ao=mix(.42,1.,smoothstep(-.95,.35,n.y+lp.y/R(id).y*.4));
+    vec3 body=al*(sun*wrap*shd*(.72+ca*.62)+sky*ao*.85);
+    float back=pow(max(0.,dot(-l,normalize(n*.6-v*.0+lp/R(id)*.4))),1.5);    // 反対側にたまる光
+    body+=al*TINT(id)*tr*(back*1.15+.10)*sun;
+    float fr=.045+.95*pow(1.-max(dot(n,v),0.),4.5);vec3 rf=reflect(-v,n);
+    vec3 rw=rf;rw.xz=rw.xz*rot(uS[id].w);
+    body=mix(body,env(rw)*.85,fr*.55)+env(rw)*.035;
+    vec3 hv=normalize(l+v);float sp=pow(max(dot(n,hv),0.),260.)*3.2+pow(max(dot(n,hv),0.),34.)*.20;body+=sun*sp*shd;
+    if(id==0)body+=vec3(.55,.75,.9)*.10*uOn*pow(1.-max(dot(n,v),0.),2.);
+    col=body;}
+  // 水の色と水面の照り
+  float dep=length(P-p0);col*=exp(-dep*vec3(.15,.035,.035));col+=vec3(.0,.028,.03)*dep*.5;
+  float F=.02+.98*pow(1.-max(dot(-rd,wn),0.),5.);vec3 rs=reflect(rd,wn);
+  col=mix(col,env(rs)*.9,clamp(F*1.3,0.,1.));
+  col+=vec3(1.,.98,.94)*pow(max(dot(rs,normalize(vec3(-.28,.86,-.42))),0.),900.)*.55;
+  col=col*1.12;col=(col*(2.35*col+.03))/(col*(2.3*col+.55)+.14);
+  O=vec4(pow(clamp(col,0.,1.),vec3(.96)),1.);
+}
+</script>
+
+<script>
+'use strict';
+{
+const cv=$('water'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:/shot/.test(location.hash)});
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* 石の置き場所 [x, z, 大きさ, 向き]。よこ長とたて長で並べかえる */
+const WIDE=[[0,.05,1.12,.25],[-2.55,.55,1.05,-.4],[1.95,-1.25,1.05,.6],[2.45,.75,1.05,-.5],[-1.75,-1.35,1.1,.5],[3.45,-1.0,1.,.9],[1.05,1.55,1,.3],[-4.35,-.6,1.15,-.2],[-1.15,1.75,1,.8]];
+const TALL=[[-.32,.2,1.02,.25],[-1.5,-1.7,.92,-.5],[.35,-1.5,.88,.6],[1.35,1.42,.84,-.6],[-1.72,1.42,.86,.5],[-.5,-3.1,.92,.9],[-.15,1.72,.92,.3],[-2.1,-3.3,.95,-.2],[-2.0,-.2,.74,1.2]];
+function boot(){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'));
+  const f=sh(gl.FRAGMENT_SHADER,$('fs').textContent.trim());gl.attachShader(pr,f);gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){console.error(gl.getShaderInfoLog(f)||gl.getProgramInfoLog(pr));return}
+  gl.useProgram(pr);gl.bindVertexArray(gl.createVertexArray());
+  const U=n=>gl.getUniformLocation(pr,n),u={};for(const n of['uRes','uT','uRo','uTa','uF','uShift','uOn','uS','uW'])u[n]=U(n);
+  let S=WIDE,ro,ta=[0,0,0],F,shift,q=Math.min(devicePixelRatio||1,1.6);
+  const waves=Array.from({length:6},()=>({x:0,z:0,t:-9,a:0}));let wi=0,t0=performance.now(),T=8,auto=2,slow=0,fast=0;
+  function fit(){
+    const W=innerWidth,H=innerHeight,tall=W/H<.85;S=tall?TALL:WIDE;
+    const card=$('card').offsetHeight+16;                 // 札にかくれない所へ石を寄せる
+    shift=(card*.86)/W;
+    ro=tall?[0,8.4,4.2]:[0,7.6,4.9];
+    const half=tall?2.45:Math.max(3.6,Math.min(5.6,3.1*W/(H-card*.7)));   // 画面の横はばに入る広さ
+    F=Math.hypot(...ro)/half;
+    cv.width=Math.round(W*q);cv.height=Math.round(H*q);gl.viewport(0,0,cv.width,cv.height);
+    gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform3fv(u.uRo,ro);gl.uniform3fv(u.uTa,ta);gl.uniform1f(u.uF,F);gl.uniform1f(u.uShift,shift);
+    gl.uniform4fv(u.uS,S.flat());
+  }
+  // 画面の点 → 水底ちかくの点
+  function pickAt(x,y,h){
+    const nx=(x*2-innerWidth)/innerWidth,ny=(innerHeight-y*2)/innerWidth-shift;
+    const l=Math.hypot(...ro),w=ro.map(v=>-v/l),rt=[1,0,0],up=[0,-w[2],w[1]];if(up[1]<0){up[1]*=-1;up[2]*=-1}
+    const d=[0,1,2].map(i=>nx*rt[i]+ny*up[i]+F*w[i]),t=(h-ro[1])/d[1];return[ro[0]+d[0]*t,ro[2]+d[2]*t];
+  }
+  const RX=[1.12,.86,.62,.74,.66,.7,.46,.6,.56];
+  function hit(x,y){const p=pickAt(x,y,.7);let b=-1,m=1;S.forEach((s,i)=>{const d=Math.hypot(p[0]-s[0],p[1]-s[1])/(RX[i]*s[2]);if(d<m){m=d;b=i}});return b}
+  function drop(x,y,a){const p=pickAt(x,y,1.55),w=waves[wi++%6];w.x=p[0];w.z=p[1];w.t=T;w.a=a}
+  const gameOf=s=>GAMES.findIndex(g=>g.stone===s);
+  let down=null,lastMove=0;
+  cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];drop(e.clientX,e.clientY,1)});
+  cv.addEventListener('pointermove',e=>{
+    if(e.pointerType==='mouse'&&!e.buttons)cv.style.cursor=gameOf(hit(e.clientX,e.clientY))>=0?'pointer':'';
+    else if(down&&performance.now()-lastMove>140){lastMove=performance.now();drop(e.clientX,e.clientY,.6)}});
+  addEventListener('pointerup',e=>{
+    if(!down)return;const d=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;
+    if(d>10||e.target!==cv)return;const g=gameOf(hit(e.clientX,e.clientY));if(g<0)return;
+    if(g===cur)setTimeout(()=>{location.href=href(GAMES[g])},calm?0:420);else choose(g)});
+  addEventListener('pointercancel',()=>down=null);
+  addEventListener('resize',()=>{fit();if(calm)frame(performance.now())});
+  function frame(now){
+    const dt=Math.min(.05,(now-t0)/1000);
+    // おもい端末では、こまかさを少しずつ下げる
+    if(!calm&&now-t0<400){if(now-t0>30)slow++;else fast++;if(slow+fast>=50){if(slow>30&&q>.6){q=Math.max(.6,q*.8);fit()}slow=fast=0}}
+    t0=now;T+=dt;
+    if(T>auto&&!calm){auto=T+3.5+Math.random()*3;const w=waves[wi++%6];w.x=(Math.random()-.5)*(S===TALL?4:9);w.z=(Math.random()-.5)*5-.5;w.t=T;w.a=.55}
+    gl.uniform1f(u.uT,T);gl.uniform1f(u.uOn,.5+.5*Math.sin(T*1.6));
+    gl.uniform4fv(u.uW,waves.flatMap(w=>[w.x,w.z,T-w.t,T-w.t>5?0:w.a]));
+    gl.drawArrays(gl.TRIANGLES,0,3);cv.classList.add('on');
+    if(!calm)requestAnimationFrame(frame);
+  }
+  fit();if(document.fonts)document.fonts.ready.then(fit);
+  // #shot … poster.jpg をつくる時だけ使う静止画モード
+  if(/shot/.test(location.hash)){window.SHOT=(t,k)=>{q=k||1;fit();T=t;gl.uniform1f(u.uT,T);gl.uniform1f(u.uOn,.5);gl.uniform4fv(u.uW,new Float32Array(24));gl.drawArrays(gl.TRIANGLES,0,3);gl.finish();cv.style.transition='none';cv.classList.add('on')};return}
+  requestAnimationFrame(frame);
+  // 描画が止められたら、うしろの絵にもどす
+  cv.addEventListener('webglcontextlost',()=>cv.classList.remove('on'));
+}
+if(gl)boot();
+}
+</script>
+</body>
+</html>
