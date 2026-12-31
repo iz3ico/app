@@ -30,7 +30,7 @@ function oldPage(rows){return P_(res=>{Snd.sfx('paper');const p=panel('reg','<h2
 /* 全員がならぶ絵 */
 const big=f=>{const s=f();return _cache['E'+s.width+'_'+s.height+f]||(_cache['E'+s.width+'_'+s.height+f]=epx2(s))};
 const Row=[['gent',118],['child',182],['lady',300],['deer',246],['old',356]];
-function drawAll(o={}){return(g,X)=>{Row.forEach((r,i)=>{const s=big(CH[r[0]]);g.drawImage(s,r[1]-(s.width>>1)-X,198-s.height+(Math.sin(T*1.5+i)>.4?1:0))});if(o.sh&&sc.sh){g.globalAlpha=clamp(Math.ceil((T-sc.sh)*3)/4,0,1);const s=big(CH.shadow);g.drawImage(s,214-(s.width>>1)-X,204-s.height);g.globalAlpha=1}}}
+function drawAll(o={}){return(g,X)=>{Row.forEach((r,i)=>{const s=big(CH[r[0]]);g.drawImage(s,r[1]-(s.width>>1)-X,(view.por?198:177)-s.height+(Math.sin(T*1.5+i)>.4?1:0))});if(o.sh&&sc.sh){g.globalAlpha=clamp(Math.ceil((T-sc.sh)*3)/4,0,1);const s=big(CH.shadow);g.drawImage(s,214-(s.width>>1)-X,(view.por?204:180)-s.height);g.globalAlpha=1}}}
 const phone=async()=>{Snd.sfx('phone')};let ringT=null;
 function ring(on){clearInterval(ringT);if(on){Snd.sfx('phone');const tk=token;ringT=setInterval(()=>{if(tk!==token||!S||!step().ring)return clearInterval(ringT);if(mode==='map'&&!busy)Snd.sfx('phone')},2600)}}
 /* ---------- 章 ---------- */
