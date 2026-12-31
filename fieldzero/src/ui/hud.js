@@ -48,7 +48,7 @@ export class Hud {
       const list = w.count <= 2 ? w.slots.map((n, i) => [i + 1, n, i === w.index]) : [['', `${w.index + 1} / ${w.count}　全装備を試せます`, true]];
       for (const [k, n, on] of list) { const s = document.createElement('span'); s.textContent = k ? `${k} ${n}` : n; if (on) s.className = 'on'; this.el.gSlots.appendChild(s); }
     }
-    this.el.scope.classList.toggle('on', w.zoomed); this.el.cross.classList.toggle('hidden', w.zoomed || w.kind === 'swing');
+    this.el.scope.classList.toggle('on', w.zoomed); this.el.cross.classList.toggle('hidden', w.zoomed || w.kind === 'swing'); this.el.cross.classList.toggle('aim', w.aiming);
     document.querySelector('[data-btn=zoom]').classList.toggle('hidden', !w.zoom);
     document.querySelector('[data-btn=recharge]').classList.toggle('hidden', w.kind !== 'shot');
   }

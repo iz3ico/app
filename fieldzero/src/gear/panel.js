@@ -28,7 +28,7 @@ export function armoryPanel(bar, state, hooks) {
     const head = el('div', 'ihead'); head.append(el('b', '', d.name), el('i', '', rar.name)); head.lastChild.style.background = rar.css; card.appendChild(head);
     card.appendChild(el('p', '', d.desc));
     const info = d.kind === 'swing' ? 'タッチ型・回数の表示なし' : d.kind === 'throw' ? `1回の出番で${d.ammo}個` : `残り表示 ${d.ammo}・自動で充填`;
-    card.appendChild(el('small', '', `${d.slots.map(x => SLOT_JP[x]).join('・')}で使える ／ ${info}${d.zoom ? ' ／ 拡大あり' : ''}`));
+    card.appendChild(el('small', '', `${d.slots.map(x => SLOT_JP[x]).join('・')}で使える ／ ${info}${d.zoom ? ' ／ 覗いて拡大' : d.aim ? ' ／ 構えて狙える' : ''}`));
     const equip = el('div', 'row equip'); card.appendChild(equip);
     for (const slot of ['primary', 'secondary']) {
       if (!d.slots.includes(slot)) continue;

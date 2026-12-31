@@ -355,10 +355,13 @@ function update(dt) {
     ctl.cycle = input.take('KeyQ') ? 1 : ctl.wheel; ctl.recharge = input.take('KeyR'); ctl.zoomToggle = input.take('KeyZ'); ctl.inspect = input.take('KeyV');
     ctl.slot = -1; for (let i = 1; i <= 9; i++) if (input.take('Digit' + i)) ctl.slot = i - 1;
     if (paused) Object.assign(ctl, { jump: false, crouch: false, cycle: 0, recharge: false, zoomToggle: false, inspect: false, slot: -1 });
+    if (match.gear.aiming) ctl.run = false; // 構えている間は歩く
     if (match.myState === 'active') player.update(dt, ctl, map.world, loud => audio.step(map.surface(player.pos.x, player.pos.y, player.pos.z), loud));
     else player.apply(dt);
     match.update(dt, ctl, camera, time);
-    player.zoomFov = match && match.gear.zoomed ? match.gear.def.zoom : 0;
+    // 縦長の画面は、ふだんの視野が広いぶん、狙う時も少し広めにする(覗きレンズは変えない)
+    const fov = match ? match.gear.viewFov : 0;
+    player.zoomFov = match && match.gear.zoomed ? fov : fov * player.baseFov / 72;
     if (match && map) {
       map.update(dt, time, camera);
       post.finalMat.uniforms.fade.value = match.fade; post.finalMat.uniforms.hitFlash.value = match.flash * 0.75;

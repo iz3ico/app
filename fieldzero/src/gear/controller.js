@@ -12,6 +12,11 @@ const OFFSET = {
   pistol: [-0.012, 0.028, -0.015], rifle: [0.004, -0.004, -0.02], smg: [0.004, -0.008, -0.04], classic: [0.006, -0.012, -0.015], shotgun: [0.004, 0.0, -0.01],
   compact: [-0.01, 0.022, -0.025], grenade: [-0.03, 0.04, -0.03], sniper: [0.014, -0.05, -0.04], knife: [-0.05, 0.055, -0.07],
 };
+// 構えて狙う時の位置:[照星・照門の高さ, 手前側の照門の前後位置, 目からの距離](装備の座標)
+const SIGHT = {
+  pistol: [0.074, -0.056, 0.4], rifle: [0.087, -0.04, 0.3], smg: [0.115, 0.095, 0.34], classic: [0.138, -0.055, 0.4],
+  shotgun: [0.065, -0.04, 0.3], compact: [0.07, -0.02, 0.36],
+};
 const dirV = new THREE.Vector3(), muzzle = new THREE.Vector3(), tmp = new THREE.Vector3();
 const bell = k => Math.sin(Math.PI * clamp(k, 0, 1));
 
@@ -20,7 +25,7 @@ export class Gear {
     this.m = match; this.loadout = loadout; this.team = teamId;
     this.slots = practice ? [...new Set([loadout.primary, loadout.secondary, ...ITEM_IDS])] : [loadout.primary, loadout.secondary];
     this.index = 0; this.items = {}; this.ammo = {}; this.cans = []; this.clouds = [];
-    this.state = 'raise'; this.t = 0; this.cool = 0; this.recoil = 0; this.lower = 0; this.zoomOn = false; this.zoomed = false; this.inspectT = 0; this.flashT = 0; this.time = 0; this.wasFire = false;
+    this.state = 'raise'; this.t = 0; this.cool = 0; this.recoil = 0; this.lower = 0; this.zoomOn = false; this.zoomed = false; this.aiming = false; this.ads = 0; this.inspectT = 0; this.flashT = 0; this.time = 0; this.wasFire = false;
     this.fp = new Human(look, { team: teamId, shadow: false, arms: true });
     this.root = new THREE.Group(); this.pivot = new THREE.Group(); this.root.add(this.pivot);
     this.fp.group.rotation.y = Math.PI; this.pivot.add(this.fp.group); overlay.scene.add(this.root);
@@ -32,6 +37,8 @@ export class Gear {
   }
   get id() { return this.slots[this.index]; }
   get def() { return ITEMS[this.id]; }
+  // 狙っている時の視野の角度(0 なら通常)
+  get viewFov() { return this.zoomed ? this.def.zoom : this.aiming ? this.def.aim : 0; }
   refill() { for (const id of ITEM_IDS) this.ammo[id] = ITEMS[id].ammo; if (this.state === 'recharge') this.state = 'ready'; this.zoomOn = false; }
 
   // 今のスロットの装備を手に持たせる
@@ -95,8 +102,11 @@ export class Gear {
     }
 
     const d = this.def;
-    if (can && ctl.zoomToggle && d.zoom) this.zoomOn = !this.zoomOn;
-    this.zoomed = !!(can && d.zoom && this.state === 'ready' && (this.zoomOn || ctl.zoom));
+    const sights = !!(d.zoom || d.aim);
+    if (can && ctl.zoomToggle && sights) this.zoomOn = !this.zoomOn;
+    this.aiming = !!(can && sights && this.state === 'ready' && (this.zoomOn || ctl.zoom));
+    this.zoomed = this.aiming && !!d.zoom; // 覗きレンズのある装備だけ、丸い視界になる
+    if (this.aiming) this.inspectT = 0;
     if (can && ctl.inspect && this.state === 'ready') this.inspectT = 2.4;
     if (can && ctl.recharge) this.recharge();
     if (can && this.state === 'ready' && this.cool <= 0 && (d.auto ? ctl.fire : pressed)) this.use(camera);
@@ -116,11 +126,12 @@ export class Gear {
     camera.getWorldDirection(dirV);
     const dist = Math.max(2, Math.min(60, m.map.world.ray(camera.position, dirV, 80, true)));
     const aim = camera.position.clone().addScaledVector(dirV, dist);
-    muzzle.set(this.zoomed ? 0 : 0.13, this.zoomed ? -0.06 : -0.14, -0.7).applyQuaternion(camera.quaternion).add(camera.position);
+    muzzle.set(this.aiming ? 0 : 0.13, this.aiming ? -0.06 : -0.14, -0.7).applyQuaternion(camera.quaternion).add(camera.position);
     const base = aim.sub(muzzle), len = base.length(); base.normalize();
     base.y += 0.5 * d.drop * (len / d.speed) / d.speed; // わずかな落下を照準に合わせる
     const p = m.player, move = p.speed > 4 ? 0.022 : p.speed > 1 ? 0.01 : p.crouch ? 0.001 : 0.002;
-    const spread = d.spread + (d.zoom ? (this.zoomed ? move * 0.25 : 0.02) : move);
+    // 構えて狙うと、少し散りにくい
+    const spread = d.zoom ? d.spread + (this.zoomed ? move * 0.25 : 0.02) : this.aiming ? d.spread * 0.75 + move * 0.4 : d.spread + move;
     const sent = [];
     for (let i = 0; i < d.pellets; i++) {
       tmp.copy(base);
@@ -215,14 +226,19 @@ export class Gear {
     this.sway.x = damp(this.sway.x, clamp(-ctl.lookX * 0.6, -0.04, 0.04), 8, dt);
     this.sway.y = damp(this.sway.y, clamp(ctl.lookY * 0.6, -0.04, 0.04), 8, dt);
     this.lower = damp(this.lower, holstered ? 1 : p.running ? 0.45 : 0, 9, dt);
+    // 構える度合い(0=腰の位置, 1=照準が画面の中央)
+    const sight = SIGHT[id];
+    this.ads = sight ? damp(this.ads, this.aiming ? 1 : 0, 16, dt) : 0;
+    const w = this.ads, free = 1 - w, calm = 1 - w * 0.85;
     // 縦長の画面では中央に寄せ、少し奥へ置く
     const tall = 1 - clamp((camera.aspect - 0.45) / 1.0, 0, 1);
     const breathe = Math.sin(this.time * 1.7) * 0.0022;
-    this.root.position.set(-tall * 0.098 + Math.cos(p.bob) * 0.006 * a + this.sway.x, Math.abs(Math.sin(p.bob)) * 0.008 * a + this.sway.y - this.lower * 0.13 + breathe + tall * 0.062, -tall * 0.1);
+    this.root.position.set(-tall * 0.098 * free + (Math.cos(p.bob) * 0.006 * a + this.sway.x) * calm, (Math.abs(Math.sin(p.bob)) * 0.008 * a + this.sway.y + breathe) * calm - this.lower * 0.13 * free + tall * 0.062 * free, -tall * 0.1 * free);
     const pv = this.pivot.position.set(BASE.x + o[0], BASE.y + o[1], BASE.z + o[2]);
-    let rx = -this.lower * 0.35, ry = this.lower * 0.45 + this.sway.x * 0.8, rz = 0;
+    if (w > 0) { pv.x *= free; pv.y += (-sight[0] - pv.y) * w; pv.z += (sight[1] - sight[2] - pv.z) * w; }
+    let rx = -this.lower * 0.35 * free, ry = (this.lower * 0.45 + this.sway.x * 0.8) * calm, rz = 0;
     const kick = this.def.kick || 0, rc = this.recoil;
-    pv.z += rc * rc * 0.022 * kick; rx += rc * rc * 0.04 * kick; pv.y += rc * rc * 0.004 * kick;
+    pv.z += rc * rc * 0.022 * kick; rx += rc * rc * 0.04 * kick * (1 - w * 0.65); pv.y += rc * rc * 0.004 * kick * free;
     const mv = this.item.userData.moving; mv.position.set(0, 0, 0); mv.rotation.set(0, 0, 0);
     if (id === 'pistol') mv.position.z = -rc * 0.022;
     else if (id === 'shotgun') { const k = 1 - clamp(this.cool / this.def.rate, 0, 1); if (this.cool > 0) mv.position.z = -bell((k - 0.25) / 0.5) * 0.06; }
@@ -253,7 +269,7 @@ export class Gear {
   hud() {
     const d = this.def, id = this.id;
     return {
-      name: d.name, cat: d.cat, kind: d.kind, ammo: this.ammo[id], max: d.ammo, zoom: !!d.zoom, zoomed: this.zoomed,
+      name: d.name, cat: d.cat, kind: d.kind, ammo: this.ammo[id], max: d.ammo, zoom: !!(d.zoom || d.aim), zoomed: this.zoomed, aiming: this.aiming,
       progress: this.state === 'recharge' ? clamp(this.t / d.recharge, 0, 1) : d.kind === 'swing' ? 1 - clamp(this.cool / d.rate, 0, 1) : this.ammo[id] / d.ammo,
       recharging: this.state === 'recharge', index: this.index, count: this.slots.length, slots: this.slots.map(s => ITEMS[s].name),
     };
