@@ -67,8 +67,6 @@ h1{margin:18px 0 0;font-weight:700;font-size:clamp(46px,8vw,78px);letter-spacing
 .pic.near u,.pic:hover u{filter:brightness(1.16)}
 .pic.near b,.pic:hover b{background:linear-gradient(#fbe6b8,#e4bf83)}
 .pic:focus-visible{outline:none}.pic:focus-visible b{outline:4px solid #4a5bd0;outline-offset:3px}
-#girl,#shade{position:absolute;left:0;top:690px;width:86px;height:124px;background:url(__ART_girl__) 0 0/430px 124px;image-rendering:pixelated;pointer-events:none}
-#shade{top:812px;opacity:.26;-webkit-mask-image:linear-gradient(transparent 40%,#000);mask-image:linear-gradient(transparent 40%,#000)}
 .deco{position:absolute;pointer-events:none;background-size:100% 100%}
 .deco.vase{top:582px;width:162px;height:290px;background-image:url(__ART_vase__)}
 .deco.bench{top:777px;width:277px;height:81px;background-image:url(__ART_bench__)}
@@ -521,7 +519,7 @@ function openHall(h){const box=$('hall');
   const H1=box.querySelector('h1');H1.textContent=h.title;el('span','',H1).textContent=h.n+'点';
   const scene=$('scene'),sc=$('scroll'),pics=[],rooms=[],bush=[];let W=0;
   const bay=t=>{const b=el('div','bay '+t,scene);b.style.left=W+'px';b.style.width=BAY[t][0]+1+'px';const x=W;W+=BAY[t][0];return [b,x];};
-  const front=[];   // 女の子より手前に置くもの
+  const front=[];   // 花びんとベンチ
   const shown=h.rooms.filter(r=>inRoom(r[0]).length);
   for(const [c,name] of shown){const list=inRoom(c).slice();
     const cx=bay('c')[1]+193;bush.push(cx);
@@ -533,57 +531,51 @@ function openHall(h){const box=$('hall');
         const it={g,p,x:x+o};pics.push(it);p.onclick=()=>visit(it);p.onfocus=()=>{if(p.matches(':focus-visible'))walk(it.x);};}
       if(k==='g')front.push(['bench',x+262]);}}
   bush.push(bay('c')[1]+193);
-  const shade=el('div','',scene);shade.id='shade';const girl=el('div','',scene);girl.id='girl';
   for(const [k,x] of front)el('div','deco '+k,scene).style.left=x+'px';
   const bushes=bush.map(x=>{const b=el('div','deco bush',scene);b.style.left=x-280+'px';return [b,x];});
   scene.style.width=W+'px';
-  if(rooms.length>1)for(const r of rooms){const b=el('button','box',$('hud'));b.type='button';b.textContent=r.name;b.onclick=()=>walk(r.x,true);r.b=b;}
+  if(rooms.length>1)for(const r of rooms){const b=el('button','box',$('hud'));b.type='button';b.textContent=r.name;b.onclick=()=>walk(r.x);r.b=b;}
   for(const p of pics){const b=p.p.querySelector('b'),t=b.firstChild;let fs=21;while(t.offsetWidth>240&&fs>11)b.style.fontSize=--fs+'px';}
 
-  let k=1,vw=1,gx=rooms[0].x,tx=null,face=1,cam=false,dir=0,near=null,pend=null,raf=0,last=0,step=0;
-  const clampX=x=>Math.max(70,Math.min(W-70,x)),mid=()=>(sc.scrollLeft+vw/2)/k;
+  let k=1,vw=1,gx=rooms[0].x,tx=null,cam=false,dir=0,near=null,raf=0,last=0,shownPic=null;   // gx=いま見ている所（近くの絵が明るくなり、Z で開く）
+  const clampX=x=>Math.max(rooms[0].x,Math.min(pics[pics.length-1].x,x)),mid=()=>(sc.scrollLeft+vw/2)/k;
   const center=x=>{sc.scrollLeft=x*k-vw/2;};
-  function paint(walking){const f=walking?1+(step/46|0)%4:0;
-    for(const e of [girl,shade]){e.style.backgroundPositionX=-86*f+'px';e.style.transform=`translateX(${Math.round(gx-43)}px) scale(${face},${e===shade?-1:1})`;}
+  function paint(){
     const m=mid();for(const [b,x] of bushes)b.style.transform=`translateX(${(x-m)*.35}px)`;
     let n=null;for(const p of pics)if(Math.abs(p.x-gx)<215&&(!n||Math.abs(p.x-gx)<Math.abs(n.x-gx)))n=p;
     if(n!==near){if(near)near.p.classList.remove('near');if(n)n.p.classList.add('near');near=n;}
     let r=null;for(const q of rooms)if(gx>q.x-440)r=q;for(const q of rooms)if(q.b)q.b.classList.toggle('on',q===r);}
-  function tick(t){raf=0;if(hall!==me)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;let moving=false;
-    if(dir){const x=clampX(gx+dir*340*dt);moving=x!==gx;step+=Math.abs(x-gx);gx=x;face=dir;cam=true;}
-    else if(tx!==null){const d=tx-gx,far=vw/k*.62;
-      if(Math.abs(d)>far&&!cam)gx=tx-Math.sign(d)*far;          // 速いスワイプでは画面のすぐ外から歩いて入る
-      const v=Math.min(Math.abs(tx-gx),Math.max(300,Math.abs(d)*3.2)*dt);face=d<0?-1:1;gx+=Math.sign(d)*v;step+=Math.min(v,9);moving=true;
-      if(Math.abs(tx-gx)<1){gx=tx;tx=null;}}
-    let camMove=false;
-    if(cam){const want=Math.max(0,Math.min(W*k-vw,(tx===null?gx:tx)*k-vw/2)),d=want-sc.scrollLeft;
-      if(Math.abs(d)>1.5){const a=reduce?d:d*Math.min(1,dt*(dir?9:5));sc.scrollLeft+=Math.abs(a)<1?Math.sign(d):a;camMove=true;}}
-    if(pend&&tx===null&&!dir){const p=pend;pend=null;go('#'+h.id+'/'+p.g.id);}
-    paint(moving);if(moving||camMove||dir||tx!==null)wake();else if(!dir)cam=false;}
+  function tick(t){raf=0;if(hall!==me)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;
+    if(dir){gx=clampX(gx+dir*520*dt);cam=true;}
+    else if(tx!==null){gx=tx;tx=null;cam=true;}
+    let move=false;
+    if(cam){const want=Math.max(0,Math.min(W*k-vw,gx*k-vw/2)),d=want-sc.scrollLeft;
+      if(Math.abs(d)>1.5){const a=reduce?d:d*Math.min(1,dt*(dir?9:6));sc.scrollLeft+=Math.abs(a)<1?Math.sign(d):a;move=true;}}
+    paint();if(move||dir)wake();else cam=false;}
   const wake=()=>{if(!raf)raf=requestAnimationFrame(tick);};
-  function walk(x,jump){pend=null;x=clampX(x);if(jump||reduce){const d=x-gx,far=vw/k*1.2;if(Math.abs(d)>far){gx=x-Math.sign(d)*(reduce?0:vw/k*.5);center(x-Math.sign(d)*(reduce?0:vw/k*.25));}}tx=x;cam=true;last=performance.now();wake();}
-  function visit(it){if(Math.abs(it.x-gx)<60){go('#'+h.id+'/'+it.g.id);return;}walk(it.x);pend=it;}
-  const byHand=()=>{cam=false;pend=null;};
+  function walk(x){tx=clampX(x);cam=true;last=performance.now();wake();}
+  function visit(it){gx=it.x;tx=null;cam=false;paint();go('#'+h.id+'/'+it.g.id);}
+  const byHand=()=>{cam=false;tx=null;};
   sc.addEventListener('touchstart',byHand,{passive:true});
   sc.addEventListener('wheel',e=>{byHand();if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();sc.scrollLeft+=e.deltaY*(e.deltaMode===1?30:1);}},{passive:false});
-  sc.addEventListener('scroll',()=>{if(!cam&&!dir){const m=clampX(mid());if(Math.abs(m-gx)>vw/k*.14)tx=m;last=last||performance.now();}wake();},{passive:true});
+  sc.addEventListener('scroll',()=>{if(!cam&&!dir&&!shownPic)gx=clampX(mid());wake();},{passive:true});
   $('fit').addEventListener('click',e=>{if(!e.target.closest('.pic'))walk((e.clientX+sc.scrollLeft)/k);});
 
-  const card=$('card');let shownPic=null;
+  const card=$('card');
   function setCard(id){const it=pics.find(p=>p.g.id===id)||null;if(it===shownPic)return;const was=shownPic;shownPic=it;card.hidden=!it;sc.inert=$('hud').inert=!!it;
     if(it){const g=it.g;dir=0;card.querySelector('img').src=g.thumb;card.querySelector('h2').textContent=g.title;card.querySelector('.s').textContent=g.en;card.querySelector('.d').textContent=g.desc;
       const a=card.querySelector('a');a.href=hrefOf(g);if(!LOCAL){a.target='_blank';a.rel='noopener';}
-      if(Math.abs(it.x-gx)>vw/k){gx=it.x;tx=null;center(it.x);paint(false);}a.focus({preventScroll:true});}
+      if(Math.abs(it.x-gx)>vw/k){gx=it.x;tx=null;center(it.x);paint();}a.focus({preventScroll:true});}
     else if(was)was.p.focus({preventScroll:true});}
   const close=()=>{if(history.state&&history.state.card)history.back();else go('#'+h.id,true);};
   card.querySelector('button').onclick=close;card.onclick=e=>{if(e.target===card)close();};
   function key(e,down){if(e.ctrlKey||e.metaKey||e.altKey)return;const c=e.key;
     if(shownPic){if(down&&(c==='Escape'||c==='x'||c==='X')){e.preventDefault();close();}return;}
     const d=c==='ArrowLeft'||c==='a'?-1:c==='ArrowRight'||c==='d'?1:0;
-    if(d){e.preventDefault();if(down){if(!dir)last=performance.now();dir=d;tx=null;pend=null;}else if(dir===d)dir=0;wake();}
+    if(d){e.preventDefault();if(down){if(!dir)last=performance.now();dir=d;tx=null;}else if(dir===d)dir=0;wake();}
     else if(down&&(c==='z'||c==='Z')&&near&&!e.repeat){e.preventDefault();visit(near);}
     else if(down&&c==='Escape')go('#');}
-  function size(){const m=mid();vw=sc.clientWidth;const nk=sc.clientHeight/SH;const keep=k===1&&!me.ready?gx:m;k=nk;scene.style.transform=`scale(${k})`;$('fit').style.width=Math.floor(W*k)+'px';center(keep);me.ready=true;paint(false);}
+  function size(){const m=mid();vw=sc.clientWidth;const nk=sc.clientHeight/SH;const keep=k===1&&!me.ready?gx:m;k=nk;scene.style.transform=`scale(${k})`;$('fit').style.width=Math.floor(W*k)+'px';center(keep);me.ready=true;paint();}
   const me={h,setCard,key,size,stop(){dir=0;}};hall=me;size();}
 addEventListener('keydown',e=>{if(hall)hall.key(e,true);});addEventListener('keyup',e=>{if(hall)hall.key(e,false);});
 addEventListener('blur',()=>{if(hall)hall.stop();});addEventListener('resize',()=>{if(hall)hall.size();});
