@@ -120,7 +120,9 @@ void main(){
   float foot=smoothstep(mix(.17,.05,big_),-.02,t+(texture(n3,vW*.5).a-.5)*.22);c=mix(c,c*.22+vec3(.015,.025,.055),foot*.8);
   c*=mix(vec3(1.),(.42+.78*smoothstep(.0,.9,t))*mix(vec3(1.),.45+.75*tint/max(tint.b,.6),.45),big_);
   // hold the brightness down so colour survives instead of burning to white
-  c+=scr*mix(tint,vec3(.8,.88,1.),.5)*.035*(1.+4.*pow(1.-nv,2.));c=mix(c,c*.72+mix(tint,vec3(.75,.84,1.),.5)*.055,fog_*.45);
+  c+=scr*mix(tint,vec3(.8,.88,1.),.5)*.035*(1.+4.*pow(1.-nv,2.));c=mix(c,c*.72+mix(tint,vec3(.75,.84,1.),.5)*.040,fog_*.32);
+  // pale stones owe their beauty to contrast: dark hearts, bright edges
+  {float pale=smoothstep(.45,.75,min(tint.r,tint.g)),l0=dot(c,vec3(.3,.5,.2));c*=mix(1.,.50+.95*smoothstep(.05,.55,l0),pale*.9);c=mix(c,c*vec3(.80,.92,1.12),pale*.6);}
   float lu=dot(c,vec3(.3,.5,.2));c/=1.+lu*(.70+.55*big_);c=max(mix(vec3(dot(c,vec3(.3,.5,.2))),c,1.06),0.);
   if(uSee>.5){
     vec3 R0=refract(-V,N,.649);float c0i=clamp(dot(R0,n1w),0.,1.),k0=1.-2.372*(1.-c0i*c0i);vec3 o0=k0<0.?R0:normalize(refract(R0,-n1w,1.54));

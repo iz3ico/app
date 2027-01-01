@@ -28,6 +28,7 @@ void main(){
     refl=texture2D(tRefl,m).rgb*.34+texture2D(tRefl,m+vec2(0.,st)).rgb*.25+texture2D(tRefl,m-vec2(0.,st)).rgb*.25+texture2D(tRefl,m+vec2(0.,st*2.4)).rgb*.16;}
   else refl=envS(R);
   {float mi=smoothstep(.20,.0,R.y)*smoothstep(330.,120.,length(vW.xz))*.75;refl=mix(refl,vec3(.21,.24,.56),mi*(.55+.45*texture(n3,vec3(vW.xz*.006+N.xz*.2,uT*.004)).r));}
+  refl/=1.+max(max(refl.r,refl.b)-.35,0.)*.9;
   float nv=max(dot(N,V),0.),fr=.028+.972*pow(1.-nv,4.4);
   vec3 c=mix(under,refl*vec3(.98,.95,1.0),clamp(fr*1.02,0.,1.));
   vec3 T=normalize(uTree-vW);c+=vec3(.80,.70,1.)*pow(max(dot(N,normalize(T+V)),0.),420.)*.9+vec3(.7,.8,1.)*pow(max(dot(N,normalize(uMoon+V)),0.),700.)*1.5;
@@ -67,9 +68,9 @@ function buildFalls(){const r=RNG(8);
    float end=vG.z>.5?smoothstep(1.02,.94,s):smoothstep(1.,.38,s+(n1-.5)*.35);
    vec3 N=normalize(vec3(vG.w,0.,0.)+vec3(.0001,.35,.0));
    vec3 L=lvol(vW)*.40+vec3(.20,.22,.52)+vec3(.52,.56,1.)*.42*shadow(vW)+mix(vec3(.55,.35,.9),vec3(.3,.45,.9),s)*.25;
-   vec3 c=L*(.38+n2*.62+n4*.25*fine)*.40+vec3(.80,.84,1.1)*pow(max(n4*.5+n2*.6,0.),3.6)*.50;
+   L*=mix(1.,.62,vG.z>.5?0.:smoothstep(.0,.5,s));vec3 c=L*(.30+n2*.66+n4*.30*fine)*.36+vec3(.80,.84,1.1)*pow(max(n4*.5+n2*.6,0.),3.6)*.50;
    c*=.9+.25*smoothstep(.75,1.,s);c=air(c,dist);
-   gl_FragColor=vec4(c,clamp(al*.58*soft(1.5)*end,0.,1.));}`);
+   gl_FragColor=vec4(c,clamp(al*.54*soft(1.5)*end,0.,1.));}`);
   const P=[],F_=[],G_=[],I=[];
   for(const f of FALLS){const T=sqrt(2*f.h/9.8),dens=f.lake?2.2:f.rim?(f.main?1.35:1):1.6,ns=Math.round(clamp(f.w*dens,7,f.main?70:34)*(isTouch?.7:1)),gs=f.w/ns,N=f.lake?26:34,sc=max(1,gs/.55);
     f.fx=f.x+f.out[0]*f.v*T;f.fz=f.z+f.out[1]*f.v*T;
@@ -95,11 +96,11 @@ function buildAir(){const r=RNG(12),q=isTouch?.5:1,add={blending:THREE.AdditiveB
    `void main(){vec2 q=gl_PointCoord-.5;float n=texture(n3,vec3(q*1.2+vK.w*7.,uT*.025+vK.w)).r;float a=smoothstep(.5,.0,length(q)+(n-.5)*.55);gl_FragColor=vec4(vC,a*vK.x*soft(vK.z));}`,{},fxMid);
   // lights that wander in the air around the eye, near and far
   const mote=(n,bx,by,s0,s1,am)=>points(n*q|0,()=>({p:[r()*bx,r()*by,r()*bx],a:[r(),r(),r(),r()]}),
-   `void main(){vec3 box=vec3(${bx}.,${by}.,${bx}.);vec3 p=position+vec3(sin(uT*.09+aA.x*30.)*1.2+uT*.08*(aA.y-.5),uT*.07*(aA.z-.45)+sin(uT*.13+aA.w*20.)*.5,cos(uT*.07+aA.y*30.)*1.2);p=mod(p-cameraPosition+box*.5,box)+cameraPosition-box*.5;vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float z=-mv.z,s=(${s0}+pow(aA.x,7.)*${s1})*uPx/z;gl_PointSize=clamp(s,1.5,13.);
+   `void main(){vec3 box=vec3(${bx}.,${by}.,${bx}.);vec3 p=position+vec3(sin(uT*.09+aA.x*30.)*1.2+uT*.08*(aA.y-.5),uT*.07*(aA.z-.45)+sin(uT*.13+aA.w*20.)*.5,cos(uT*.07+aA.y*30.)*1.2);p=mod(p-cameraPosition+box*.5,box)+cameraPosition-box*.5;vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float z=-mv.z,s=(${s0}+pow(aA.x,7.)*${s1})*uPx/z;gl_PointSize=clamp(s,2.6,13.);
     float tw=.5+.5*sin(uT*(.35+aA.y*.6)+aA.z*40.);vK=vec4(tw*clamp(s*.6,.08,1.)*smoothstep(1.,5.,z)*smoothstep(${bx}.*.5,${bx}.*.3,z)*${am},1.,1.,0.);vC=texture(uLV,(p-uVMin)*uVInv).rgb*.5+(aA.w<.45?vec3(.62,.50,1.15):aA.w<.72?vec3(.45,.70,1.2):aA.w<.9?vec3(1.1,.55,1.05):vec3(1.05,1.,1.2));}`,
    `void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*1.5,vK.x*(smoothstep(.5,.05,d)*.5+smoothstep(.17,.02,d))*soft(.5));}`,add);
   mote(1300,54,30,'.014','.055','1.');mote(2200,300,130,'.04','.20','.42');
   // the Tree sheds light, very slowly
   points(2400*q|0,()=>{const a=r()*TAU,d=sqrt(r())*150;return{p:[cos(a)*d,r.r(44,215),sin(a)*d*.9],a:[r(),r(),r(),r()]}},
-   `void main(){float k=fract(aA.x+uT*(.006+.006*aA.y));vec3 p=position;p.y-=k*46.-20.;p.x+=sin(uT*.16+aA.z*40.+k*8.)*3.;p.z+=cos(uT*.13+aA.w*40.+k*7.)*3.;vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float s=(.16+pow(aA.z,6.)*.5)*uPx/-mv.z;gl_PointSize=clamp(s,1.2,12.);vK=vec4(sin(k*3.14159)*(.35+.65*pow(.5+.5*sin(uT*(.5+aA.y)+aA.w*50.),2.))*clamp(s,.3,1.)*smoothstep(1.,6.,-mv.z),1.,1.,0.);vC=aA.w<.4?vec3(1.1,.62,1.1):aA.w<.75?vec3(.72,.66,1.3):vec3(.55,.85,1.3);}`,
+   `void main(){float k=fract(aA.x+uT*(.006+.006*aA.y));vec3 p=position;p.y-=k*46.-20.;p.x+=sin(uT*.16+aA.z*40.+k*8.)*3.;p.z+=cos(uT*.13+aA.w*40.+k*7.)*3.;vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float s=(.16+pow(aA.z,6.)*.5)*uPx/-mv.z;gl_PointSize=clamp(s,2.6,12.);vK=vec4(sin(k*3.14159)*(.35+.65*pow(.5+.5*sin(uT*(.5+aA.y)+aA.w*50.),2.))*clamp(s,.3,1.)*smoothstep(1.,6.,-mv.z),1.,1.,0.);vC=aA.w<.4?vec3(1.1,.62,1.1):aA.w<.75?vec3(.72,.66,1.3):vec3(.55,.85,1.3);}`,
    `void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*1.6,vK.x*(smoothstep(.5,.05,d)*.45+smoothstep(.17,.02,d))*soft(.5));}`,add)}

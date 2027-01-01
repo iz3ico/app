@@ -12,6 +12,8 @@ function noise(x,y,z){const X=floor(x),Y=floor(y),Z=floor(z);x-=X;y-=Y;z-=Z;cons
 const fbm=(x,y,z,o=4)=>{let s=0,a=.5;for(let i=0;i<o;i++){s+=a*noise(x,y,z);x=x*2.03+17.1;y=y*2.01+3.7;z=z*2.02+9.2;a*=.5}return s};
 const ridged=(x,y,z,o=3)=>{let s=0,a=.55;for(let i=0;i<o;i++){const n=1-abs(noise(x,y,z));s+=a*n*n;x=x*2.07+5.3;y=y*2.03+1.9;z=z*2.05+7.7;a*=.5}return s};
 
+/* broken rock: every cell is one block, so neighbouring faces step instead of flowing. returns [block value, distance to the joint] */
+function blocks(x,y,z){const X=floor(x),Y=floor(y),Z=floor(z);let a=9,b=9,v=0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(let k=-1;k<2;k++){const A=PERM[(X+i)&255],B=PERM[(A+Y+j)&255],C=PERM[(B+Z+k)&255],D=PERM[C],E=PERM[D];const dx=X+i+C/256-x,dy=Y+j+D/256-y,dz=Z+k+E/256-z,d=dx*dx+dy*dy+dz*dz;if(d<a){b=a;a=d;v=PERM[E+1]/255}else if(d<b)b=d}return[v,sqrt(b)-sqrt(a)]}
 const isTouch=matchMedia('(pointer:coarse)').matches;
 const store={get(k,d){try{const v=localStorage.getItem('worldtree_'+k);return v===null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem('worldtree_'+k,JSON.stringify(v))}catch(_){}}};
 const canvas=document.getElementById('c');
@@ -43,7 +45,11 @@ vec3 lvol(vec3 p){vec3 v=texture(uLV,(p-uVMin)*uVInv).rgb;return v/(1.+v*.25);}
 vec4 ldir(vec3 p){vec3 e=uVInv.xyz;vec3 u=(p-uVMin)*e;float d=.012;float c=dot(texture(uLV,u).rgb,vec3(1.));vec3 g=vec3(dot(texture(uLV,u+vec3(d,0.,0.)).rgb,vec3(1.)),dot(texture(uLV,u+vec3(0.,d*3.,0.)).rgb,vec3(1.)),dot(texture(uLV,u+vec3(0.,0.,d)).rgb,vec3(1.)))-c;return vec4(normalize(g*40.+normalize(uTree-p)*.6+vec3(0.,.2,0.)),c);}
 vec3 envS(vec3 d){return textureCube(uEnv,d).rgb;}
 float shadow(vec3 p){vec4 q=uShM*vec4(p,1.);if(any(lessThan(q.xyz,vec3(0.)))||any(greaterThan(q.xyz,vec3(1.))))return 1.;float s=0.;
- for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*.0011;s+=step(q.z-.0016,texture2D(uShT,q.xy+o).r);}return s*.25;}
+ // the further the thing that casts it, the softer its edge; the grain is settled by the history of frames
+ float a=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583)))+uT*7.13)*6.283,b=0.,nb=0.;
+ for(int i=0;i<3;i++){float t=a+float(i)*2.1;float z=texture2D(uShT,q.xy+vec2(cos(t),sin(t))*.0022).r;if(z<q.z-.0016){b+=q.z-z;nb+=1.;}}
+ float R=nb>0.?clamp(b/nb*.030,.00022,.0030):.0005;
+ for(int i=0;i<6;i++){float t=a+float(i)*2.39996,r=R*sqrt((float(i)+.5)/6.);s+=step(q.z-.0009-r*.5,texture2D(uShT,q.xy+vec2(cos(t),sin(t))*r).r);}return s/6.;}
 /* light of the night: star sky, pale moon, and the glow of the World Tree */
 vec3 lightAt(vec3 p,vec3 n,float ao){
  vec3 a=mix(vec3(.040,.040,.105),vec3(.090,.130,.300),n.y*.5+.5)*ao;

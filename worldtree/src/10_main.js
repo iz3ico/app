@@ -1,20 +1,20 @@
 /* ===================== sound, made on the spot ===================== */
 const AU={ctx:null,on:store.get('sound',true)};
-function audioStart(){if(AU.ctx){if(AU.ctx.state!=='running'&&AU.on)AU.ctx.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C||!AU.on)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(_){}
+function audioStart(){if(AU.ctx){if(AU.on){if(AU.ctx.state!=='running')AU.ctx.resume();if(AU.el.paused)play()}return}const C=window.AudioContext||window.webkitAudioContext;if(!C||!AU.on)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(_){}
   const x=AU.ctx=new C(),sr=x.sampleRate,master=x.createGain(),cp=x.createDynamicsCompressor();master.gain.value=0;master.connect(cp).connect(x.destination);AU.master=master;
   const buf=(sec,f)=>{const b=x.createBuffer(2,sec*sr|0,sr);for(let c=0;c<2;c++)f(b.getChannelData(c));return b};
   const rv=x.createConvolver();rv.buffer=buf(6,d=>{let l=0;for(let i=0;i<d.length;i++){const t=i/sr;l+=((Math.random()*2-1)-l)*(.5*exp(-t*.5)+.05);d[i]=l*exp(-t*.9)*min(1,t*30)}});const wet=x.createGain();wet.gain.value=.7;rv.connect(wet).connect(master);AU.rv=rv;
   const br=buf(5,d=>{let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}const n=sr*.4|0;for(let i=0;i<n;i++){const t=i/n;d[i]=d[i]*t+d[d.length-n+i]*(1-t)}});
   const loop=(type,f,q,g,dest)=>{const s=x.createBufferSource();s.buffer=br;s.loop=true;s.loopEnd=4.6;const fl=x.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const gn=x.createGain();gn.gain.value=g;s.connect(fl).connect(gn).connect(dest);s.start(0,Math.random()*3);return fl};
   const fall=x.createGain();fall.gain.value=.1;fall.connect(master);AU.fall=fall;loop('lowpass',380,.3,.8,fall);loop('bandpass',1300,.4,.9,fall);const air=loop('bandpass',300,1.6,.10,rv),lf=x.createOscillator(),lg=x.createGain();lf.frequency.value=.037;lg.gain.value=120;lf.connect(lg).connect(air.frequency);lf.start();
-  setVol();AU.n=0;AU.next=x.currentTime+.3;AU.bell=x.currentTime+3}
-const CHORD=[[45,52,57,61,64,71],[42,49,57,61,64,68],[38,50,57,61,66,69],[40,52,56,59,66,71]],hz=m=>440*pow(2,(m-69)/12);
+  /* the music: one long piece, streamed, that breathes out into the water before it begins again */
+  const el=AU.el=new Audio('bgm.m4a');el.loop=true;el.preload='auto';const mg=AU.mg=x.createGain();mg.gain.value=.34;x.createMediaElementSource(el).connect(mg).connect(master);play();
+  setVol()}
+const play=()=>{if(AU.el&&AU.on)AU.el.play().catch(()=>{})};
 function audioFrame(){const x=AU.ctx;if(!x||!AU.on||x.state!=='running')return;const t=x.currentTime;
-  if(t>AU.next-.2){const c=CHORD[AU.n++%4],D=15;c.forEach((m,i)=>{for(const k of[-3,3]){const o=x.createOscillator(),g=x.createGain(),p=x.createStereoPanner?x.createStereoPanner():x.createGain();o.type=i<2?'triangle':'sine';o.frequency.value=hz(m);o.detune.value=k;if(p.pan)p.pan.value=k*.16*(i%2?1:-1);const s=AU.next+i*.5,v=(i<2?.030:.017);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+5);g.gain.linearRampToValueAtTime(0,s+D+4);o.connect(g).connect(p);p.connect(AU.rv);p.connect(AU.master);o.start(s);o.stop(s+D+5)}});AU.next+=D}
-  if(t>AU.bell){AU.bell=t+1.6+Math.random()*4.5;const c=CHORD[(AU.n+3)%4],m=c[2+floor(Math.random()*4)]+(Math.random()<.6?24:12),f=hz(m);[[1,.030,4],[2.76,.008,1.6],[5.4,.003,.7]].forEach(([k,v,d])=>{const o=x.createOscillator(),g=x.createGain();o.frequency.value=f*k;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(1e-5,t+d);o.connect(g).connect(AU.rv);o.start(t);o.stop(t+d+.1)})}
-  let g=.03;for(const f of FALLS){const d=hypot(f.fx-camera.position.x,f.fz-camera.position.z);g+=f.w/24/(1+pow(d/55,2))}AU.fall.gain.setTargetAtTime(min(.55,g*.34),t,.5)}
+  let g=.03;for(const f of FALLS){const d=hypot(f.fx-camera.position.x,f.fz-camera.position.z);g+=f.w/24/(1+pow(d/55,2))}AU.fall.gain.setTargetAtTime(min(.30,g*.17),t,.5)}
 function setVol(){if(AU.master)AU.master.gain.setTargetAtTime(AU.on?.8:0,AU.ctx.currentTime,.6)}
-document.addEventListener('visibilitychange',()=>{if(!AU.ctx)return;if(document.hidden)AU.ctx.suspend();else if(AU.on)AU.ctx.resume()});
+document.addEventListener('visibilitychange',()=>{if(!AU.ctx)return;if(document.hidden){AU.el.pause();AU.ctx.suspend()}else if(AU.on){AU.ctx.resume();play()}});
 
 /* ===================== looking ===================== */
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1;
@@ -24,10 +24,10 @@ function placeViews(){const look=(i,x,y,z)=>{const p=VIEWP[i],dx=x-p[0],dy=y-p[1
   for(const i of[1,7]){let best=-1,bp=null;const p=VIEWP[i];for(let k=0;k<60;k++){const a=k*2.4,d=sqrt(k)*1.5,x=p[0]+cos(a)*d,z=p[2]+sin(a)*d,y=groundY(x,z)+1.9,l=hypot(x,z);let m=9;for(const s of[0,3,7,12,18])m=min(m,treeSD(x-x/l*s,y+s*.35,z-z/l*s)*(1+s*.06));m-=d*.10;if(y<39.4)m-=3;if(m>best){best=m;bp=[x,0,z]}}VIEWP[i]=bp}
   {const p=VIEWP[2];let b=-1,q=null;for(let k=0;k<80;k++){const a=k*2.4,d=sqrt(k)*.9,x=p[0]+cos(a)*d,z=p[2]+sin(a)*d,y=68+(k%5)*2,m=min(treeSD(x,y,z),treeSD(x*.9,y+1,z*.9)+1,7)-d*.1;if(m>b){b=m;q=[x,y,z]}}VIEWP[2]=q}
   for(const i of[1,5,6,7])VIEWP[i][1]=max(groundY(VIEWP[i][0],VIEWP[i][2]),38)+1.75;
-  {const f=FALLS.find(f=>f.rim&&f.w>45&&f.z<0),a=atan2(f.out[1],f.out[0])-.13,R=hypot(f.x,f.z)+112;VIEWP[4]=[cos(a)*R,-4,sin(a)*R];look(4,f.x*.93,12,f.z*.93)}
+  {const f=FALLS.find(f=>f.rim&&f.w>45&&f.z<0),a=atan2(f.out[1],f.out[0])-.13,R=hypot(f.x,f.z)+112;VIEWP[4]=[cos(a)*R,30,sin(a)*R];look(4,f.x*.7,44,f.z*.7)}
   AIM[0]=[.085,.262];look(1,-2,80,0);look(2,-1,80,2);look(3,4,58,0);look(5,-360,96,-300);AIM[6]=[.66,.60];look(7,-3,118,0)}
 const L={yaw:0,pitch:.2,ty:0,tp:.2,gx:0,gy:0,zoom:1,tz:1,idle:0};let view=0,fade=0,fadeTo=0,pending=-1,ready=false;
-const FOV=[59,55,48,54,52,54,60,62];
+const FOV=[59,55,48,54,60,54,60,62];
 const fovOf=()=>{const a=camera.aspect,f=FOV[view];return a<.62?f*.5+41:a<.8?f*.5+36:a<1.2?f+5:f};
 const HOME_=V(),SIDE=V();let since=0;
 function setView(i){view=viewI=i;const p=VIEWP[i];HOME_.set(...p);since=0;SIDE.set(cos(AIM[i][0]),0,-sin(AIM[i][0]));camera.position.copy(HOME_);_pp.copy(HOME_);mirrorY=p[1]>37&&hypot(p[0],p[2])<128?WL[1]:0;L.yaw=L.ty=AIM[i][0];L.pitch=L.tp=AIM[i][1]+(camera.aspect<.8&&i===0?.03:0);L.zoom=L.tz=1;L.gx=L.gy=0;captureEnv(camera.position);hist=0;document.querySelectorAll('#dots button').forEach((b,k)=>b.setAttribute('aria-current',k===i))}
@@ -50,7 +50,7 @@ function lookStep(dt){const k=dt*.9/L.zoom;if(keys.has('ArrowLeft'))turnKey(k,0)
 const turnKey=(x,y)=>{L.ty+=x;L.tp=clamp(L.tp+y,-1.45,1.5);L.idle=0};
 /* ===================== the few controls ===================== */
 VIEWS.forEach((v,i)=>{const b=document.createElement('button');b.title=v[0];b.setAttribute('aria-label',v[0]);b.onclick=()=>go(i);$('#dots').appendChild(b)});$('#prev').onclick=()=>go((pending<0?view:pending)-1);$('#next').onclick=()=>go((pending<0?view:pending)+1);
-const sndUI=()=>{$('#snd').textContent=AU.on?'音 入':'音 切';$('#snd').setAttribute('aria-pressed',AU.on)};$('#snd').onclick=()=>{AU.on=!AU.on;store.set('sound',AU.on);audioStart();setVol();sndUI()};
+const sndUI=()=>{$('#snd').textContent=AU.on?'音 入':'音 切';$('#snd').setAttribute('aria-pressed',AU.on)};$('#snd').onclick=()=>{AU.on=!AU.on;store.set('sound',AU.on);audioStart();setVol();if(!AU.on&&AU.el)setTimeout(()=>{if(!AU.on)AU.el.pause()},1500);sndUI()};
 const qUI=()=>{$('#qual').textContent='画質 '+['軽','中','高'][Q.lv]};
 function setQuality(l,save){Q.lv=l;Q.mp=LV[l].mp;Q.refl=LV[l].refl;Q.dyn=1;mFog.defines.STEPS=LV[l].steps;mFog.needsUpdate=true;cryMat.uniforms.uInner.value=LV[l].inner;W=0;resize();if(save)store.set('q',l);qUI()}
 function resize(){const w=innerWidth,h=max(1,innerHeight);let s=min(devicePixelRatio||1,2);if(w*h*s*s>Q.mp)s=sqrt(Q.mp/(w*h));s*=Q.dyn;camera.aspect=w/h;sizeRT(Math.round(w*s),Math.round(h*s))}

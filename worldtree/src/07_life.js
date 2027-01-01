@@ -55,7 +55,7 @@ function polyGeo(pl){const P=[],N=[],E=[];for(let i=0;i<pl.length;i++){const n=V
 const STONES=[];
 function stoneMat(pl){const m=mat(`attribute float aE;attribute vec4 iC;varying vec3 vL,vO,vN,vW;varying float vE;varying vec4 vC;varying mat3 vI;
   void main(){mat4 M=modelMatrix*instanceMatrix;vec4 w=M*vec4(position,1.);vW=w.xyz;vI=inverse(mat3(M));vL=position;vN=normal;vO=vI*(cameraPosition-M[3].xyz);vE=aE;vC=iC;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  `uniform vec4 uP[${MAXP}];uniform sampler2D uBehind;uniform vec2 uRes;uniform float uSee;varying vec3 vL,vO,vN,vW;varying float vE;varying vec4 vC;varying mat3 vI;
+  `uniform vec4 uP[${MAXP}];uniform float uCap;uniform sampler2D uBehind;uniform vec2 uRes;uniform float uSee;varying vec3 vL,vO,vN,vW;varying float vE;varying vec4 vC;varying mat3 vI;
   float hit(vec3 o,vec3 d,out vec3 n,out float gap){float a=1e5,b=1e5;n=vec3(0.,1.,0.);for(int i=0;i<${MAXP};i++){float dn=dot(uP[i].xyz,d);if(dn>1e-5){float t=(uP[i].w-dot(uP[i].xyz,o))/dn;if(t>-1e-3){if(t<a){b=a;a=t;n=uP[i].xyz;}else if(t<b)b=t;}}}gap=b-a;return max(a,0.);}
   vec3 E(vec3 d){float a=texture(n3,d*.7+.2).r,b=texture(n3,d*2.1+.5).g;return envS(d)*(.9+1.5*smoothstep(.45,.75,a))+lvol(vW+d*8.)*.35+vec3(.10,.13,.34)*smoothstep(.58,.74,b)*.9;}
   void main(){if(vW.y<uClip)discard;vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;mat3 NM=transpose(vI);vec3 N=normalize(NM*vN);if(dot(N,V)<0.)N=-N;
@@ -68,20 +68,20 @@ function stoneMat(pl){const m=mat(`attribute float aE;attribute vec4 iC;varying 
    if(uSee>.5){vec2 uv=gl_FragCoord.xy/uRes;vec2 off=(viewMatrix*vec4(o1+V,0.)).xy*.10*min(1.,9./dist);vec3 bh=vec3(texture2D(uBehind,uv+off*1.05).r,texture2D(uBehind,uv+off).g,texture2D(uBehind,uv+off*.95).b);in1=mix(in1*.55,bh,.80)+in1*.16;}
    vec3 c=mix(in1,in2,clamp(F+.16,0.,.8))*.95+tint*vec3(.030,.040,.085);float th=(t1+t2*.5)*sc;c*=exp(-(1.-tint)*min(th/sc,2.4)*.62);
    float ew=.020+dist*.0009/sc;float ed=smoothstep(ew*2.2,0.,g1)*.8+smoothstep(ew*1.8,0.,g2)*.35;c+=mix(tint,vec3(.72,.78,1.15),.6)*ed*(.12+vC.a*.42);
-   float wp=smoothstep(.52,.72,texture(n3,(vL+ld*t1*.45)*.42+vC.rgb).g);c+=tint*wp*(.05+vC.a*.35);
+   float wp=smoothstep(.52,.72,texture(n3,(vL+ld*t1*.45)*.42+vC.rgb).g);c+=tint*wp*(.02+vC.a*.14);
    // healed fractures inside
    for(int i=0;i<2;i++){vec3 pn=normalize(vec3(.3-.7*float(i),.5,.6*float(i)-.35)+vC.brg*.4);vec3 fl=vec3(0.);float dn=dot(ld,pn);if(abs(dn)<1e-3)continue;float s=(.12*float(i)-dot(vL,pn))/dn;if(s<0.||s>t1)continue;vec3 h=vL+ld*s;vec4 z=texture(n3,h*.55+float(i)*.3);float m=smoothstep(.50,.72,z.b)*smoothstep(1.1,.3,length(h));c+=mix(vec3(.72,.80,1.1),.5+.5*cos(6.28*(length(h)*1.2+z.a+vec3(0.,.33,.67))),.30)*m*(.06+vC.a*.25);}
    float nv=max(dot(Ns,V),0.),fr=.045+.955*pow(1.-nv,5.);c=c*(1.-fr)+E(reflect(-V,Ns))*fr*1.25;
    c+=vec3(.8,.85,1.)*(pow(max(dot(Ns,normalize(uMoon+V)),0.),260.)*2.6+pow(max(dot(Ns,normalize(K+V)),0.),200.)*1.4);
    float be=smoothstep(.965,1.,vE);c+=mix(tint,vec3(.75,.8,1.2),.5)*be*(.10+.5*pow(1.-nv,2.));
-   float lu=dot(c,vec3(.3,.5,.2));c/=1.+lu*.28+max(lu-.45,0.)*.9;gl_FragColor=vec4(max(c,0.),1.);}`,{uP:{value:planesOf(pl)},uBehind:{value:null},uRes:{value:new THREE.Vector2(1,1)},uSee:{value:1}});STONES.push(m);return m}
+   float lu=dot(c,vec3(.3,.5,.2));c/=1.+lu*.28+max(lu-.45,0.)*.9;{float m=max(c.r,max(c.g,c.b)),q=uCap+.45*be;c*=min(1.,(q+(m-q)*.16)/max(m,1e-3));};gl_FragColor=vec4(max(c,0.),1.);}`,{uCap:{value:.24},uP:{value:planesOf(pl)},uBehind:{value:null},uRes:{value:new THREE.Vector2(1,1)},uSee:{value:1}});STONES.push(m);return m}
 const shards=[];
 function buildStones(){const r=RNG(909);
   // domes worn by the lake
   const dome=s=>{const q=RNG(s),L=[];const ring=(n,y,o,d)=>{for(let i=0;i<n;i++){const a=(i+o)/n*TAU+q.s(.22),e=y+q.s(.07),c=sqrt(1-e*e);L.push([cos(a)*c,e,sin(a)*c,d*q.r(.93,1.05)])}};L.push([.05,.997,.05,.86]);ring(5,.80,.2,.94);ring(8,.38,.5,1);ring(8,-.1,.1,1);L.push([0,-1,0,.5]);return L};
   const D=[[9.4,-.25,284.6,2.9,2.5,2.7,.3],[11.4,-.55,287.6,2.5,1.9,2.1,1.9],[20.6,-.5,284.3,2.0,1.3,1.8,3.1],[33,-.3,283,2.4,1.5,2,.9],[-4,-.2,271,3,2.4,3,2]];
   const mk=(pl,list,see)=>{const g=polyGeo(pl),m=new THREE.InstancedMesh(g,stoneMat(pl),list.length),C=new Float32Array(list.length*4);list.forEach((o,i)=>{m.setMatrixAt(i,o.m);C.set(o.c,i*4)});g.setAttribute('iC',new THREE.InstancedBufferAttribute(C,4));m.frustumCulled=false;gemScene.add(m);return m};
-  D.forEach((d,i)=>mk(dome(40+i),[{m:new THREE.Matrix4().compose(V(d[0],d[1],d[2]),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,d[6],0)),V(d[3],d[4],d[5])),c:[...[[.74,.80,1],[.80,.84,1],[.66,.82,1],[.78,.68,1],[.72,.74,1]][i],.35]}]));
+  D.forEach((d,i)=>mk(dome(40+i),[{m:new THREE.Matrix4().compose(V(d[0],d[1],d[2]),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,d[6],0)),V(d[3],d[4],d[5])),c:[...[[.74,.80,1],[.80,.84,1],[.66,.82,1],[.78,.68,1],[.72,.74,1]][i],.35]}]).material.uniforms.uCap.value=.95);
   // drifting shards: two cuts
   const shard=s=>{const q=RNG(s),L=[];for(let i=0;i<6;i++){const a=i/6*TAU+q.s(.2);L.push([cos(a),0,sin(a),.30*q.r(.85,1.15)]);for(const t of[1,-1]){const e=q.r(.34,.46);L.push([cos(a)*sqrt(1-e*e),t*e,sin(a)*sqrt(1-e*e),q.r(.40,.47)])}}return L};
   for(const s of[5,6,7]){const list=[];for(let i=0;i<(isTouch?26:46);i++){let x,y,z,k;if(i<7){const a=(r()<.5?-1:1)*r.r(.30,.66),d=r.r(26,70);x=14+sin(a)*d;z=292-cos(a)*d;y=r.r(9,42)*d/60+3;k=r.r(.5,1.25)}else{const a=r()*TAU,d=r.r(70,520);x=cos(a)*d;z=sin(a)*d;y=r.r(18,200);k=r.r(.8,4.2)*(d>250?1.7:1);if(hypot(x,z)<165&&y>60)y=r.r(24,52)}
@@ -117,8 +117,11 @@ let shrubM;
 function buildPlants(){const r=RNG(31);
   plantMat=mat(`attribute vec4 aC,aX;uniform float uT;varying vec3 vW,vN;varying vec4 vC,vX;void main(){vec3 p=position;p.x+=sin(uT*.55+aX.w+p.x*.2)*aX.x*.5;p.z+=cos(uT*.47+aX.w*1.7+p.z*.2)*aX.x*.4;vW=p;vN=normal;vC=aC;vX=aX;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
   `varying vec3 vW,vN;varying vec4 vC,vX;void main(){if(vW.y<uClip)discard;vec3 V=normalize(cameraPosition-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;bool pet=vX.z>1.5;float v=pet?vX.z-2.:vX.z;vec3 L=lightAt(vW,N,1.)+.55*lightAt(vW,-N,1.);
-   vec3 c=vC.rgb*L*(pet?.95:.9)*(pet?1.:.25+.75*v);if(pet){float rib=smoothstep(.10,.0,abs(vX.y)),vn=.5+.5*sin(vX.y*34.+v*3.);c*=.72+.28*vn;c=mix(c,c*vec3(1.05,.62,.95),smoothstep(.45,0.,v)*.7);c+=vC.rgb*vec3(1.,.72,.96)*exp(-v*6.)*.55*vC.a;c+=vC.rgb*(.035+rib*.07)*vC.a*(.6+.4*sin(uT*.4+vX.w));c+=smoothstep(.80,1.,abs(vX.y))*vC.rgb*.10;}else c+=vC.rgb*vC.a*(.4+.6*v);
-   float fr=pow(1.-max(dot(N,V),0.),4.);c+=envS(reflect(-V,N))*(.05+.6*fr)+vC.rgb*fr*.10;c+=pow(max(dot(N,normalize(uMoon+V)),0.),60.)*.5*shadow(vW+N*.2);gl_FragColor=vec4(c,1.);}`,{},{side:THREE.DoubleSide});
+   vec3 c=vC.rgb*L*(pet?.95:.9)*(pet?1.:.25+.75*v);if(pet){float rib=smoothstep(.10,.0,abs(vX.y)),vn=.5+.5*sin(vX.y*(30.-v*12.)+v*3.),cell=texture(n3,vec3(vX.y*.35,v*.9,vX.w)).r;
+   float thn=smoothstep(.1,.95,abs(vX.y))*.55+smoothstep(.35,1.,v)*.45;vec3 thr=mix(vec3(.62,.40,.95),vec3(.86,.90,1.12),thn);
+   c*=thr*(.52+.34*vn+.40*(cell-.3));c*=mix(.62,1.,smoothstep(.0,.55,v));c=mix(c,c*vec3(1.15,.55,.95),smoothstep(.50,0.,v)*.8);
+   vec3 tl=normalize(uTree-vW);c+=vC.rgb*thr*pow(max(dot(-V,tl)*.5+.5,0.),3.)*(.10+.16*thn)*(.5+.5*vn);c+=vC.rgb*vec3(1.,.72,.96)*exp(-v*6.)*.55*vC.a;c+=vC.rgb*(.035+rib*.07)*vC.a*(.6+.4*sin(uT*.4+vX.w));c+=smoothstep(.80,1.,abs(vX.y))*vC.rgb*.10;}else c+=vC.rgb*vC.a*(.4+.6*v);
+   float fr=pow(1.-max(dot(N,V),0.),4.);c+=envS(reflect(-V,N))*(.05+.6*fr)+vC.rgb*fr*.16;c+=pow(max(dot(N,normalize(uMoon+V)),0.),60.)*.5*shadow(vW+N*.2);gl_FragColor=vec4(c,1.);}`,{},{side:THREE.DoubleSide});
   const W_=[.62,.66,.80],P_=[.98,.62,.95],B_=[.45,.68,1.1],L_=[.68,.52,1.1];let s=1;
   // the white lilies of the first view
   for(const[x,z,h,q]of[[3.2,281.4,1.75,.62],[4.3,281.9,1.45,.66],[5.0,280.6,1.55,.58],[2.3,282.6,1.95,.58],[3.7,283.2,1.25,.6],[5.9,280.2,1.1,.5],[1.5,281.2,1.6,.6],[6.9,279.0,1.9,.46],[4.9,278.6,1.25,.5],[2.9,279.6,1.1,.52],[.6,283.4,1.5,.6],[1.2,285,1.3,.58]])lily(x,z,h,q,s++,W_);
@@ -132,6 +135,8 @@ function buildPlants(){const r=RNG(31);
   for(let i=0;i<(isTouch?3000:9000);i++){const a=r.r(-1.15,1.1),d=5+pow(r(),1.6)*92;tuft(14+sin(a)*d,292-cos(a)*d,.35,1+d*.012)}
   for(const q of[1,5,7])for(let i=0;i<(isTouch?900:2600);i++){const[vx,,vz]=VIEWP[q],a=r()*TAU,d=1.5+r()*26;tuft(vx+cos(a)*d,vz+sin(a)*d,37.8,r.r(1.1,2.1))}
   for(const q of[1,5,7]){const[vx,,vz]=VIEWP[q];for(let i=0;i<9;i++){const a=r()*TAU,d=r.r(5,17);patch(vx+cos(a)*d,vz+sin(a)*d,r.r(1.2,3),13,groundY,37.85,.85)}}
+  // a mat of fine leaves creeping between the stones
+  for(const q of[0,1,5,7])for(let i=0;i<(isTouch?300:1500);i++){const[vx,,vz]=VIEWP[q],a=r()*TAU,d=1.4+pow(r(),.8)*(q?15:20),x=vx+cos(a)*d,z=vz+sin(a)*d;if(noise(x*.28+9,z*.28,1)<r.r(-.1,.3)||(q?groundY(x,z)<37.6:LH_(x,z)<.25))continue;const p=V(x,groundY(x,z)-.01,z),h=r.r(.05,.15),n=3+r.i(3),C=r()<.5?[.16,.24,.46,.02]:[.27,.17,.44,.02];for(let j=0;j<n;j++)blade(pbag(x,z),p,h*r.r(.7,1.2),h*r.r(.35,.6),r.r(.5,1.1),r()*TAU,C,r()*9,2)}
   {const[vx,,vz]=VIEWP[5],h=.811;for(const[o,d,R,n]of[[.50,7.5,1.5,13],[-.42,9,2,16],[.12,13,2.6,18],[-.62,6,1.2,9],[.72,11,2,14],[-.15,17,3,16]]){const x=vx-sin(h-o)*d,z=vz-cos(h-o)*d,x2=vx+sin(h-o)*d;patch(x,z,R,n,groundY,37.4,.9);patch(x2,z,R,n,groundY,37.4,.9)}}
   // shrubs
   s=7000;const sh=(x,z,R,h,g)=>shrub(x,z,R,h,s++,g);
@@ -142,10 +147,13 @@ function buildPlants(){const r=RNG(31);
     if(id==='garden')for(let i=0;i<60;i++){const a=r()*TAU,d=o.Rf(a)*sqrt(r())*.9,k=r.r(6,18);lily(o.x+cos(a)*d,o.z+sin(a)*d,k,k*.42,s++,r.pick([B_,P_,W_,L_]),g)}}
 }
 /* stones, pebbles and broken rock: nothing should meet the ground with a bare line */
-function buildRocks(){const r=RNG(404),base=mergeIco(3),P=[],C=[],I=[];const put=(x,y,z,s,sd)=>{const b=P.length/3,sx=r.r(.8,1.5),sy=r.r(.45,.9),sz=r.r(.8,1.4),ry=r()*TAU,c=cos(ry),q=sin(ry);for(const v of base.v){const k=1+.55*fbm(v[0]*1.3+sd,v[1]*1.3,v[2]*1.3+sd,3);let f=1;for(let i=0;i<5;i++){const a=i*2.4+sd,e=sin(i*1.7+sd),h=sqrt(1-e*e),d=v[0]*cos(a)*h+v[1]*e+v[2]*sin(a)*h;if(d>.62)f=min(f,.62/d)}const X=v[0]*k*f*sx*s,Y=v[1]*k*f*sy*s,Z=v[2]*k*f*sz*s;P.push(x+X*c-Z*q,y+Y,z+X*q+Z*c);C.push(...ROCKC,clamp(.55+.5*v[1],.12,1))}for(const i of base.i)I.push(b+i)};
+function buildRocks(){const r=RNG(404),base=mergeIco(3),P=[],C=[],I=[];const put=(x,y,z,s,sd)=>{const b=P.length/3,sx=r.r(.8,1.5),sy=r.r(.45,.9),sz=r.r(.8,1.4),ry=r()*TAU,c=cos(ry),q=sin(ry);for(const v of base.v){const k=1+.55*fbm(v[0]*1.3+sd,v[1]*1.3,v[2]*1.3+sd,3);let f=1;for(let i=0;i<5;i++){const a=i*2.4+sd,e=sin(i*1.7+sd),h=sqrt(1-e*e),d=v[0]*cos(a)*h+v[1]*e+v[2]*sin(a)*h;if(d>.62)f=min(f,.62/d)}const X=v[0]*k*f*sx*s,Y=v[1]*k*f*sy*s,Z=v[2]*k*f*sz*s;P.push(x+X*c-Z*q,y+Y,z+X*q+Z*c);C.push(.06,.055,.34,clamp(.62+.45*v[1],.2,1))}for(const i of base.i)I.push(b+i)};
   const at=(x,z,s,lo=-1.2)=>{const y=groundY(x,z);if(y>lo)put(x,y-s*.12,z,s,r()*90)};
   for(let i=0,n=0;i<4000&&n<(isTouch?150:300);i++){const a=r.r(-1.3,1.25),d=5+pow(r(),1.5)*80,x=14+sin(a)*d,z=292-cos(a)*d,y=LH_(x,z);if(y<-.9||(y>1.1&&r()<.72))continue;n++;at(x,z,r()<.14?r.r(.6,1.5)*(1+d*.01):r.r(.10,.5)*(1+d*.014))}
   for(const q of[1,5,7])for(let i=0;i<(isTouch?90:240);i++){const[vx,,vz]=VIEWP[q],a=r()*TAU,d=2.2+r()*24;const x=vx+cos(a)*d,z=vz+sin(a)*d;if(groundY(x,z)>37.3)at(x,z,r()<.12?r.r(.6,1.5):r.r(.10,.45),37)}
+  // gravel, thick in the hollows and thin on the crowns of the ground
+  {const g1=mergeIco(1),pb=(x,z,s)=>{const y=groundY(x,z),b=P.length/3,ry=r()*TAU,c=cos(ry),q=sin(ry),sx=r.r(.7,1.5),sy=r.r(.4,.8),k0=r()*50,sd0=r.r(.36,.72);for(const v of g1.v){const k=1+.5*noise(v[0]*1.6+k0,v[1]*1.6,v[2]*1.6),X=v[0]*k*sx*s,Z=v[2]*k*s;P.push(x+X*c-Z*q,y+v[1]*k*sy*s+s*.12,z+X*q+Z*c);C.push(.06,.055,sd0,clamp(.95+.3*v[1],.5,1))}for(const i of g1.i)I.push(b+i)};
+   for(const q of[0,1,5,7]){const[vx,,vz]=VIEWP[q],N=isTouch?260:900;for(let i=0,n=0;i<N*5&&n<N;i++){const a=r()*TAU,d=1.6+pow(r(),1.3)*(q?17:26),x=vx+cos(a)*d,z=vz+sin(a)*d;if(noise(x*.35,z*.35,3)<r.r(-.25,.35)||(q?groundY(x,z)<37.4:LH_(x,z)<-.5))continue;n++;pb(x,z,r.r(.018,.075)*(1+d*.05))}}}
   for(let i=0;i<150;i++){const a=r()*TAU,d=PR(a)+r.r(-1,9);put(cos(a)*d,r.r(-1.4,.6),sin(a)*d,r.r(1.2,4.2),r()*90)}
   addMesh(landGeo(P,C,I),landMat)}
 function mergeIco(n){const g=new THREE.IcosahedronGeometry(1,n),p=g.attributes.position,m=new Map(),v=[],i=[];for(let k=0;k<p.count;k++){const a=[p.getX(k),p.getY(k),p.getZ(k)],q=a.map(x=>Math.round(x*1e3)).join();let j=m.get(q);if(j===undefined){j=v.length;m.set(q,j);v.push(a)}i.push(j)}return{v,i}}
@@ -167,6 +175,10 @@ function buildRuins(){const P=[],N=[],C=[],I=[];const r=RNG(64);const M=[.60,.56
   const temple=(x,y,z,ry,w,d,h,nx,nz)=>{const c=cos(ry),s=sin(ry),W=(a,b)=>[x+a*c+b*s,z-a*s+b*c];for(let i=0;i<3;i++)add(box,mx(x,y+h*.04*i,z,ry,w*(1.16-.05*i),h*.05,d*(1.16-.05*i)));const R=h*.055;for(let i=0;i<nx;i++)for(const k of[-.5,.5]){const[a,b]=W((i/(nx-1)-.5)*w,k*d);col_(a,y+h*.12,b,h*.72,R)}for(let j=1;j<nz-1;j++)for(const k of[-.5,.5]){const[a,b]=W(k*w,(j/(nz-1)-.5)*d);col_(a,y+h*.12,b,h*.72,R)}
     add(box,mx(x,y+h*.88,z,ry,w*1.08,h*.08,d*1.08));add(box,mx(x,y+h*.94,z,ry,w*1.15,h*.035,d*1.15));const q=new THREE.Shape();q.moveTo(-.57,0);q.lineTo(.57,0);q.lineTo(0,.24);const g=new THREE.ExtrudeGeometry(q,{depth:1.1,bevelEnabled:false});g.setIndex([...Array(g.attributes.position.count).keys()]);add(g,mx(x,y+h*.955,z,ry,w,h*.95,d).multiply(new THREE.Matrix4().makeTranslation(0,0,-.55)))};
   const tower=(x,y,z,h,R)=>{const g=new THREE.CylinderGeometry(R*.86,R,h*.72,12,4),c=new THREE.ConeGeometry(R*1.05,h*.42,12,3),k=new THREE.CylinderGeometry(R*1.12,R*.95,h*.05,12);add(g,mx(x,y+h*.36,z));add(k,mx(x,y+h*.74,z));add(c,mx(x,y+h*.97,z))};
+  /* a drowned city's keep: stepped walls, buttresses, towers in tiers, each crowned with a spire */
+  const spire=(x,y,z,h,R)=>{const n=8,cy=(a,b,hh,yy,s=n)=>add(new THREE.CylinderGeometry(a,b,hh,s,1),mx(x,yy+hh/2,z,ph));const ph=r()*3;let yy=y,w=R;const k=2+r.i(2);for(let i=0;i<k;i++){const hh=h*.62/k*(1.2-.25*i);cy(w*.90,w,hh,yy);cy(w*1.10,w*.92,h*.018,yy+hh);cy(w*1.02,w*1.10,h*.014,yy+hh+h*.018);for(let j=0;j<8;j++){const a=ph+j/8*TAU;add(box,mx(x+sin(a)*w*.93,yy+hh*.5,z+cos(a)*w*.93,a,w*.13,hh,w*.16))}yy+=hh+h*.03;w*=.74}cy(.02,w*1.06,h*.36,yy);cy(w*.05,w*.05,h*.05,yy+h*.355,5)};
+  const keep=(o,u,a,S,nn)=>{const p=o.at(u,a),W=(b,c)=>{const x=p.x+cos(b)*c,z=p.z+sin(b)*c,t=atan2(z-o.z,x-o.x);return[x,o.y+o.topF(x,z,min(1,hypot(x-o.x,z-o.z)/o.Rf(t)),t)-S*.03,z]};spire(...W(0,0),S,S*.085);for(let i=0;i<nn;i++){const b=i*2.4+r.s(.3),d=S*(.10+.055*sqrt(i)*1.5);spire(...W(b,d),S*r.r(.34,.72)*(1-i/nn*.35),S*r.r(.038,.062))}for(let i=0;i<5;i++){const b=i/5*TAU,q=W(b,S*.2),q2=W(b+TAU/5,S*.2);const L=hypot(q2[0]-q[0],q2[2]-q[2]);add(box,mx((q[0]+q2[0])/2,min(q[1],q2[1])+S*.05,(q[2]+q2[2])/2,-atan2(q2[2]-q[2],q2[0]-q[0]),L,S*.15,S*.022))}};
+  for(const[id,u,a,S,nn]of[['needles',.25,1.2,62,7],['garden',.2,2,44,5],['f1',.25,1.4,70,7],['f2',.35,1.0,110,9],['f3',.1,1.5,120,9],['f4',.3,1.2,150,9],['f5',.2,1.4,120,9],['f6',.3,0,60,6],['f7',.3,3.6,64,6],['f8',.3,4.6,90,7],['f9',.2,3,76,6],['mirror',.62,2.4,46,6]]){const o=ISL.find(q=>q.id===id);if(o)keep(o,u,a,S,isTouch?nn>>1:nn)}
   // plateau: colonnades either side of the Tree
   const pg=(a,d)=>[cos(a*D2R)*d,sin(a*D2R)*d];{let[a,b]=pg(52,88),[c,d]=pg(14,86);arcade(a,b,c,d,37.5,6,7.6,{g:(x,z)=>min(PH(x,z),38.2),broken:[4]})}
   {let[a,b]=pg(141,88),[c,d]=pg(170,84);arcade(a,b,c,d,37.6,4,6.5,{g:(x,z)=>min(PH(x,z),38.5),broken:[3]});tower(...(([x,z])=>[x,37,z])(pg(133,86)),13,2.6);tower(...(([x,z])=>[x,37,z])(pg(56,87)),17,2.7)}

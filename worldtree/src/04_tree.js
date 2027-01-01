@@ -11,9 +11,10 @@ function growTree(){const r=RNG(2027),base=PH(0,0);
   // limbs: where the great arms reach (shaped after the painting, never mirrored)
   const LIMB=[[-138,146,24,1.05],[-76,119,46,.72],[-94,182,-30,.95],[-42,199,28,.85],[6,222,-14,.9],[60,204,34,.85],[106,188,-26,.95],[152,149,14,1.05],[102,116,48,.74],[-34,160,104,.85],[52,150,112,.8],[-66,166,-104,.9],[70,162,-106,.9],[-8,136,-138,.8],[-118,128,-70,.75],[128,140,-82,.75]];
   const fork=LIMB.map((L,i)=>{const d=V(L[0],0,L[2]).normalize(),y=100+((i*7)%5)*4.2+(L[1]-110)*.08;return axis(y).addScaledVector(d,5)});
-  const limbs=LIMB.map((L,i)=>{const a=fork[i],e=V(L[0],L[1],L[2]),dir=V(L[0],0,L[2]),len=a.distanceTo(e);const c1=a.clone().addScaledVector(dir.clone().normalize(),len*.16).add(V(0,len*.30,0)),c2=a.clone().lerp(e,.62).add(V(r.s(12),L[1]>170?-6:12+r.s(6),r.s(12)));
-    const cv=new THREE.CubicBezierCurve3(a,c1,c2,e),P=[],R=[],n=34;for(let k=0;k<=n;k++){const t=k/n,p=cv.getPoint(t),w=sstep(0,.18,t);p.x+=noise(t*4.2,i*9.1,1)*9*w+noise(t*11,i*5.1,1)*2.4*w;p.y+=noise(t*4.6,i*7.7,5)*8*w+noise(t*12,i*3.3,7)*2*w;p.z+=noise(t*4.2,i*4.3,9)*9*w;P.push(p);R.push(L[3]*(5.1*pow(1-t,.9)+.75))}
-    tube(P,R,{solid:1,lv:1,sides:14});return{P,R,i,len}});
+  const mkLimb=(L,i,thin=1)=>{const a=fork[i],e=V(L[0],L[1],L[2]),dir=V(L[0],0,L[2]),len=a.distanceTo(e);const c1=a.clone().addScaledVector(dir.clone().normalize(),len*.16).add(V(0,len*.30,0)),c2=a.clone().lerp(e,.62).add(V(r.s(12),L[1]>170?-6:12+r.s(6),r.s(12)));
+    const cv=new THREE.CubicBezierCurve3(a,c1,c2,e),P=[],R=[],n=34;for(let k=0;k<=n;k++){const t=k/n,p=cv.getPoint(t),w=sstep(0,.18,t);p.x+=noise(t*4.2,i*9.1,1)*9*w+noise(t*11,i*5.1,1)*2.4*w;p.y+=noise(t*4.6,i*7.7,5)*8*w+noise(t*12,i*3.3,7)*2*w;p.z+=noise(t*4.2,i*4.3,9)*9*w;P.push(p);R.push(L[3]*thin*(5.1*pow(1-t,.9)+.75))}
+    tube(P,R,{solid:1,lv:1,sides:14});return{P,R,i,len}};
+  const limbs=LIMB.map((L,i)=>mkLimb(L,i));
   // strands: root tip -> trunk -> along a limb
   const NS=19;for(let i=0;i<NS;i++){const ph=i/NS*TAU+r.s(.10),L=limbs[(i*5+2)%limbs.length],P=[],R=[];const tw=.020+r.s(.004),sr=r.r(.8,1.2);
     const big=i%3===0,len=abs(((ph-.5+2.72+PI*3)%TAU)-PI)<.45?24:big?r.r(50,84):r.r(20,46),K=big?26:16;
@@ -26,13 +27,15 @@ function growTree(){const r=RNG(2027),base=PH(0,0);
     tube(Q,RR,{solid:1,lv:0,sides:13,root:K*2});TR.roots.push({p:P[0].clone(),big,a:ph,mid:P[K>>1].clone(),r:R[K>>1]})}
   // inner heartwood so that no gap looks hollow
   {const P=[],R=[];for(let y=base-4;y<112;y+=3){P.push(axis(y));R.push(trunkR(y)*.84)}tube(P,R,{lv:0,sides:26,heart:1})}
+  // lighter boughs that close the dome of the crown
+  for(const L of[[-62,206,-4,.72],[32,221,-34,.66],[92,201,10,.74],[-118,168,-6,.74],[136,172,4,.74],[-20,211,-52,.66],[58,186,-78,.7]]){const i=LIMB.length;LIMB.push(L);const d=V(L[0],0,L[2]).normalize();fork.push(axis(112+(i%3)*4).addScaledVector(d,3));limbs.push(mkLimb(L,i,.72))}
   /* branches: each order leans outward and up, then levels into shelves of foliage */
   const branch=(p,d,len,rad,lv,sd)=>{const n=lv===2?12:lv===3?7:4,P=[p.clone()],R=[rad],st=len/n;const q=p.clone(),dir=d.clone();
     for(let k=1;k<=n;k++){const t=k/n;dir.x+=noise(q.x*.06,q.y*.06,sd)*.42;dir.y+=noise(q.y*.06,q.z*.06,sd+9)*.34+(lv===2?.045-.10*max(0,dir.y-.2):.02-.16*dir.y);dir.z+=noise(q.z*.06,q.x*.06,sd+5)*.42;dir.normalize();q.addScaledVector(dir,st);P.push(q.clone());R.push(rad*pow(1-t,.8)+(lv===4?.035:.09))}
     tube(P,R,{solid:lv===2,lv,sides:lv===2?8:lv===3?5:3});
     const at=t=>{const x=t*n,j=min(n-1,floor(x));return[P[j].clone().lerp(P[j+1],x-j),P[j+1].clone().sub(P[j]).normalize(),mix(R[j],R[j+1],x-j)]};
     if(lv<4){const m=lv===2?8+r.i(3):5+r.i(2);let roll=r()*TAU;for(let i=0;i<m;i++){const t=mix(lv===2?.20:.16,1,(i+.6*r())/m),[a,g,rr]=at(min(.995,t));roll+=2.4+r.s(.5);const u=V(0,1,0).cross(g);if(u.lengthSq()<.01)u.set(1,0,0);u.normalize();const v=g.clone().cross(u);const s=cos(roll),c2=sin(roll)*.62+.12;const nd=g.clone().multiplyScalar(r.r(.55,1.0)).addScaledVector(u,s*r.r(.7,1.1)).addScaledVector(v,c2).normalize();branch(a,nd,len*(lv===2?r.r(.34,.56):r.r(.38,.62))*(1.15-.5*t),max(.06,rr*.62),lv+1,r()*99)}}
-    if(lv>=3){const m=lv===4?32:12;for(let i=0;i<m;i++){const[a,g]=at(mix(lv===4?.05:.4,1,i/(m-1||1)));const lx=a.x+r.s(.9),ly=a.y+r.s(.8),lz=a.z+r.s(.9),ex=hypot(lx/150,(ly-128)/88,lz/135),nn=noise(lx*.045,ly*.075,lz*.045);if((lz<25||abs(lx)>85||ly>178||r()<.40)&&r()<sstep(.50,.86,ex+nn*.45)*sstep(-.40,-.06,nn))TR.leaf.push(lx,ly,lz,g.x,g.y,g.z)}}
+    if(lv>=3){const m=lv===4?44:20;for(let i=0;i<m;i++){const[a,g]=at(mix(lv===4?.05:.4,1,i/(m-1||1)));const lx=a.x+r.s(.9),ly=a.y+r.s(.8),lz=a.z+r.s(.9),ex=hypot(lx/150,(ly-128)/88,lz/135),nn=noise(lx*.045,ly*.075,lz*.045);if((lz<25||abs(lx)>85||ly>178||r()<.40)&&r()<sstep(.46,.78,ex+nn*.40)*sstep(-.44,-.14,nn))TR.leaf.push(lx,ly,lz,g.x,g.y,g.z)}}
     if(lv===3||(lv===4&&r()<.05))TR.tips.push({p:P[n],d:dir.clone(),lv})};
   for(const L of limbs){const n=L.P.length-1,m=11+r.i(3);let roll=r()*TAU;for(let i=0;i<m;i++){const t=mix(.30,1,(i+r()*.6)/m),j=min(n-1,floor(t*n)),p=L.P[j],g=L.P[j+1].clone().sub(L.P[j]).normalize();roll+=2.4+r.s(.5);const u=V(0,1,0).cross(g).normalize(),v=g.clone().cross(u),s=cos(roll),c2=sin(roll)*.7+.30;
       branch(p,g.clone().multiplyScalar(.8).addScaledVector(u,s).addScaledVector(v,c2).normalize(),L.len*r.r(.26,.42)*(1.2-.5*t),max(.5,L.R[j]*.55),2,r()*99)}
@@ -73,10 +76,15 @@ function buildTreeMeshes(){
    vec4 f1=texture2D(uFacet,p1.zy*fs*.8+.3)*wg.x+texture2D(uFacet,p1.xz*fs*.8+.3)*wg.y+texture2D(uFacet,p1.xy*fs*.8+.3)*wg.z;
    vec4 f2=texture2D(uFacet,p2.zy*fs*.55+.6)*wg.x+texture2D(uFacet,p2.xz*fs*.55+.6)*wg.y+texture2D(uFacet,p2.xy*fs*.55+.6)*wg.z;
    vec2 fn=f0.gb*2.-1.;vec3 tb=normalize(cross(N,vec3(.3,.9,.2))),bt=cross(N,tb);
+   // blades of crystal and plates of bark that follow each strand, at two sizes: edges stay crisp up close
+   vec2 su=vec2(vT.y*.15915,vT.x);vec4 kA=vec4(.5,.5,.5,0.),kB=kA;float kN=step(vO.z,.5)*step(thin,1.5)*smoothstep(330.,90.,dist);
+   if(kN>0.){float sdv=vT.z*.61;kA=texture2D(uFacet,vec2(su.x*2.+sdv,su.y*.030+sdv));kB=texture2D(uFacet,vec2(su.x*6.+sdv*2.3,su.y*.105+sdv));}
+   vec3 tu=normalize(cross(N,vec3(.02,1.,.03))),tv=cross(tu,N);vec2 kn=((kA.gb*2.-1.)*1.05+(kB.gb*2.-1.)*.75*smoothstep(150.,40.,dist))*kN;vec3 kN3=tu*kn.x+tv*kn.y;float kF=mix(1.,(.30+1.15*kA.r)*(.55+.85*kB.r),kN),kE=(kA.a+kB.a*.55*smoothstep(110.,30.,dist))*kN;
    vec3 nw=normalize(abs(det)*N-gr*(.8+min(R,2.5)*.32)*(.35+.65*nearK)+1e-9*N);nw=normalize(mix(N,nw,.85));
    vec4 fb=texture2D(uFacet,vW.zy*.017+.2)*wg.x+texture2D(uFacet,vW.xz*.017+.2)*wg.y+texture2D(uFacet,vW.xy*.017+.2)*wg.z;vec2 fbn=fb.gb*2.-1.;
    float fineG=texture(n3,vec3(vec2(cos(vT.y),sin(vT.y))*min(R,6.)*.42+vT.z,vT.x*.05)).r-.5;
    vec3 ng=normalize(N+(tb*(fn.x*.50+fbn.x*.62)+bt*(fn.y*.50+fbn.y*.62))*step(thin,1.5)+(tb*fn.x+bt*fn.y)*.4*step(1.5,thin)+tb*fineG*.35*nearK);
+   ng=normalize(ng+kN3*.9);nw=normalize(nw+kN3*.55);
    vec3 n=normalize(mix(nw,ng,glass));
    vec3 hue=treeHue(vW);
    float up=vW.y-uTree.y+72.;
@@ -101,22 +109,24 @@ function buildTreeMeshes(){
    vec3 rf=reflect(-V,n);vec3 gls=inner*(1.-fr)+(textureLod(uEnv,rf,2.2).rgb*1.15+lvol(vW+rf*6.)*.3)*fr*(.35+.65*ao);
    gls+=vec3(.75,.80,1.)*(pow(max(dot(n,normalize(uMoon+V)),0.),140.)*.65+pow(max(dot(n,normalize(normalize(vec3(-.5,.35,.7))+V)),0.),90.)*.22)*ao;
    gls+=mix(hue,vec3(.9,.94,1.),.45)*pow(1.-max(dot(N,V),0.),2.6)*.55*(.3+.7*ao);
-   gls+=f0.a*mix(hue,vec3(1.),.5)*.13*nearK*ao*step(thin,1.5);
+   gls+=f0.a*mix(hue,vec3(1.),.5)*.06*nearK*ao*step(thin,1.5);
    float seam=smoothstep(.0,.5,glass)*smoothstep(1.,.5,glass);
    vec3 c=mix(wood,gls,glass)+seam*heart*.30*(.4+pulse)*ao;
    c+=mix(hue,vec3(.7,.8,1.),.4)*pow(1.-max(dot(N,V),0.),3.5)*.26*ao;
    if(vO.z>.5){float lo=smoothstep(104.,58.,vW.y);c=mix(vec3(.45,.30,.95),vec3(1.05,.62,1.),lo)*(.10+.75*pulse)*(.15+.9*f1.r)*(.3+.75*lo)+f1.a*heart*.5;}
+   c*=mix(1.,kF,mix(.72,.95,glass));c=mix(c,c*.30,kE*(1.-glass)*.8);c+=mix(hue,vec3(.88,.93,1.),.6)*kE*glass*(.05+.22*pulse+.34*pow(1.-abs(dot(n,V)),2.))*ao;
+   c+=kN*glass*ao*vec3(.80,.86,1.)*pow(max(dot(n,normalize(normalize(uTree+vec3(-90.,40.,160.)-vW)+V)),0.),60.)*.30;
    c*=mix(1.,.62,smoothstep(1.,3.5,thin));
    // the light within finds its way out through every seam between the strands
    {float seep=sq(1.-clamp(ao,0.,1.))*step(thin,1.5)*step(vO.z,.5);float lo=smoothstep(125.,58.,vW.y);c+=mix(vec3(.42,.42,1.),vec3(.98,.54,.98),lo)*seep*(.05+.42*lo)*(.25+1.2*pulse)*breath();
     float veil=pow(max(dot(N,V),0.),2.2)*glass*step(thin,1.5);c+=heart*veil*(.02+.07*lo)*(.2+f2.r+pulse)*breath();c*=mix(1.,.93+.07*breath(),.5);
     // from afar the whole foot of the Tree is a lantern: pale rose at the heart, ice towards the boughs
-    float far_=smoothstep(95.,230.,length(cameraPosition-vW))*step(thin,1.5);float fl=.25+1.1*pulse+.6*tone2;
-    c+=mix(mix(vec3(.34,.58,1.05),vec3(.66,.46,1.05),smoothstep(.42,.62,f2.b)),mix(vec3(1.10,.62,1.02),vec3(1.25,1.02,1.15),smoothstep(.5,.8,flow2+pulse*.2)),smoothstep(112.,52.,vW.y+(f1.g-.5)*40.))*far_*fl*(.10+.42*pow(max(dot(N,V),0.),1.5))*(.50+.50*glass)*(.16+.84*ao*ao)*mix(.62,.92,smoothstep(125.,70.,vW.y))*(.45+.55*smoothstep(-.2,.9,dot(N,normalize(vec3(-.5,.35,.7)))))*breath();}
+    float far_=smoothstep(95.,230.,length(cameraPosition-vW))*step(thin,1.5)*(vW.y<60.?smoothstep(88.,58.,length(vW.xz)):1.);float fl=.25+1.1*pulse+.6*tone2;
+    c+=mix(mix(vec3(.34,.58,1.05),vec3(.66,.46,1.05),smoothstep(.42,.62,f2.b)),mix(vec3(1.10,.62,1.02),vec3(1.25,1.02,1.15),smoothstep(.5,.8,flow2+pulse*.2)),smoothstep(112.,52.,vW.y+(f1.g-.5)*40.))*far_*fl*(.10+.42*pow(max(dot(N,V),0.),1.5))*(.50+.50*glass)*(.16+.84*ao*ao)*mix(1.15,1.50,smoothstep(125.,70.,vW.y))*(.45+.55*smoothstep(-.2,.9,dot(N,normalize(vec3(-.5,.35,.7)))))*breath();}
    gl_FragColor=vec4(max(c,0.),1.);}`,{},{side:THREE.DoubleSide});
   const tm=addMesh(treeGeometry(),treeMat);tm.frustumCulled=false;treeMesh=tm;
   /* leaves: blades of thin glass with a raised rib on both faces */
-  const G=[],E=[];{const o=[[0,0],[.30,.30],[.235,.66],[0,1],[-.235,.66],[-.30,.30]];for(const s of[1,-1]){const m=[0,.44,.085*s];for(let i=0;i<6;i++){const a=o[i],b=o[(i+1)%6],A=[a[0],a[1],.05*(a[1]-.5)**2],B=[b[0],b[1],.05*(b[1]-.5)**2];const t=s>0?[A,B,m]:[B,A,m];for(const v of t){G.push(v[0],v[1]-.0,v[2]);E.push(v===m?0:1)}}}}
+  const G=[],E=[];{const o=[[0,0],[.30,.30],[.235,.66],[0,1],[-.235,.66],[-.30,.30]];for(const s of[1]){const m=[0,.44,.085*s];for(let i=0;i<6;i++){const a=o[i],b=o[(i+1)%6],A=[a[0],a[1],.05*(a[1]-.5)**2],B=[b[0],b[1],.05*(b[1]-.5)**2];const t=s>0?[A,B,m]:[B,A,m];for(const v of t){G.push(v[0],v[1]-.0,v[2]);E.push(v===m?0:1)}}}}
   const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(G,3));g.setAttribute('aE',new THREE.Float32BufferAttribute(E,1));g.computeVertexNormals();
   const r=RNG(55),n=TR.leaf.length/6,idx=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=r.i(i+1);[idx[i],idx[j]]=[idx[j],idx[i]]}
   const ip=new Float32Array(n*4),iq=new Float32Array(n*4),id=new Float32Array(n*4);const Q=new THREE.Quaternion(),M=new THREE.Matrix4(),x=V(),y=V(),z=V();
@@ -133,15 +143,19 @@ function buildTreeMeshes(){
    vec3 T=uTree-vW;float td=length(T);T/=td;
    float back=pow(max(dot(-V,-N)*0.+abs(dot(N,T)),0.),1.)*(.35+.65*max(dot(-V,T),0.));
    float sh=shadow(vW+uMoon*3.);float mo=abs(dot(N,uMoon));
-   vec3 L=vec3(.090,.090,.25)*(.35+.65*deep)+vec3(.50,.55,1.)*mo*(.12+.88*sh)*.95+mix(vec3(1.,.62,.95),vec3(.62,.70,1.),vD.x)*(.30+1.1*back)*1.05/(1.+sq(td/88.))+lvol(vW)*.25;
+   vec3 L=vec3(.105,.100,.26)*(.35+.65*deep)+vec3(.95,.60,1.)*.30*exp(-length((vW-uTree-vec3(0.,-22.,0.))*vec3(1.,1.3,1.))/58.)*breath()+vec3(.50,.55,1.)*mo*(.12+.88*sh)*.95+mix(vec3(1.,.62,.95),vec3(.62,.70,1.),vD.x)*(.30+1.1*back)*1.05/(1.+sq(td/88.))+lvol(vW)*.25;
    vec3 c=hue*L*(.56+.25*vD.w)*mix(1.,breath(),.6);
    vec3 rf=reflect(-V,N);float nv=max(dot(N,V),0.),fr=.06+.94*pow(1.-nv,5.);
    c+=envS(rf)*fr*1.5+envS(refract(-V,N,.7))*hue*.55;
    float gl=pow(max(dot(N,normalize(uMoon+V)),0.),50.)*sh*2.2+pow(max(dot(N,normalize(T+V)),0.),36.)*.8;c+=gl*mix(hue,vec3(1.),.6);
    float tw=pow(.5+.5*sin(vD.z*91.+uT*(.25+vD.x*.4)),18.);c+=mix(hue,vec3(1.),.5)*tw*.55*deep;
    c+=mix(hue,vec3(.9,.95,1.),.5)*(e*.16+rib*.10)*(.35+.9*deep);
+   // the crown is a great lit cloud: moonlit above, lantern-lit within, dusk beneath its shelves
+   {vec3 cd=(vW-uTree)/vec3(150.,88.,140.);float top_=smoothstep(-.35,.75,dot(cd,normalize(vec3(.25,.85,.35)))+(texture(n3,vW*.016).r-.5)*1.5);float shelf=texture(n3,vW*vec3(.022,.05,.022)+.3).g;c*=(.34+.80*top_)*(.55+.95*smoothstep(.34,.66,shelf));}
+   // veins
+   {float vn_=abs(fract((vL.y-abs(vL.x)*.9)*6.5)-.5);c+=mix(hue,vec3(1.),.35)*smoothstep(.12,.0,vn_)*.10*smoothstep(90.,25.,dist)*(.4+deep);}
    if(uSee>.5){vec2 uv=gl_FragCoord.xy/uRes+(N.xy*.012)*min(1.,60./dist);c=mix(c,texture2D(uBehind,uv).rgb*mix(vec3(1.),hue,.6)*1.1+c*.55,.34);}
-   gl_FragColor=vec4(max(c,0.),1.);}`,{uBehind:{value:null},uRes:{value:new THREE.Vector2(1,1)},uSee:{value:1},uBig:{value:1}});
+   gl_FragColor=vec4(max(c,0.),1.);}`,{uBehind:{value:null},uRes:{value:new THREE.Vector2(1,1)},uSee:{value:1},uBig:{value:1}},{side:THREE.DoubleSide});
   leafShadowMat=new THREE.ShaderMaterial({vertexShader:LV_.replace('PM','projectionMatrix*viewMatrix'),fragmentShader:'void main(){gl_FragColor=vec4(1.);}',uniforms:{uT:U.uT,uBig:{value:1}},side:THREE.DoubleSide});
   leafMesh=new THREE.Mesh(g,leafMat);leafMesh.frustumCulled=false;leafScene.add(leafMesh)}
 let treeMesh;const leafScene=new THREE.Scene();

@@ -97,6 +97,7 @@ const mSoft=fsm(`uniform sampler2D t;uniform vec2 uR;void main(){vec3 c=vec3(0.)
 const mOut=fsm(`uniform sampler2D tDof;uniform highp sampler2D tDepth;uniform vec2 uNF,uFoc;uniform sampler2D t,b;uniform float uFade,uExp;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){vec2 q=vUv-.5;vec2 ca=q*dot(q,q)*.0022;vec3 c=vec3(texture2D(t,vUv-ca).r,texture2D(t,vUv).g,texture2D(t,vUv+ca).b);
+ {vec2 e=1./vec2(textureSize(t,0));vec3 a=texture2D(t,vUv+vec2(e.x,0.)).rgb,b0=texture2D(t,vUv-vec2(e.x,0.)).rgb,d=texture2D(t,vUv+vec2(0.,e.y)).rgb,f=texture2D(t,vUv-vec2(0.,e.y)).rgb;vec3 lo=min(min(a,b0),min(d,f)),hi=max(max(a,b0),max(d,f));c=clamp(c+(c-(a+b0+d+f)*.25)*.55,min(lo,c)*.92,max(hi,c)*1.06);}
  if(uFoc.y>0.){float z=uNF.x*uNF.y/(uNF.y-(uNF.y-uNF.x)*texture2D(tDepth,vUv).r);float k=clamp(abs(1./z-1./uFoc.x)*uFoc.y-.07,0.,1.);c=mix(c,texture2D(tDof,vUv).rgb,smoothstep(0.,.45,k)*.88);}
  c+=texture2D(b,vUv).rgb*.13;c*=uExp;{float m=max(c.r,max(c.g,c.b));c/=1.+max(m-.95,0.)*.38;}c*=uFade;c=aces(c);float l=dot(c,vec3(.25,.6,.15));c=max(mix(vec3(l),c,.97),0.);c=pow(c,vec3(1./2.2));
  c=mix(c,c*c*(3.-2.*c),.80);c=pow(c,vec3(1.16));l=dot(c,vec3(.25,.6,.15));c+=vec3(.002,.008,.030)*(1.-smoothstep(0.,.5,l))*uFade;
@@ -136,7 +137,7 @@ function renderFrame(){frameN++;camera.updateProjectionMatrix();camera.updateMat
   mComb.uniforms.t.value=rtC.texture;mComb.uniforms.tF.value=rtF.texture;mComb.uniforms.uF.value.set(1/rtF.width,1/rtF.height);pass(mComb,rtH);renderer.render(fxScene,camera);renderer.render(fxMid,camera);
   {const u=mTaa.uniforms;u.t.value=rtH.texture;u.tPrev.value=rtT2.texture;u.uR.value.set(W,H_);u.uJ.value.set(jx,jy);u.uKeep.value=kp;pass(mTaa,rtT)}
   mCopy.uniforms.t.value=rtT.texture;pass(mCopy,rtH);let s=rtF;rtF=rtF2;rtF2=s;s=rtT;rtT=rtT2;rtT2=s;hist++;
-  FXU.uPx.value=H_/(2*th);renderer.render(fxFront,camera);
+  FXU.uPx.value=H_/(2*th);camera.updateProjectionMatrix();renderer.render(fxFront,camera); // these are drawn after the frames are settled, so without the sub-pixel shake
   let src=rtH;bloom.forEach((b,i)=>{mDown.uniforms.t.value=src.texture;mDown.uniforms.uR.value.set(src.width,src.height);mDown.uniforms.uF.value=i?0:1;pass(mDown,b);src=b});
   for(let i=bloom.length-2;i>=0;i--){const q=i===bloom.length-2?bloom[i+1]:ups[i+1];mUp.uniforms.t.value=q.texture;mUp.uniforms.b.value=bloom[i].texture;mUp.uniforms.uR.value.set(q.width,q.height);pass(mUp,ups[i])}
   {const f=mOut.uniforms.uFoc.value;f.set(FOCUS[viewI][0],Q.lv>0?FOCUS[viewI][1]:0);if(f.y>0){const dn=(a,b)=>{mDown.uniforms.t.value=a.texture;mDown.uniforms.uR.value.set(a.width,a.height);mDown.uniforms.uF.value=0;pass(mDown,b)};dn(rtH,rtD1);dn(rtD1,rtD2);mSoft.uniforms.t.value=rtD2.texture;mSoft.uniforms.uR.value.set(rtD2.width,rtD2.height);pass(mSoft,rtD3);mOut.uniforms.tDof.value=rtD3.texture}}
