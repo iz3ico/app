@@ -3,15 +3,15 @@
 let CSEED=100;
 function cluster(p,n,size,hue,glow,o={}){const seed=CSEED++,r=RNG(seed*131+7),color=Array.isArray(hue)?hue:HUE[hue],up=jitterDir(n,r,o.spread??.2);const e1=V(r.s(1),r.s(1),r.s(1));e1.addScaledVector(n,-e1.dot(n)).normalize();const e2=n.clone().cross(e1);
   const at=(d,a,s)=>p.clone().addScaledVector(e1,cos(a)*d).addScaledVector(e2,sin(a)*d).addScaledVector(n,-s),drop=q=>{if(o.gy){const g=o.gy(q.x,q.z);if(g!=null)q.y=min(q.y,g)}return q};
-  const thick=o.thick??r.r(.09,.17);crystalBoth(p.x,p.z,at(0,0,size*.07),up,size,size*thick,color,glow,seed*13+1);
+  const thick=o.thick??r.r(.09,.17);crystalBoth(p.x,p.z,at(0,0,size*(o.sink||.07)),up,size,size*thick,color,glow,seed*13+1);
   const ns=o.n??(size>2?4+r.i(5):2+r.i(3));for(let i=0;i<ns;i++){const a=i/max(1,ns)*TAU+r.s(.5),d=size*r.r(.1,.34),h=size*r.r(.18,.64),out=e1.clone().multiplyScalar(cos(a)).addScaledVector(e2,sin(a));const c2=o.mix&&r()<.5?HUE[o.mix]:color;const q=drop(at(d,a,h*.05));q.addScaledVector(n,-h*.06);crystalBoth(p.x,p.z,q,up.clone().addScaledVector(out,r.r(.18,.85)).normalize(),h,h*r.r(.11,.19),c2,glow*r.r(.35,1.25),seed*13+2+i)}
   if(size>1.4){const nd=o.druse??7;for(let i=0;i<nd;i++){const a=r()*TAU,d=size*r.r(.2,.55),h=min(1.25,size*r.r(.04,.12)),q=drop(at(d,a,h*.1));crystalBoth(p.x,p.z,q,jitterDir(n,r,.7),h,h*r.r(.18,.3),color,glow*r.r(.3,1),seed*13+40+i)}}
   if(glow>.12&&!o.dark){const c=p.clone().addScaledVector(n,size*.45);addLight(c.x,c.y,c.z,color,glow*(1.5+min(size,30)*.06),min(70,8+size*2.4))}}
 function buildCrystals(){const r=RNG(77),hues=['blue','violet','violet','mixed','mixed','glass','silver','cyan','pink'];
   const on=(x,z,s,h,g=.5,o={})=>VIEWP.some((p,i)=>i&&i!=4&&hypot(x-p[0],z-p[2])<5+s*1.3)||cluster(V(x,groundY(x,z),z),o.ax?V(...o.ax).normalize():V(r.s(.15),1,r.s(.15)).normalize(),s,h,g,{gy:groundY,...o});
   // the near shore, composed for the first view
-  on(-20,258,18,'pink',.50,{ax:[.34,1,.05],thick:.125,n:3,mix:'glass',spread:.02});on(-25.5,262,10.5,'mixed',.35,{ax:[.10,1,.1],n:5});on(-19,263,4.2,'violet',.4);
-  on(30.5,262.5,12.6,'glass',.55,{ax:[-.36,1,.02],thick:.135,n:3,mix:'cyan',spread:.02});on(34,258.5,8.5,'glass',.5,{ax:[-.15,1,.1],n:4,mix:'pink',spread:.05});on(28,266,2.2,'cyan',.6);on(38,264,4.8,'violet',.45);
+  on(-20,258,18,'pink',.34,{ax:[.34,1,.05],thick:.125,n:8,mix:'glass',spread:.02,sink:.17,druse:26});on(-25.5,262,10.5,'mixed',.35,{ax:[.10,1,.1],n:5});on(-19,263,4.2,'violet',.4);
+  on(30.5,262.5,13.4,'glass',.30,{ax:[-.36,1,.02],thick:.135,n:9,mix:'cyan',spread:.02,sink:.20,druse:30});on(34,258.5,8.5,'glass',.28,{ax:[-.15,1,.1],n:4,mix:'pink',spread:.05});on(28,266,2.2,'cyan',.6);on(38,264,4.8,'violet',.45);
   on(42,228,10.5,'violet',.42,{ax:[-.05,1,.02],thick:.16,n:11,mix:'pink',druse:16});on(35,229,3.4,'pink',.5,{n:6});on(50,224,4.5,'mixed',.4,{n:6});
   on(-7.5,211,7.8,'glass',.5,{ax:[.1,1,0],n:5,mix:'violet'});on(-1.5,211.5,5,'pink',.5,{n:6});on(-26,199,3.4,'blue',.5,{n:5});on(-52,222,8.8,'violet',.28,{ax:[.02,1,0],n:5,mix:'blue'});on(-46,226,3.6,'mixed',.45);
   on(-22,203,3,'cyan',.7,{thick:.30,n:3});on(-84,226,9,'mixed',.4,{n:7});on(-104,205,13,'blue',.42,{n:7,mix:'violet'});on(92,216,7,'glass',.45,{n:7});on(108,224,12,'mixed',.4,{n:8,mix:'pink'});
@@ -64,9 +64,9 @@ function stoneMat(pl){const m=mat(`attribute float aE;attribute vec4 iC;varying 
    float ci=clamp(dot(R,w1),0.,1.),kk=1.-2.296*(1.-ci*ci);float F=kk<0.?1.:.04+.96*pow(1.-sqrt(kk),5.);vec3 o1=kk<0.?reflect(R,w1):normalize(refract(R,-w1,1.515));
    vec3 R2=reflect(R,w1),n2;float g2;vec3 p2=vL+ld*t1*.999;float t2=hit(p2,vI*R2,n2,g2);vec3 w2=normalize(NM*n2);
    vec3 K=normalize(vec3(-.5,.62,.6));float tn1=.45+1.3*pow(abs(dot(w1,K)),3.),tn2=.4+1.4*pow(abs(dot(w2,uMoon)),3.);
-   vec3 in1=E(o1)*tn1,in2=E(reflect(R2,w2))*tn2;
-   if(uSee>.5){vec2 uv=gl_FragCoord.xy/uRes;vec2 off=(viewMatrix*vec4(o1+V,0.)).xy*.10*min(1.,9./dist);vec3 bh=vec3(texture2D(uBehind,uv+off*1.05).r,texture2D(uBehind,uv+off).g,texture2D(uBehind,uv+off*.95).b);in1=mix(in1*.55,bh,.62)+in1*.25;}
-   vec3 c=mix(in1,in2,clamp(F+.16,0.,.8))*1.25+tint*vec3(.10,.11,.20);float th=(t1+t2*.5)*sc;c*=exp(-(1.-tint)*min(th/sc,2.4)*.62);
+   vec3 in1=E(o1)*tn1,in2=E(reflect(R2,w2))*tn2;in1/=1.+dot(in1,vec3(.3,.5,.2))*1.1;in2/=1.+dot(in2,vec3(.3,.5,.2))*1.1;
+   if(uSee>.5){vec2 uv=gl_FragCoord.xy/uRes;vec2 off=(viewMatrix*vec4(o1+V,0.)).xy*.10*min(1.,9./dist);vec3 bh=vec3(texture2D(uBehind,uv+off*1.05).r,texture2D(uBehind,uv+off).g,texture2D(uBehind,uv+off*.95).b);in1=mix(in1*.55,bh,.80)+in1*.16;}
+   vec3 c=mix(in1,in2,clamp(F+.16,0.,.8))*.95+tint*vec3(.030,.040,.085);float th=(t1+t2*.5)*sc;c*=exp(-(1.-tint)*min(th/sc,2.4)*.62);
    float ew=.020+dist*.0009/sc;float ed=smoothstep(ew*2.2,0.,g1)*.8+smoothstep(ew*1.8,0.,g2)*.35;c+=mix(tint,vec3(.72,.78,1.15),.6)*ed*(.12+vC.a*.42);
    float wp=smoothstep(.52,.72,texture(n3,(vL+ld*t1*.45)*.42+vC.rgb).g);c+=tint*wp*(.05+vC.a*.35);
    // healed fractures inside
@@ -74,7 +74,7 @@ function stoneMat(pl){const m=mat(`attribute float aE;attribute vec4 iC;varying 
    float nv=max(dot(Ns,V),0.),fr=.045+.955*pow(1.-nv,5.);c=c*(1.-fr)+E(reflect(-V,Ns))*fr*1.25;
    c+=vec3(.8,.85,1.)*(pow(max(dot(Ns,normalize(uMoon+V)),0.),260.)*2.6+pow(max(dot(Ns,normalize(K+V)),0.),200.)*1.4);
    float be=smoothstep(.965,1.,vE);c+=mix(tint,vec3(.75,.8,1.2),.5)*be*(.10+.5*pow(1.-nv,2.));
-   float lu=dot(c,vec3(.3,.5,.2));c/=1.+lu*.28;gl_FragColor=vec4(max(c,0.),1.);}`,{uP:{value:planesOf(pl)},uBehind:{value:null},uRes:{value:new THREE.Vector2(1,1)},uSee:{value:1}});STONES.push(m);return m}
+   float lu=dot(c,vec3(.3,.5,.2));c/=1.+lu*.28+max(lu-.45,0.)*.9;gl_FragColor=vec4(max(c,0.),1.);}`,{uP:{value:planesOf(pl)},uBehind:{value:null},uRes:{value:new THREE.Vector2(1,1)},uSee:{value:1}});STONES.push(m);return m}
 const shards=[];
 function buildStones(){const r=RNG(909);
   // domes worn by the lake
@@ -84,7 +84,7 @@ function buildStones(){const r=RNG(909);
   D.forEach((d,i)=>mk(dome(40+i),[{m:new THREE.Matrix4().compose(V(d[0],d[1],d[2]),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,d[6],0)),V(d[3],d[4],d[5])),c:[...[[.74,.80,1],[.80,.84,1],[.66,.82,1],[.78,.68,1],[.72,.74,1]][i],.35]}]));
   // drifting shards: two cuts
   const shard=s=>{const q=RNG(s),L=[];for(let i=0;i<6;i++){const a=i/6*TAU+q.s(.2);L.push([cos(a),0,sin(a),.30*q.r(.85,1.15)]);for(const t of[1,-1]){const e=q.r(.34,.46);L.push([cos(a)*sqrt(1-e*e),t*e,sin(a)*sqrt(1-e*e),q.r(.40,.47)])}}return L};
-  for(const s of[5,6,7]){const list=[];for(let i=0;i<(isTouch?26:46);i++){let x,y,z,k;if(i<7){const a=r.r(-.62,.62),d=r.r(26,70);x=14+sin(a)*d;z=292-cos(a)*d;y=r.r(9,42)*d/60+3;k=r.r(.5,1.25)}else{const a=r()*TAU,d=r.r(70,520);x=cos(a)*d;z=sin(a)*d;y=r.r(18,200);k=r.r(.8,4.2)*(d>250?1.7:1);if(hypot(x,z)<165&&y>60)y=r.r(24,52)}
+  for(const s of[5,6,7]){const list=[];for(let i=0;i<(isTouch?26:46);i++){let x,y,z,k;if(i<7){const a=(r()<.5?-1:1)*r.r(.30,.66),d=r.r(26,70);x=14+sin(a)*d;z=292-cos(a)*d;y=r.r(9,42)*d/60+3;k=r.r(.5,1.25)}else{const a=r()*TAU,d=r.r(70,520);x=cos(a)*d;z=sin(a)*d;y=r.r(18,200);k=r.r(.8,4.2)*(d>250?1.7:1);if(hypot(x,z)<165&&y>60)y=r.r(24,52)}
       const o={p:V(x,y,z),k,ax:V(r.s(1),r.s(1),r.s(1)).normalize(),sp:r.r(.03,.12)*(r()<.5?-1:1),ph:r()*TAU,q0:new THREE.Quaternion().setFromEuler(new THREE.Euler(r.s(.5),r()*6,r.s(.5)))};o.m=new THREE.Matrix4();o.c=[...r.pick([HUE.glass,[.6,.75,1],[.66,.55,1],[.95,.66,.95],[.8,.86,1]]),r.r(.3,.6)];list.push(o)}
     const m=mk(shard(s),list);shards.push({m,list})}}
 const _q=new THREE.Quaternion(),_s=V(),_p=V();
@@ -104,9 +104,9 @@ function lily(x,z,h,s,seed,c,gy=groundY){const r=RNG(seed),bag=pbag(x,z),b=V(x,g
   for(let k=0;k<5;k++){const a=k/5*TAU+.3,o=u.clone().multiplyScalar(cos(a)).addScaledVector(v,sin(a)),q0=top.clone(),rows=[];for(let i=0;i<=3;i++){const t=i/3,q=q0.clone().addScaledVector(n,s*.52*t).addScaledVector(o,s*.20*t*t),w=s*(i===3?.022:.008);rows.push([q.clone().addScaledVector(u,-w),q.clone().addScaledVector(u,w),1,n])}quadStrip(bag,rows,[1,.86,.96,1.1],h*.10,ph)}}
 /* shrubs are built of the same glass leaves as the Tree */
 const SHR=[];
-function shrub(x,z,R,hue,seed,gy=groundY){const r=RNG(seed),y=gy(x,z),vd=min(...VIEWP.map(p=>hypot(x-p[0],z-p[2]))),dn=sstep(85,22,vd)*.88+.12,n=min(900,60+R*R*110)*dn*(isTouch?.5:1)|0;const lobes=[...Array(5+r.i(4))].map(()=>[r.s(.62)*R,r.r(.15,.62)*R,r.s(.62)*R,r.r(.36,.6)*R]);for(let i=0;i<n;i++){const l=r.pick(lobes),t=r()*TAU,e=r.r(-.35,1),c=sqrt(max(0,1-e*e)),k=pow(r(),.33),nx=cos(t)*c,nz=sin(t)*c;SHR.push(x+l[0]+nx*l[3]*k,y+l[1]+e*l[3]*k,z+l[2]+nz*l[3]*k,nx,e+.35,nz,hue,k,R/sqrt(dn))}}
+function shrub(x,z,R,hue,seed,gy=groundY){const r=RNG(seed),y=gy(x,z),vd=min(...VIEWP.map(p=>hypot(x-p[0],z-p[2]))),dn=sstep(110,30,vd)*.84+.16,n=min(900,60+R*R*110)*dn*(isTouch?.5:1)|0;const lobes=[...Array(5+r.i(4))].map(()=>[r.s(.62)*R,r.r(.15,.62)*R,r.s(.62)*R,r.r(.36,.6)*R]);for(let i=0;i<n;i++){const l=r.pick(lobes),t=r()*TAU,e=r.r(-.35,1),c=sqrt(max(0,1-e*e)),k=pow(r(),.33),nx=cos(t)*c,nz=sin(t)*c;SHR.push(x+l[0]+nx*l[3]*k,y+l[1]+e*l[3]*k,z+l[2]+nz*l[3]*k,nx,e+.35,nz,hue,k,R/sqrt(dn))}}
 function shrubMesh(){const g0=leafMesh.geometry,g=new THREE.InstancedBufferGeometry();for(const k of['position','normal','aE'])g.setAttribute(k,g0.attributes[k]);const n=SHR.length/9,ip=new Float32Array(n*4),iq=new Float32Array(n*4),id=new Float32Array(n*4),r=RNG(5),Q=new THREE.Quaternion(),M=new THREE.Matrix4(),x=V(),y=V(),z=V();
-  const od=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=r.i(i+1);[od[i],od[j]]=[od[j],od[i]]}for(let i=0;i<n;i++){const o=od[i]*9;z.set(SHR[o+3]+r.s(.5),SHR[o+4]+r.s(.5),SHR[o+5]+r.s(.5)).normalize();y.set(r.s(1),r()*.8,r.s(1)).cross(z).normalize();x.copy(y).cross(z);M.makeBasis(x,y,z);Q.setFromRotationMatrix(M);ip.set([SHR[o],SHR[o+1],SHR[o+2],r.r(.17,.34)*pow(SHR[o+8],.55)],i*4);iq.set([Q.x,Q.y,Q.z,Q.w],i*4);id.set([r(),SHR[o+7],SHR[o+6],r()],i*4)}
+  const od=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=r.i(i+1);[od[i],od[j]]=[od[j],od[i]]}for(let i=0;i<n;i++){const o=od[i]*9;z.set(SHR[o+3]+r.s(.5),SHR[o+4]+r.s(.5),SHR[o+5]+r.s(.5)).normalize();y.set(r.s(1),r()*.8,r.s(1)).cross(z).normalize();x.copy(y).cross(z);M.makeBasis(x,y,z);Q.setFromRotationMatrix(M);ip.set([SHR[o],SHR[o+1],SHR[o+2],r.r(.15,.29)*pow(SHR[o+8],.55)],i*4);iq.set([Q.x,Q.y,Q.z,Q.w],i*4);id.set([r(),SHR[o+7],SHR[o+6],r()],i*4)}
   g.setAttribute('iP',new THREE.InstancedBufferAttribute(ip,4));g.setAttribute('iQ',new THREE.InstancedBufferAttribute(iq,4));g.setAttribute('iD',new THREE.InstancedBufferAttribute(id,4));g.instanceCount=n;
   const m=mat(leafMat.vertexShader,`varying vec3 vW,vN,vL;varying vec4 vD;void main(){if(vW.y<uClip)discard;vec3 V=normalize(cameraPosition-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;float k=smoothstep(.25,1.,vD.y);
    vec3 h=vD.z<.33?vec3(.44,.22,.92):vD.z<.66?vec3(.28,.34,.95):vec3(.86,.42,.86);h=mix(h,vec3(.75,.7,1.),vD.w*.25);
@@ -117,9 +117,9 @@ let shrubM;
 function buildPlants(){const r=RNG(31);
   plantMat=mat(`attribute vec4 aC,aX;uniform float uT;varying vec3 vW,vN;varying vec4 vC,vX;void main(){vec3 p=position;p.x+=sin(uT*.55+aX.w+p.x*.2)*aX.x*.5;p.z+=cos(uT*.47+aX.w*1.7+p.z*.2)*aX.x*.4;vW=p;vN=normal;vC=aC;vX=aX;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
   `varying vec3 vW,vN;varying vec4 vC,vX;void main(){if(vW.y<uClip)discard;vec3 V=normalize(cameraPosition-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;bool pet=vX.z>1.5;float v=pet?vX.z-2.:vX.z;vec3 L=lightAt(vW,N,1.)+.55*lightAt(vW,-N,1.);
-   vec3 c=vC.rgb*L*(pet?.95:.9)*(pet?1.:.25+.75*v);if(pet){float rib=smoothstep(.10,.0,abs(vX.y)),vn=.5+.5*sin(vX.y*34.+v*3.);c*=.72+.28*vn;c=mix(c,c*vec3(1.05,.62,.95),smoothstep(.45,0.,v)*.7);c+=vC.rgb*vec3(1.,.72,.96)*exp(-v*6.)*.55*vC.a;c+=vC.rgb*(.085+rib*.08)*vC.a*(.6+.4*sin(uT*.4+vX.w));c+=smoothstep(.80,1.,abs(vX.y))*vC.rgb*.16;}else c+=vC.rgb*vC.a*(.4+.6*v);
+   vec3 c=vC.rgb*L*(pet?.95:.9)*(pet?1.:.25+.75*v);if(pet){float rib=smoothstep(.10,.0,abs(vX.y)),vn=.5+.5*sin(vX.y*34.+v*3.);c*=.72+.28*vn;c=mix(c,c*vec3(1.05,.62,.95),smoothstep(.45,0.,v)*.7);c+=vC.rgb*vec3(1.,.72,.96)*exp(-v*6.)*.55*vC.a;c+=vC.rgb*(.035+rib*.07)*vC.a*(.6+.4*sin(uT*.4+vX.w));c+=smoothstep(.80,1.,abs(vX.y))*vC.rgb*.10;}else c+=vC.rgb*vC.a*(.4+.6*v);
    float fr=pow(1.-max(dot(N,V),0.),4.);c+=envS(reflect(-V,N))*(.05+.6*fr)+vC.rgb*fr*.10;c+=pow(max(dot(N,normalize(uMoon+V)),0.),60.)*.5*shadow(vW+N*.2);gl_FragColor=vec4(c,1.);}`,{},{side:THREE.DoubleSide});
-  const W_=[.78,.78,.95],P_=[.98,.62,.95],B_=[.45,.68,1.1],L_=[.68,.52,1.1];let s=1;
+  const W_=[.62,.66,.80],P_=[.98,.62,.95],B_=[.45,.68,1.1],L_=[.68,.52,1.1];let s=1;
   // the white lilies of the first view
   for(const[x,z,h,q]of[[3.2,281.4,1.75,.62],[4.3,281.9,1.45,.66],[5.0,280.6,1.55,.58],[2.3,282.6,1.95,.58],[3.7,283.2,1.25,.6],[5.9,280.2,1.1,.5],[1.5,281.2,1.6,.6],[6.9,279.0,1.9,.46],[4.9,278.6,1.25,.5],[2.9,279.6,1.1,.52],[.6,283.4,1.5,.6],[1.2,285,1.3,.58]])lily(x,z,h,q,s++,W_);
   for(let i=0;i<170;i++){const x=r.r(-10,10),z=r.r(271,290);if(LH_(x,z)<.5||hypot(x-14,z-292)<6)continue;lily(x,z,r.r(.4,1.1),r.r(.18,.38),s++,r()<.6?W_:r()<.5?L_:P_)}
@@ -128,10 +128,11 @@ function buildPlants(){const r=RNG(31);
   for(let i=0;i<34;i++){const a=r()*TAU,d=r.r(36,PR(a)-5);patch(cos(a)*d,sin(a)*d,r.r(3,8),r.i(14)+6,groundY,37.9,1.2)}
   {const[vx,,vz]=VIEWP[1];patch(vx-7,vz-8,6,26,groundY,37.9,1);patch(vx+8,vz-7,5,18,groundY,37.9,1)}
   // turf
-  const tuft=(x,z,y0,k)=>{const y=groundY(x,z);if(y<y0)return;const b=pbag(x,z),p=V(x,y-.05,z);for(let j=0;j<3+r.i(4);j++)blade(b,p.clone().add(V(r.s(.18),0,r.s(.18))),r.r(.22,.62)*k,.045*k,r.r(.3,1.1),r()*TAU,r()<.5?[.17,.13,.40,.02]:[.12,.19,.44,.03],r()*9,3)};
+  const tuft=(x,z,y0,k)=>{const y=groundY(x,z);if(y<y0)return;const b=pbag(x,z),p=V(x,y-.05,z);for(let j=0;j<3+r.i(4);j++)blade(b,p.clone().add(V(r.s(.18),0,r.s(.18))),r.r(.22,.62)*k,.045*k,r.r(.3,1.1),r()*TAU,r()<.5?[.21,.17,.42,.03]:[.13,.25,.44,.04],r()*9,3)};
   for(let i=0;i<(isTouch?3000:9000);i++){const a=r.r(-1.15,1.1),d=5+pow(r(),1.6)*92;tuft(14+sin(a)*d,292-cos(a)*d,.35,1+d*.012)}
-  for(const q of[1,5,7])for(let i=0;i<(isTouch?900:2600);i++){const[vx,,vz]=VIEWP[q],a=r()*TAU,d=1.5+r()*26;tuft(vx+cos(a)*d,vz+sin(a)*d,37.8,1.25)}
-  for(const q of[1,5,7]){const[vx,,vz]=VIEWP[q];for(let i=0;i<9;i++){const a=r()*TAU,d=r.r(5,17);patch(vx+cos(a)*d,vz+sin(a)*d,r.r(1.2,3),9,groundY,37.85,.85)}}
+  for(const q of[1,5,7])for(let i=0;i<(isTouch?900:2600);i++){const[vx,,vz]=VIEWP[q],a=r()*TAU,d=1.5+r()*26;tuft(vx+cos(a)*d,vz+sin(a)*d,37.8,r.r(1.1,2.1))}
+  for(const q of[1,5,7]){const[vx,,vz]=VIEWP[q];for(let i=0;i<9;i++){const a=r()*TAU,d=r.r(5,17);patch(vx+cos(a)*d,vz+sin(a)*d,r.r(1.2,3),13,groundY,37.85,.85)}}
+  {const[vx,,vz]=VIEWP[5],h=.811;for(const[o,d,R,n]of[[.50,7.5,1.5,13],[-.42,9,2,16],[.12,13,2.6,18],[-.62,6,1.2,9],[.72,11,2,14],[-.15,17,3,16]]){const x=vx-sin(h-o)*d,z=vz-cos(h-o)*d,x2=vx+sin(h-o)*d;patch(x,z,R,n,groundY,37.4,.9);patch(x2,z,R,n,groundY,37.4,.9)}}
   // shrubs
   s=7000;const sh=(x,z,R,h,g)=>shrub(x,z,R,h,s++,g);
   for(const[x,z,R,h]of[[-14.5,266,4.6,.1],[-10,270,3.2,.1],[-19,270,4.5,.1],[-7,274,2.2,.4],[-28,268,4,.1],[-34,258,3.6,.4],[-44,226,3.4,.1],[-37,222,2.6,.8],[-58,231,4,.1],[-22,198,2.6,.1],[-12,197,2.2,.8],[-3,209,2,.1],[46,246,2.6,.1],[62,263,5,.1],[55,270,4,.4],[50,257,2.5,.1],[66,256,4.6,.8],[70,205,3.6,.1],[80,207,4.4,.4],[88,212,4,.1],[39,272,2,.1],[33,291,2.3,.1],[72,270,5,.1]])sh(x,z,R,h);
@@ -140,6 +141,14 @@ function buildPlants(){const r=RNG(31);
   for(const id of['temple','arch','garden','falls','mirror']){const o=ISL.find(q=>q.id===id),g=(x,z)=>{const a=atan2(z-o.z,x-o.x),R=o.Rf(a);return o.y+o.topF(x,z,min(1,hypot(x-o.x,z-o.z)/R),a)};for(let i=0;i<(id==='garden'?44:20);i++){const a=r()*TAU,d=o.Rf(a)*sqrt(r.r(.1,.92));sh(o.x+cos(a)*d,o.z+sin(a)*d,r.r(2,6)*(o.R>60?1.6:1),r.pick([.1,.4,.8]),g)}
     if(id==='garden')for(let i=0;i<60;i++){const a=r()*TAU,d=o.Rf(a)*sqrt(r())*.9,k=r.r(6,18);lily(o.x+cos(a)*d,o.z+sin(a)*d,k,k*.42,s++,r.pick([B_,P_,W_,L_]),g)}}
 }
+/* stones, pebbles and broken rock: nothing should meet the ground with a bare line */
+function buildRocks(){const r=RNG(404),base=mergeIco(3),P=[],C=[],I=[];const put=(x,y,z,s,sd)=>{const b=P.length/3,sx=r.r(.8,1.5),sy=r.r(.45,.9),sz=r.r(.8,1.4),ry=r()*TAU,c=cos(ry),q=sin(ry);for(const v of base.v){const k=1+.55*fbm(v[0]*1.3+sd,v[1]*1.3,v[2]*1.3+sd,3);let f=1;for(let i=0;i<5;i++){const a=i*2.4+sd,e=sin(i*1.7+sd),h=sqrt(1-e*e),d=v[0]*cos(a)*h+v[1]*e+v[2]*sin(a)*h;if(d>.62)f=min(f,.62/d)}const X=v[0]*k*f*sx*s,Y=v[1]*k*f*sy*s,Z=v[2]*k*f*sz*s;P.push(x+X*c-Z*q,y+Y,z+X*q+Z*c);C.push(...ROCKC,clamp(.55+.5*v[1],.12,1))}for(const i of base.i)I.push(b+i)};
+  const at=(x,z,s,lo=-1.2)=>{const y=groundY(x,z);if(y>lo)put(x,y-s*.12,z,s,r()*90)};
+  for(let i=0,n=0;i<4000&&n<(isTouch?150:300);i++){const a=r.r(-1.3,1.25),d=5+pow(r(),1.5)*80,x=14+sin(a)*d,z=292-cos(a)*d,y=LH_(x,z);if(y<-.9||(y>1.1&&r()<.72))continue;n++;at(x,z,r()<.14?r.r(.6,1.5)*(1+d*.01):r.r(.10,.5)*(1+d*.014))}
+  for(const q of[1,5,7])for(let i=0;i<(isTouch?90:240);i++){const[vx,,vz]=VIEWP[q],a=r()*TAU,d=2.2+r()*24;const x=vx+cos(a)*d,z=vz+sin(a)*d;if(groundY(x,z)>37.3)at(x,z,r()<.12?r.r(.6,1.5):r.r(.10,.45),37)}
+  for(let i=0;i<150;i++){const a=r()*TAU,d=PR(a)+r.r(-1,9);put(cos(a)*d,r.r(-1.4,.6),sin(a)*d,r.r(1.2,4.2),r()*90)}
+  addMesh(landGeo(P,C,I),landMat)}
+function mergeIco(n){const g=new THREE.IcosahedronGeometry(1,n),p=g.attributes.position,m=new Map(),v=[],i=[];for(let k=0;k<p.count;k++){const a=[p.getX(k),p.getY(k),p.getZ(k)],q=a.map(x=>Math.round(x*1e3)).join();let j=m.get(q);if(j===undefined){j=v.length;m.set(q,j);v.push(a)}i.push(j)}return{v,i}}
 function flushPlants(){for(const b of PB.values())if(b.count)addMesh(b.geo(),plantMat,1e9);PB.clear();shrubMesh()}
 
 /* ---------- ruins of pale stone ---------- */

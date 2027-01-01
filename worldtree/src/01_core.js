@@ -36,6 +36,9 @@ const U={uT:{value:0},n3:{value:N3},uLV:{value:null},uVMin:{value:V(-430,-40,-43
 const GLIB=`precision highp float;precision highp int;precision highp sampler3D;
 uniform float uT,uClip;uniform sampler3D n3,uLV;uniform vec3 uVMin,uVInv,uFogCol,uTree,uMoon;uniform sampler2D uFacet;uniform highp sampler2D uShT;uniform mat4 uShM;uniform samplerCube uEnv;
 float sq(float x){return x*x;}
+/* the Tree breathes: one slow swell, shared by everything it lights */
+float breath(){return .90+.13*sin(uT*.42)+.05*sin(uT*.17+1.3);}
+float shadow1(vec3 p){vec4 q=uShM*vec4(p,1.);if(any(lessThan(q.xyz,vec3(0.)))||any(greaterThan(q.xyz,vec3(1.))))return 1.;return step(q.z-.0016,texture2D(uShT,q.xy).r);}
 vec3 lvol(vec3 p){vec3 v=texture(uLV,(p-uVMin)*uVInv).rgb;return v/(1.+v*.25);}
 vec4 ldir(vec3 p){vec3 e=uVInv.xyz;vec3 u=(p-uVMin)*e;float d=.012;float c=dot(texture(uLV,u).rgb,vec3(1.));vec3 g=vec3(dot(texture(uLV,u+vec3(d,0.,0.)).rgb,vec3(1.)),dot(texture(uLV,u+vec3(0.,d*3.,0.)).rgb,vec3(1.)),dot(texture(uLV,u+vec3(0.,0.,d)).rgb,vec3(1.)))-c;return vec4(normalize(g*40.+normalize(uTree-p)*.6+vec3(0.,.2,0.)),c);}
 vec3 envS(vec3 d){return textureCube(uEnv,d).rgb;}
@@ -43,11 +46,11 @@ float shadow(vec3 p){vec4 q=uShM*vec4(p,1.);if(any(lessThan(q.xyz,vec3(0.)))||an
  for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*.0011;s+=step(q.z-.0016,texture2D(uShT,q.xy+o).r);}return s*.25;}
 /* light of the night: star sky, pale moon, and the glow of the World Tree */
 vec3 lightAt(vec3 p,vec3 n,float ao){
- vec3 a=mix(vec3(.050,.040,.130),vec3(.105,.135,.36),n.y*.5+.5)*ao;
+ vec3 a=mix(vec3(.040,.040,.105),vec3(.090,.130,.300),n.y*.5+.5)*ao;
  float m=max(dot(n,uMoon),0.);if(m>0.)m*=shadow(p+n*.8);
  vec3 L=uTree-p;float d=length(L);L/=d;float w=max(dot(n,L)*.72+.28,0.);
- vec3 t=mix(vec3(.74,.52,1.),vec3(.45,.62,1.),smoothstep(60.,260.,d))*w*w*1.55/(1.+sq(d/105.));
- return a+m*vec3(.46,.55,1.02)*.80+t*(.35+.65*ao)+lvol(p+n*3.)*(.35+.65*ao)*.42;}
+ vec3 t=mix(vec3(1.,.60,.92),vec3(.46,.62,1.),smoothstep(50.,230.,d))*w*w*1.18*breath()/(1.+sq(d/105.));
+ return a+m*vec3(.50,.66,1.)*1.05+t*(.35+.65*ao)+lvol(p+n*3.)*(.35+.65*ao)*.42;}
 `;
 const mat=(vs,fs,u={},o={})=>new THREE.ShaderMaterial({vertexShader:vs,fragmentShader:GLIB+fs,uniforms:{...U,...u},...o});
 /* geometry accumulator */

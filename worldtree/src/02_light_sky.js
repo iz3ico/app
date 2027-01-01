@@ -23,8 +23,8 @@ const SKYLIB=`
 float sn(vec3 p){return texture(n3,p).r;}
 float sf(vec3 p){return texture(n3,p).r*.5+texture(n3,p*2.13+.31).g*.27+texture(n3,p*4.7+.77).b*.15+texture(n3,p*9.9+.13).a*.08;}
 vec3 skyBase(vec3 d){
- float h=d.y;vec3 c=mix(vec3(.072,.066,.245),vec3(.010,.013,.066),smoothstep(-.02,.42,h));c=mix(c,vec3(.0035,.0045,.027),smoothstep(.30,.95,h));
- c=mix(c,vec3(.105,.095,.33),smoothstep(.02,-.25,h)*.8);
+ float h=d.y;vec3 c=mix(vec3(.048,.060,.205),vec3(.0065,.0120,.052),smoothstep(-.02,.42,h));c=mix(c,vec3(.0035,.0045,.027),smoothstep(.30,.95,h));
+ c=mix(c,vec3(.085,.095,.29),smoothstep(.02,-.25,h)*.8);
  // the galactic river of gas, leaning across the sky
  vec3 G=normalize(vec3(.52,.60,.42));float b=dot(d,G)+.16*(sf(d*.55+.2)-.5);
  float band=exp(-b*b*17.),w=sf(d*.9+vec3(.1,.4,.2)),w2=sf(d*2.1+vec3(.6,.1,.9));
@@ -36,7 +36,7 @@ vec3 skyBase(vec3 d){
 float h31(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 vec3 stars(vec3 d,float px){vec3 s=vec3(0.);
  float den=.16+1.1*smoothstep(.40,.72,sf(d*.8+.35));vec3 G=normalize(vec3(.52,.60,.42));den+=exp(-sq(dot(d,G))*20.)*1.1;
- for(int k=0;k<4;k++){float sc=k==0?34.:k==1?75.:k==2?150.:270.;vec3 q=d*sc,id=floor(q);float r=h31(id+float(k)*17.3);float th=(k==0?.010:k==1?.014:k==2?.040:.055)*den;
+ for(int k=0;k<4;k++){float sc=k==0?34.:k==1?75.:k==2?150.:270.;vec3 q=d*sc,id=floor(q);float r=h31(id+float(k)*17.3);float th=(k==0?.010:k==1?.014:k==2?.030:.060)*den;
   if(r<th){vec3 o=vec3(h31(id+5.1),h31(id+9.7),h31(id+2.3))*.6+.2;vec3 sd=normalize(id+o);float a=length(cross(d,sd))/px;float m=fract(r*7919./th);float mag=(k==0?3.6:k==1?1.3:k==2?.62:.34)*(.25+m*m*m*1.5);
    float R=k==0?1.1:.72;float g=exp(-a*a/(R*R))+(k==0?exp(-a*.55)*.10:0.);float tw=.86+.14*sin(uT*(.5+m*1.1)+m*60.);
    s+=mix(vec3(.68,.80,1.25),vec3(1.15,.86,1.12),h31(id+1.7))*g*mag*tw;}}

@@ -39,6 +39,9 @@ void main(){
   float g1=texture(n3,vec3(w*mix(1.6,.45,big_)+sd*7.,sd,.31)).r-.5;float g2=texture(n3,vec3(w*mix(6.5,2.2,big_)+sd*3.,.7,sd)).g-.5;
   vec3 bump=texture(n3,vW*.85+sd).rgb-.5;float side=1.-smoothstep(.35,.7,abs(dot(N,ax)));
   vec3 Ns=normalize(N+ax*(g1*.040+g2*.020*near_*(1.-big_*.8))*side+bump*.022*near_);
+  // fine scratches, and a bloom of cloud that differs from face to face
+  float scr=0.;if(dist<60.){vec2 su=vec2(w,dot(p,e1)+dot(p,e2)*.7);float s1=texture(n3,vec3(su.x*.11+su.y*.9,su.x*.02,sd)).g,s2=texture(n3,vec3(su.y*.5-su.x*.42,sd,su.y*.03)).b;scr=(smoothstep(.010,0.,abs(s1-.5))+smoothstep(.008,0.,abs(s2-.47))*.7)*smoothstep(60.,8.,dist)*smoothstep(.45,.6,texture(n3,vW*.13+sd).r);Ns=normalize(Ns+ax*scr*.05);}
+  float fog_=smoothstep(.50,.72,texture(n3,vW*(.55/max(1.,vA.w))+sd*3.).a);
   float ledge=smoothstep(.014,0.,abs(g1))*side*near_;
   float nv=clamp(dot(Ns,V),0.,1.);
   vec3 tint=vC.rgb;tint*=mix(vec3(1.),vec3(.78,.9,1.),step(.4,tint.r)*step(tint.r,.5));tint=mix(tint,vec3(.62,.66,1.),.45*smoothstep(.55,.85,texture(n3,vW*.09+sd).b));
@@ -68,7 +71,7 @@ void main(){
   float s_=clamp(-dot(o.xy,d.xy)/max(dot(d.xy,d.xy),1e-4),0.,t1);vec3 qc=o+d*s_;float c2=length(qc.xy)/A;
   float low=1.-smoothstep(0.,1.,qc.z/H);float wisp=texture(n3,vec3(qc.xy/A*.55,qc.z/max(A*3.,1.))+sd).g;
   float core=exp(-c2*c2*3.4)*mix(smoothstep(.36,.70,wisp)*1.7,.55+wisp*.35,big_)+exp(-c2*c2*9.)*.35;
-  inside+=mix(tint,vec3(.82,.92,1.),.25*core)*glow*(core*(.30+1.15*low)+.05+.50*low*low*low)*(.55+.25*thick);
+  inside+=mix(tint,vec3(.82,.92,1.),.25*core)*glow*(core*(.26+.70*low)+.04+.22*low*low*low)*(.55+.25*thick);
   // ---- things suspended at different depths: they slide past each other as you move ----
   float Tm=1.;{vec3 cl=vec3(0.);int NV=(uInner>2&&dist<70.)?9:4;float jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
     vec3 amb=mix(tint,vec3(.85,.92,1.),.35)*(.07+glow*.36)+lvol(vW+N*2.)*.12;
@@ -117,7 +120,8 @@ void main(){
   float foot=smoothstep(mix(.17,.05,big_),-.02,t+(texture(n3,vW*.5).a-.5)*.22);c=mix(c,c*.22+vec3(.015,.025,.055),foot*.8);
   c*=mix(vec3(1.),(.42+.78*smoothstep(.0,.9,t))*mix(vec3(1.),.45+.75*tint/max(tint.b,.6),.45),big_);
   // hold the brightness down so colour survives instead of burning to white
-  float lu=dot(c,vec3(.3,.5,.2));c/=1.+lu*(.52+.45*big_);c=max(mix(vec3(dot(c,vec3(.3,.5,.2))),c,1.06),0.);
+  c+=scr*mix(tint,vec3(.8,.88,1.),.5)*.035*(1.+4.*pow(1.-nv,2.));c=mix(c,c*.72+mix(tint,vec3(.75,.84,1.),.5)*.055,fog_*.45);
+  float lu=dot(c,vec3(.3,.5,.2));c/=1.+lu*(.70+.55*big_);c=max(mix(vec3(dot(c,vec3(.3,.5,.2))),c,1.06),0.);
   if(uSee>.5){
     vec3 R0=refract(-V,N,.649);float c0i=clamp(dot(R0,n1w),0.,1.),k0=1.-2.372*(1.-c0i*c0i);vec3 o0=k0<0.?R0:normalize(refract(R0,-n1w,1.54));
     vec4 cp=uPV*vec4(vW+R0*min(t1,A*4.)+o0*min(A*1.7,7.),1.);vec2 uv0=gl_FragCoord.xy/uRes;vec2 off=cp.w>0.?cp.xy/cp.w*.5+.5-uv0:vec2(0.);
@@ -126,7 +130,7 @@ void main(){
     vec3 bh=vec3(texture2D(uBehind,uv0+off*1.14).r,b0.g,texture2D(uBehind,uv0+off*.86).b);
     vec3 hueT=tint/max(max(tint.r,tint.g),max(tint.b,.01));
     vec3 T=mix(vec3(1.),hueT,.50)*exp(-(1.-tint)*thick*.20)*(.55+.45*Tm);
-    float clear=mix(.80,.54,big_)*(1.-foot*.85)*(1.-Fk*.75);
+    float clear=mix(.84,.74,big_)*(1.-fog_*.35)*(1.-foot*.85)*(1.-Fk*.75);
     c*=1.-clear*.42;
     c+=bh*T*clear*1.12+hueT*(edge*.05+.012)*clear;
   }

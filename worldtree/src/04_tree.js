@@ -16,7 +16,7 @@ function growTree(){const r=RNG(2027),base=PH(0,0);
     tube(P,R,{solid:1,lv:1,sides:14});return{P,R,i,len}});
   // strands: root tip -> trunk -> along a limb
   const NS=19;for(let i=0;i<NS;i++){const ph=i/NS*TAU+r.s(.10),L=limbs[(i*5+2)%limbs.length],P=[],R=[];const tw=.020+r.s(.004),sr=r.r(.8,1.2);
-    const big=i%3===0,len=big?r.r(50,84):r.r(20,46),K=big?26:16;
+    const big=i%3===0,len=abs(((ph-.5+2.72+PI*3)%TAU)-PI)<.45?24:big?r.r(50,84):r.r(20,46),K=big?26:16;
     const side=r.s(.6);
     for(let k=K;k>=1;k--){const t=k/K,rad=34+len*t,a=ph-.5+side*t*t+noise(t*3.1,i*3.7,2)*.5*t,x=cos(a)*rad,z=sin(a)*rad;const sink=big?sin(t*6.5+i)*2.6+2.2*(1-t):0,rr=(big?5.4:3.6)*sr*pow(1-t,.62)+.28;let g=PH(x,z);const R0=PR(atan2(z,x));if(rad>R0-3)g=min(g,37-(rad-R0+3)*1.3);P.push(V(x,g+rr*.25+sink*(1-t*.3)-t*1.2,z));R.push(rr)}
     for(let y=base+1;y<100;y+=2.3){const f=(y-base)/(100-base),a=ph-.5*pow(1-min(1,f*3),2)+(y-56)*tw,c=axis(y),rr=trunkR(y)*(.94+.06*sin(i*2.4)),q=c.add(V(cos(a)*rr,0,sin(a)*rr));q.y+=(1-f)*(1-f)*sin(i*1.7)*1.5;if(y<base+3)q.y=max(q.y,base-1);P.push(q);R.push(mix(big?6.2:4.3,3.5,pow(f,.7))*sr*(1+.10*noise(y*.1,i,0)))}
@@ -25,7 +25,7 @@ function growTree(){const r=RNG(2027),base=PH(0,0);
     const cv=new THREE.CatmullRomCurve3(P,false,'centripetal'),N=P.length*2|0,Q=[],RR=[];for(let k=0;k<=N;k++){const t=k/N,ix=t*(P.length-1),j=min(P.length-2,floor(ix));Q.push(cv.getPoint(t));RR.push(mix(R[j],R[j+1],ix-j))}
     tube(Q,RR,{solid:1,lv:0,sides:13,root:K*2});TR.roots.push({p:P[0].clone(),big,a:ph,mid:P[K>>1].clone(),r:R[K>>1]})}
   // inner heartwood so that no gap looks hollow
-  {const P=[],R=[];for(let y=base-4;y<112;y+=3){P.push(axis(y));R.push(trunkR(y)*.76)}tube(P,R,{lv:0,sides:26,heart:1})}
+  {const P=[],R=[];for(let y=base-4;y<112;y+=3){P.push(axis(y));R.push(trunkR(y)*.84)}tube(P,R,{lv:0,sides:26,heart:1})}
   /* branches: each order leans outward and up, then levels into shelves of foliage */
   const branch=(p,d,len,rad,lv,sd)=>{const n=lv===2?12:lv===3?7:4,P=[p.clone()],R=[rad],st=len/n;const q=p.clone(),dir=d.clone();
     for(let k=1;k<=n;k++){const t=k/n;dir.x+=noise(q.x*.06,q.y*.06,sd)*.42;dir.y+=noise(q.y*.06,q.z*.06,sd+9)*.34+(lv===2?.045-.10*max(0,dir.y-.2):.02-.16*dir.y);dir.z+=noise(q.z*.06,q.x*.06,sd+5)*.42;dir.normalize();q.addScaledVector(dir,st);P.push(q.clone());R.push(rad*pow(1-t,.8)+(lv===4?.035:.09))}
@@ -42,13 +42,13 @@ let treeMat,leafMat,leafMesh,leafShadowMat;
 function treeGeometry(){const P=[],N=[],A=[],O=[],I=[];const q=V(),n=V(),T=V(),e1=V(),e2=V(),t0=V();
   for(const tb of TR.tubes){if(tb.lv===4&&isTouch)continue;const{pts,rads,sides}=tb,b0=P.length/3,m=pts.length;let along=0;const sd=(b0*.37)%17;T.copy(pts[1]).sub(pts[0]).normalize();e1.set(0,1,0);if(abs(T.y)>.9)e1.set(1,0,0);e1.addScaledVector(T,-e1.dot(T)).normalize();
     for(let i=0;i<m;i++){t0.copy(pts[min(m-1,i+1)]).sub(pts[max(0,i-1)]).normalize();e1.addScaledVector(t0,-e1.dot(t0)).normalize();e2.copy(t0).cross(e1);if(i)along+=pts[i].distanceTo(pts[i-1]);const R=rads[i];
-      for(let k=0;k<sides;k++){const a=k/sides*TAU,c=cos(a),s=sin(a);n.copy(e1).multiplyScalar(c).addScaledVector(e2,s);const knob=tb.solid?1+.13*noise(along*.10+sd,c*1.3,s*1.3+sd)+.07*noise(along*.33,c*2.6+sd,s*2.6):1;q.copy(pts[i]).addScaledVector(n,R*knob);let ao=1;
+      for(let k=0;k<=sides;k++){const a=k/sides*TAU,c=cos(a),s=sin(a);n.copy(e1).multiplyScalar(c).addScaledVector(e2,s);const knob=tb.solid?1+.13*noise(along*.10+sd,c*1.3,s*1.3+sd)+.07*noise(along*.33,c*2.6+sd,s*2.6):1;q.copy(pts[i]).addScaledVector(n,R*knob);let ao=1;
         if(tb.solid&&tb.lv<2){ // settle onto the melted surface
-          for(let z=0;z<2;z++){const d=treeSD(q.x,q.y,q.z),e=.25;if(d<-.75)break;const gx=treeSD(q.x+e,q.y,q.z)-d,gy=treeSD(q.x,q.y+e,q.z)-d,gz=treeSD(q.x,q.y,q.z+e)-d,l=hypot(gx,gy,gz);if(l<1e-4)break;n.set(gx/l,gy/l,gz/l);if(d<0)q.addScaledVector(n,-d*.9)}
+          for(let z=0;z<2;z++){const d=treeSD(q.x,q.y,q.z),e=.25;if(d<-.75)break;const gx=treeSD(q.x+e,q.y,q.z)-d,gy=treeSD(q.x,q.y+e,q.z)-d,gz=treeSD(q.x,q.y,q.z+e)-d,l=hypot(gx,gy,gz);if(l<1e-4)break;n.set(gx/l,gy/l,gz/l);if(d<0)q.addScaledVector(n,-d*.9+(z?(TR.tubes.indexOf(tb)%9)*.03:0))}
           q.addScaledVector(n,((ridged(q.x*.16,q.y*.05,q.z*.16,2)-.5)*.9+(ridged(along*.05+sd,c*1.5+sd,s*1.5,2)-.5)*1.5)*min(1,R*.3));
           const o1=treeSD(q.x+n.x*1.6,q.y+n.y*1.6,q.z+n.z*1.6)/1.6,o2=treeSD(q.x+n.x*4.4,q.y+n.y*4.4,q.z+n.z*4.4)/4.4;ao=clamp(.15+.45*o1+.5*o2,.08,1)}
         P.push(q.x,q.y,q.z);N.push(n.x,n.y,n.z);A.push(along,a,sd,R);O.push(ao,tb.lv,tb.heart?1:0)}
-      if(i)for(let k=0;k<sides;k++){const a=b0+(i-1)*sides+k,b=b0+(i-1)*sides+(k+1)%sides,c=a+sides,d=b+sides;I.push(a,b,c,b,d,c)}}}
+      if(i)for(let k=0;k<sides;k++){const a=b0+(i-1)*(sides+1)+k,b=a+1,c=a+sides+1,d=c+1;I.push(a,b,c,b,d,c)}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('aT',new THREE.Float32BufferAttribute(A,4));g.setAttribute('aO',new THREE.Float32BufferAttribute(O,3));g.setIndex(I);return g}
 const HUEF=`vec3 treeHue(vec3 p){float a=texture(n3,p*.0052+vec3(.12,.40,.33)).r,b=texture(n3,p*.0083+vec3(.7,.1,.5)).g;vec3 c=mix(vec3(.50,.40,1.),vec3(.26,.66,1.),smoothstep(.47,.60,a));return mix(c,vec3(.98,.50,.90),smoothstep(.53,.66,b)*.8);}
 `;
@@ -88,12 +88,12 @@ function buildTreeMeshes(){
    float flow=texture(n3,vec3(vW.xz*.030,vW.y*.012-uT*.018)+vT.z*.1).r,flow2=texture(n3,vec3(vW.xz*.07+.3,vW.y*.03-uT*.036)).g;
    float pulse=smoothstep(.42,.72,flow*.65+flow2*.35);
    float crack=smoothstep(.075,0.,abs(texture(n3,q*vec3(1.7,1.7,1.1)+.17).b-.5))*smoothstep(.46,.60,nz2+.05)*nearK;
-   vec3 heart=mix(vec3(1.,.62,.90),vec3(.58,.74,1.),smoothstep(.40,.62,texture(n3,vW*.011+.8).b));heart=mix(heart,hue,.35);
+   vec3 heart=mix(vec3(.88,.56,.98),vec3(.54,.72,1.),smoothstep(.40,.62,texture(n3,vW*.011+.8).b));heart=mix(heart,hue,.35);
    wood+=heart*crack*(.35+1.3*pulse)*.75;
    // ---- crystal
    float nv=max(dot(n,V),0.),fr=.045+.955*pow(1.-nv,5.);float core=pow(max(dot(N,V),0.),1.6);
    vec3 inner=vec3(0.);float tone1=f1.r,tone2=f2.r;
-   float heartGlow=(.34+1.75*smoothstep(104.,58.,vW.y)*step(thin,1.5)+.25*step(1.5,thin));
+   float heartGlow=(.30+1.15*smoothstep(104.,58.,vW.y)*step(thin,1.5)+.25*step(1.5,thin));
    inner+=mix(heart,vec3(1.),.15)*core*(.16+1.25*pulse)*heartGlow*(.10+1.35*tone2*tone2)*.95*(.45+.55*ao);
    inner+=mix(hue,vec3(.8,.88,1.),.3)*(.10+.50*tone1*tone1+.45*f1.a+.35*f2.a)*(.45+.55*pulse)*.62*(.3+.7*ao);
    inner+=envS(normalize(R0+(tb*(f1.g-.5)+bt*(f1.b-.5))*1.4))*hue*(.35+tone1*1.1)*(.35+.65*ao);
@@ -105,8 +105,14 @@ function buildTreeMeshes(){
    float seam=smoothstep(.0,.5,glass)*smoothstep(1.,.5,glass);
    vec3 c=mix(wood,gls,glass)+seam*heart*.30*(.4+pulse)*ao;
    c+=mix(hue,vec3(.7,.8,1.),.4)*pow(1.-max(dot(N,V),0.),3.5)*.26*ao;
-   if(vO.z>.5){float lo=smoothstep(104.,58.,vW.y);c=mix(vec3(.45,.30,.95),vec3(1.05,.62,1.),lo)*(.16+.9*pulse)*(.25+1.0*f1.r)*(.35+1.1*lo)+f1.a*heart*.5;}
+   if(vO.z>.5){float lo=smoothstep(104.,58.,vW.y);c=mix(vec3(.45,.30,.95),vec3(1.05,.62,1.),lo)*(.10+.75*pulse)*(.15+.9*f1.r)*(.3+.75*lo)+f1.a*heart*.5;}
    c*=mix(1.,.62,smoothstep(1.,3.5,thin));
+   // the light within finds its way out through every seam between the strands
+   {float seep=sq(1.-clamp(ao,0.,1.))*step(thin,1.5)*step(vO.z,.5);float lo=smoothstep(125.,58.,vW.y);c+=mix(vec3(.42,.42,1.),vec3(.98,.54,.98),lo)*seep*(.05+.42*lo)*(.25+1.2*pulse)*breath();
+    float veil=pow(max(dot(N,V),0.),2.2)*glass*step(thin,1.5);c+=heart*veil*(.02+.07*lo)*(.2+f2.r+pulse)*breath();c*=mix(1.,.93+.07*breath(),.5);
+    // from afar the whole foot of the Tree is a lantern: pale rose at the heart, ice towards the boughs
+    float far_=smoothstep(95.,230.,length(cameraPosition-vW))*step(thin,1.5);float fl=.25+1.1*pulse+.6*tone2;
+    c+=mix(mix(vec3(.34,.58,1.05),vec3(.66,.46,1.05),smoothstep(.42,.62,f2.b)),mix(vec3(1.10,.62,1.02),vec3(1.25,1.02,1.15),smoothstep(.5,.8,flow2+pulse*.2)),smoothstep(112.,52.,vW.y+(f1.g-.5)*40.))*far_*fl*(.10+.42*pow(max(dot(N,V),0.),1.5))*(.50+.50*glass)*(.16+.84*ao*ao)*mix(.62,.92,smoothstep(125.,70.,vW.y))*(.45+.55*smoothstep(-.2,.9,dot(N,normalize(vec3(-.5,.35,.7)))))*breath();}
    gl_FragColor=vec4(max(c,0.),1.);}`,{},{side:THREE.DoubleSide});
   const tm=addMesh(treeGeometry(),treeMat);tm.frustumCulled=false;treeMesh=tm;
   /* leaves: blades of thin glass with a raised rib on both faces */
@@ -128,12 +134,12 @@ function buildTreeMeshes(){
    float back=pow(max(dot(-V,-N)*0.+abs(dot(N,T)),0.),1.)*(.35+.65*max(dot(-V,T),0.));
    float sh=shadow(vW+uMoon*3.);float mo=abs(dot(N,uMoon));
    vec3 L=vec3(.090,.090,.25)*(.35+.65*deep)+vec3(.50,.55,1.)*mo*(.12+.88*sh)*.95+mix(vec3(1.,.62,.95),vec3(.62,.70,1.),vD.x)*(.30+1.1*back)*1.05/(1.+sq(td/88.))+lvol(vW)*.25;
-   vec3 c=hue*L*(.62+.25*vD.w);
+   vec3 c=hue*L*(.56+.25*vD.w)*mix(1.,breath(),.6);
    vec3 rf=reflect(-V,N);float nv=max(dot(N,V),0.),fr=.06+.94*pow(1.-nv,5.);
    c+=envS(rf)*fr*1.5+envS(refract(-V,N,.7))*hue*.55;
    float gl=pow(max(dot(N,normalize(uMoon+V)),0.),50.)*sh*2.2+pow(max(dot(N,normalize(T+V)),0.),36.)*.8;c+=gl*mix(hue,vec3(1.),.6);
    float tw=pow(.5+.5*sin(vD.z*91.+uT*(.25+vD.x*.4)),18.);c+=mix(hue,vec3(1.),.5)*tw*.55*deep;
-   c+=mix(hue,vec3(.9,.95,1.),.5)*(e*.20+rib*.10)*(.35+.9*deep);
+   c+=mix(hue,vec3(.9,.95,1.),.5)*(e*.16+rib*.10)*(.35+.9*deep);
    if(uSee>.5){vec2 uv=gl_FragCoord.xy/uRes+(N.xy*.012)*min(1.,60./dist);c=mix(c,texture2D(uBehind,uv).rgb*mix(vec3(1.),hue,.6)*1.1+c*.55,.34);}
    gl_FragColor=vec4(max(c,0.),1.);}`,{uBehind:{value:null},uRes:{value:new THREE.Vector2(1,1)},uSee:{value:1},uBig:{value:1}});
   leafShadowMat=new THREE.ShaderMaterial({vertexShader:LV_.replace('PM','projectionMatrix*viewMatrix'),fragmentShader:'void main(){gl_FragColor=vec4(1.);}',uniforms:{uT:U.uT,uBig:{value:1}},side:THREE.DoubleSide});

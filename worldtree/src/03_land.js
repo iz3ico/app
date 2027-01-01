@@ -61,13 +61,13 @@ void main(){if(vW.y<uClip)discard;
  vec4 A=tri(vW,w,.0135,d1),B=tri(vW,w,.071,d2),C=vec4(.4,.5,.5,0.);float nearK=smoothstep(130.,20.,dist);if(nearK>0.)C=tri(vW,w,.39,d3);
  bool marble=vC.a>1.5;float ao=marble?vC.a-2.:vC.a;
  float flat_=smoothstep(.62,.90,N.y);float soft_=marble?.25:mix(1.,.55,flat_);
- vec3 n=normalize(N+(d1*.95+d2*.70*smoothstep(900.,120.,dist)+d3*.5*nearK)*soft_);
+ vec3 n=normalize(N+(d1*1.15+d2*.95*smoothstep(900.,120.,dist)+d3*.5*nearK)*soft_);
  float cav=clamp(.35+A.r*.75+B.r*.45,0.,1.25);ao*=cav;
  float ma=texture(n3,vW*.011+.3).r,mb=texture(n3,vW*.05).g;
  vec3 alb=vC.rgb;
  if(!marble){alb=mix(ROCKA,ROCKB,smoothstep(.35,.7,ma));alb*=.72+.75*A.r;
   // silvered growth and turf on whatever faces the sky
-  float tf=smoothstep(.55,.82,N.y+(B.r-.4)*.35+(mb-.5)*.3);vec3 turf=mix(vec3(.060,.050,.155),vec3(.150,.090,.260),smoothstep(.35,.65,mb));turf=mix(turf,vec3(.070,.130,.235),smoothstep(.55,.72,ma)*.7);
+  float tf=smoothstep(.55,.82,N.y+(B.r-.4)*.35+(mb-.5)*.3);vec3 turf=mix(vec3(.064,.062,.125),vec3(.158,.108,.215),smoothstep(.35,.65,mb));turf=mix(turf,vec3(.075,.135,.190),smoothstep(.55,.72,ma)*.7);
   alb=mix(alb,turf*(.25+1.3*C.r*C.r+.5*B.r),tf*.85);alb*=.55+.9*smoothstep(.25,.7,B.r*.6+C.r*.4);}
  else alb*=.75+.5*B.r+.15*C.r;
  float wet=vW.y<1.5&&vW.y>-12.&&length(vW.xz)<400.?smoothstep(1.3,.1,vW.y):0.;if(abs(vW.y-37.6)<1.1&&length(vW.xz)<130.)wet=smoothstep(38.5,37.7,vW.y);
@@ -83,12 +83,12 @@ void main(){if(vW.y<uClip)discard;
  c+=vec3(.20,.22,.60)*pow(1.-max(dot(N,V),0.),3.)*.22*ao;
  // veins of light inside the ground
  if(!marble){float pul=.72+.28*sin(uT*.35+ma*26.);float zone=smoothstep(.50,.68,texture(n3,vW*.0085+.61).b);float cr=A.a*zone+B.a*.6*zone*smoothstep(.45,.6,mb)*smoothstep(260.,40.,dist)+C.a*.35*nearK*zone*flat_;
-  vec3 vc=mix(vec3(.34,.46,1.),vec3(.78,.42,1.),smoothstep(.42,.62,texture(n3,vW*.006+.2).g));c+=vc*cr*pul*(.07+.26*(1.-flat_*.55));
+  vec3 vc=mix(vec3(.34,.46,1.),vec3(.78,.42,1.),smoothstep(.42,.62,texture(n3,vW*.006+.2).g));c+=vc*cr*pul*(.05+.20*(1.-flat_*.55))*smoothstep(.40,.66,texture(n3,vW*.021+.9).a)*1.3;
   // seed crystals glittering in the surface
   if(dist<70.){vec3 q=vW*3.1;vec3 id=floor(q);float h=fract(sin(dot(id,vec3(12.9898,78.233,37.719)))*43758.5453);float g=step(.965,h)*smoothstep(.42,.05,length(fract(q)-.5));c+=vec3(.75,.78,1.)*g*pow(.5+.5*sin(h*900.+dot(V,vec3(31.,17.,23.))),6.)*.9*smoothstep(70.,15.,dist);}}
  // light gathered by the ripples, on the bed
  float wl=length(vW.xz)<130.&&vW.y>20.?37.6:0.;float dep=wl-vW.y;if(dep>0.&&dep<14.&&length(vW.xz)<380.){float ca=caustic(vW.xz*.085,uT*.38)+caustic(vW.zx*.137+.3,uT*.31);c+=(vec3(.28,.40,.80)*.6+L*.5)*ca*.95*exp(-dep*.24)*smoothstep(0.,.5,dep)*max(N.y,0.);}
- gl_FragColor=vec4(max(c,0.),1.);}`.replace('ROCKA','vec3(.040,.038,.100)').replace('ROCKB','vec3(.095,.072,.200)');
+ gl_FragColor=vec4(max(c,0.),1.);}`.replace('ROCKA','vec3(.046,.050,.098)').replace('ROCKB','vec3(.118,.104,.190)');
 function addFall(x,y,z,ang,w,drop,v,o={}){FALLS.push({x,y,z,w,out:[cos(ang),sin(ang)],h:drop,v,...o})}
 function buildLand(){landMat=mat(LAND_VS,LAND_FS,{},{side:THREE.DoubleSide});const lo=isTouch?.7:1;
   addMesh(landmass({x:0,y:0,z:0,R:PR,top:(x,z)=>PH(x,z),cliff:9,seed:3,NA:520*lo|0,NT:84*lo|0,NC:44,amp:.045,tp:1.25,foot:1}),landMat);
