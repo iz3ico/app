@@ -1,10 +1,10 @@
-# あそびば — きゅうじゅうごの扉
+# あそびば — きゅうじゅうろくの扉
 
 つくったゲームの本棚。GitHub Pages で遊べます：https://iz3ico.github.io/app/
 
 | フォルダ | 内容 |
 |---|---|
-| `index.html` | トップ（あそびば — きゅうじゅうごの扉）— `top_template.html` から `tools/build_top.py` で生成 |
+| `index.html` | トップ（あそびば — きゅうじゅうろくの扉）— `top_template.html` から `tools/build_top.py` で生成 |
 | `bokyaku/` | 忘却の都市 — しずんだ街を、ただ、あるく |
 | `hoshiyomi/` | 星詠みガチャ — 星霊と魔女の森 |
 | `yumenofuchi/` | 夢のふち — 霧の交差点・壁紙の丘・雲の上をさまよう一人称ホラー |
@@ -121,3 +121,4 @@
 | `lastguest/` | LAST GUEST（THE HOTEL OF FORGOTTEN SOULS）— 夜勤の受付係として古いホテルの一夜を過ごす、2D ドット絵のミステリーアドベンチャー。全章とエンディングまで。セーブ・会話ログ・記録、PC とスマホ（縦横）対応。絵・音楽・効果音はコードで作成（題字と外観は原画から変換、文字は DotGothic16 と IM Fell の OFL）。`lastguest/src/` を `python3 build.py` で 1 ファイルにまとめる |
 | `hananishizumu/` | 花に沈む（THE FLOWERS THAT NEVER SLEPT）— 花と化け物に覆われた街と、穏やかな日常を行き来する 2D ドット絵の心理ホラー探索アドベンチャー。プロローグから最終章、エンディングまで。自動セーブと手動 3 枠、キーボード・ゲームパッド・スマホ（縦横）対応。タイトル・交差点・化け物の絵は原画から変換、ほかの背景・人物・音楽・効果音はコードで作成（文字は DotGothic16、OFL）。`hananishizumu/src/` を `python3 build.py` で 1 ファイルにまとめる |
 | `worldtree/` | WORLD TREE — CRYSTALLINE EDEN — 結晶の世界樹と浮遊大陸の夜景を、視点だけ動かして眺める 3D 景観。8つの眺め。`worldtree/src/` を `worldtree/build.sh` でつなげて `index.html` をつくる |
+| `kamikakushi/` | 神隠し横丁（KAMIKAKUSHI YOKOCHO）— 人間のいない、神さまと妖怪で賑わう夜の町を一人称で歩く 3D 景観ゲーム。第1段階は百鬼商店街と千鳥居神社。`build.mjs`（esbuild・three・@fontsource/yuji-syuku）で `src/` から `index.html` をつくる |
