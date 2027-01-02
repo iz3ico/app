@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>スキンショップ＆コレクション</title>
+<meta name="claude:search" content="VALORANT風のスキンショップを何度でも引ける、非公式のファンメイド・シミュレーター。日替わり4枠と注目バンドルを更新し、ナイトマーケットの6枚をめくり、架空のVPで買ったスキンをコレクションで眺めてカラーを変える。ダークネイビーに赤とクリームのスマホ縦画面。スキンガチャ、ストアシミュレーター。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#0f1923;--deep:#0a1119;--panel:#17232f;--line:#2c3d4c;--ink:#ece8e1;--sub:#9fb0bd;--red:#ff4655;--num:"Barlow Condensed","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:dark;background:linear-gradient(168deg,#1d2f3f 0%,#13202c 38%,#0b131c 100%) fixed;color:var(--ink);font:15px/1.5 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;border-radius:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+svg{display:block}
+.n{font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+#app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;position:relative}
+.cut{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.vp{display:inline-flex;align-items:center;gap:5px}
+.vp svg{width:1em;height:1em;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+header{flex:none;padding:10px 16px 0;background:linear-gradient(#0a1119e6,#0a111999);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px}
+.bal{flex:1;display:flex;flex-direction:column;line-height:1.1}
+.bal small{font-size:12px;color:var(--sub)}
+.bal b{font-size:30px;line-height:1;white-space:nowrap}
+.bal b.lg{font-size:24px;line-height:30px}
+.bal .vp svg{width:22px;height:22px}
+#charge{height:46px;padding:0 18px;background:var(--red);color:#fff;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap}
+#charge .n{display:block;font-size:19px;line-height:1.05}
+#charge:active{background:#d93442}
+#mute{width:44px;height:44px;display:grid;place-items:center;color:var(--sub);border:1px solid var(--line)}
+#mute svg{width:20px;height:20px}
+.nav{display:flex;margin:6px 0 0 -10px}
+#home{flex:none;width:44px;height:46px;display:grid;place-items:center;color:var(--ink)}
+#home svg{width:20px;height:20px}
+#home:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+nav{flex:1;display:grid;grid-template-columns:1fr 1.5fr 1.2fr}
+nav button{height:46px;font-weight:600;font-size:clamp(13px,3.9vw,15px);color:var(--sub);position:relative;white-space:nowrap}
+nav button::after{content:"";position:absolute;left:50%;bottom:-1px;height:3px;width:0;background:var(--red);transition:all .22s}
+nav button[aria-selected=true]{color:var(--ink)}
+nav button[aria-selected=true]::after{left:10%;width:80%}
+main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;position:relative;scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
+.view{padding:12px 16px 18px}
+.view[hidden]{display:none}
+.bump{animation:bump .35s}
+@keyframes bump{40%{transform:scale(1.08);color:#fff}}
+</style>
+<header>
+  <div class="top">
+    <div class="bal"><small>所持VP</small><b class="n vp" id="bal"></b></div>
+    <button id="mute" aria-label="効果音のオンとオフ"></button>
+    <button id="charge" class="cut"><span class="n">+5,000 VP</span>チャージ</button>
+  </div>
+  <div class="nav"><a id="home" href="../" aria-label="石のページへもどる" title="石のページへもどる"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 2 4 9l7 7" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></a>
+  <nav role="tablist">
+    <button role="tab" id="t-shop" data-tab="shop">ショップ</button>
+    <button role="tab" id="t-night" data-tab="night">ナイトマーケット</button>
+    <button role="tab" id="t-col" data-tab="col">コレクション</button>
+  </nav></div>
+</header>
+
+<main id="main">
+<style>
+/* ショップ */
+.days{display:flex;align-items:stretch;gap:10px;margin-bottom:12px}
+.days .day{display:flex;align-items:baseline;gap:3px;white-space:nowrap}
+.days .day b{font-size:34px;line-height:44px}
+.days .day span{font-size:14px;color:var(--sub)}
+#aim{flex:1;min-height:44px;text-align:left;padding:5px 12px;background:#0a111999;border:1px solid var(--line);display:flex;align-items:center;gap:10px}
+#aim svg{width:20px;height:20px;flex:none;color:var(--red)}
+#aim p{flex:1;font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#aim b{font-size:20px;white-space:nowrap}
+#aim.hit{background:#ff465526;border-color:var(--red)}
+.ban{position:relative;height:178px;overflow:hidden;display:block;width:100%;text-align:left;isolation:isolate}
+.ban .fld{position:absolute;inset:0;z-index:-2}
+.ban .guns{position:absolute;inset:0;z-index:-1}
+.ban .guns svg{position:absolute}
+.ban .shade{position:absolute;inset:0;background:linear-gradient(0deg,#0a1119f2 4%,#0a111999 38%,transparent 68%),linear-gradient(180deg,#0a1119b3,transparent 30%)}
+.ban .tag{position:absolute;left:14px;top:12px;font-size:13px;font-weight:600}
+.ban .left{position:absolute;right:16px;top:12px;font-size:13px}
+.ban .cap{position:absolute;left:14px;right:14px;bottom:12px;display:flex;align-items:flex-end;gap:10px}
+.ban .cap>div{flex:1}
+.ban h2{font-size:25px;line-height:1.15;font-weight:800}
+.ban .cap p{font-size:13px;color:#d3dbe0;margin-top:3px}
+.ban .cap s{color:var(--sub);margin-left:6px}
+.pill{background:var(--ink);color:#0f1923;font-weight:700;height:44px;padding:0 14px;display:inline-flex;align-items:center;white-space:nowrap;font-size:17px}
+.sheen::after{content:"";position:absolute;inset:-20% -60%;background:linear-gradient(105deg,transparent 42%,#ffffff38 50%,transparent 58%);transform:translateX(-70%);animation:sheen 5.5s infinite;pointer-events:none}
+@keyframes sheen{0%,55%{transform:translateX(-70%)}85%,100%{transform:translateX(70%)}}
+.hd{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 8px}
+.hd h2{font-size:17px}
+.hd span{font-size:13px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+/* スキンカード */
+.card{--t:#5a9fe2;position:relative;background:linear-gradient(180deg,#1b2936 0%,color-mix(in srgb,var(--t) 30%,#14202b) 100%);border-bottom:3px solid var(--t);display:flex;flex-direction:column;overflow:hidden}
+.card .pic{position:relative;height:84px;width:100%;display:grid;place-items:center;overflow:hidden;background:radial-gradient(60% 75% at 50% 55%,color-mix(in srgb,var(--t) 42%,transparent),transparent 75%)}
+.card .pic svg.w{width:94%}
+.card .ic{position:absolute;left:8px;top:8px;width:18px;height:18px}
+.card .lim{position:absolute;right:8px;top:7px;font-size:12px;color:var(--ink);background:#0a1119cc;padding:0 6px}
+.card .nm{padding:0 10px;min-height:39px;margin-bottom:7px;font-size:13px;line-height:1.5;font-weight:600;display:flex;flex-direction:column}
+.card .nm small{font-size:12px;font-weight:400;color:#c3ced6;line-height:1.35;margin-bottom:2px}
+.card .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .buy{margin:auto 8px 8px;height:44px;background:#0a1119b3;border:1px solid #ffffff2e;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:14px;font-weight:700}
+.card .buy .vp{font-size:19px}
+.card .buy:active{background:var(--red)}
+.card.own .pic svg.w{opacity:.55}
+.card .have{margin:auto 8px 8px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink);background:#ffffff14}
+.card .have svg{width:16px;height:16px}
+.card .lock{position:absolute;inset:0;z-index:3;display:flex;pointer-events:none}
+.card .lock i{flex:1;background:repeating-linear-gradient(115deg,#121d28 0 10px,#16232f 10px 20px);border-block:3px solid var(--t)}
+.deal .card{animation:drop .3s both;animation-delay:calc(var(--i)*.07s)}
+@keyframes drop{from{transform:translateY(26px);opacity:0}}
+.deal .card .lock i{animation:opL .34s both cubic-bezier(.7,0,.3,1);animation-delay:calc(.34s + var(--i)*.27s)}
+.deal .card .lock i+i{animation-name:opR}
+@keyframes opL{to{transform:translateX(-101%)}}
+@keyframes opR{to{transform:translateX(101%)}}
+.card .fl{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#fff,var(--t) 45%,transparent 75%);opacity:0;pointer-events:none;z-index:2}
+.deal .card .fl{animation:fl .6s both;animation-delay:calc(.44s + var(--i)*.27s)}
+.deal .card.hi .fl{animation-duration:1.1s}
+@keyframes fl{0%{opacity:0}15%{opacity:.95}100%{opacity:0}}
+.deal .card .pic svg.w{animation:slam .45s both cubic-bezier(.2,1.3,.4,1);animation-delay:calc(.42s + var(--i)*.27s)}
+@keyframes slam{from{transform:translateX(70px) scale(1.25)}}
+.card.aimed{outline:2px solid var(--red);outline-offset:-2px}
+.foot{font-size:12px;color:#8397a5;text-align:center;margin-top:16px;line-height:1.6}
+</style>
+<section class="view" id="v-shop" role="tabpanel" aria-labelledby="t-shop">
+  <div class="days">
+    <div class="day"><b class="n" id="day"></b><span>日目</span></div>
+    <button id="aim" class="cut"></button>
+  </div>
+  <button class="ban cut sheen" id="ban"></button>
+  <div class="hd"><h2>日替わりオファー</h2><span id="left"></span></div>
+  <div class="grid" id="daily"></div>
+  <p class="foot">非公式のファンメイドです。VPは架空のもので、課金は一切発生しません。</p>
+</section>
+
+<style>
+/* ナイトマーケット */
+#v-night{min-height:100%;background:radial-gradient(120% 60% at 50% 0,#3a1c3b 0,transparent 70%)}
+.nh{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:10px}
+.nh h2{font-size:22px;line-height:1.2}
+.nh p{font-size:13px;color:#c9bccb}
+.nh b{font-size:26px;line-height:1;white-space:nowrap}
+.flip{position:relative;height:220px;perspective:900px}
+.flip .in{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .62s cubic-bezier(.3,.1,.2,1.15)}
+.flip.open .in{transform:rotateY(180deg)}
+.flip .bk,.flip .fr{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip .fr{transform:rotateY(180deg)}
+.flip .bk{background:linear-gradient(150deg,#3a2140,#1a1426 60%,#120e1b);border:1px solid #6b4470;overflow:hidden;display:grid;place-items:center}
+.flip .bk svg{width:96px;height:96px}
+.flip .bk::after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 45%,#ffd9e033 50%,transparent 55%);animation:sheen 4s infinite;animation-delay:calc(var(--i)*.22s)}
+.flip .bk:active{border-color:var(--red)}
+.flip.open .bk{pointer-events:none}
+.flip:not(.open) .fr{pointer-events:none;visibility:hidden}
+.flip.open .fr{visibility:visible}
+.flip .card{height:100%}
+.flip .card .pic{height:80px}
+.flip .off{position:absolute;right:0;top:0;background:var(--red);color:#fff;font-size:20px;line-height:28px;padding:0 9px 0 12px;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%);z-index:1}
+.flip .was{padding:0 10px;font-size:14px;color:#c3ced6;line-height:1.3;margin-top:3px}
+.flip .card .buy,.flip .card .have{margin-top:auto}
+.flip .fl{z-index:4}
+.flip.pop .fl{animation:fl .8s both .22s}
+</style>
+<section class="view" id="v-night" role="tabpanel" aria-labelledby="t-night" hidden>
+  <div class="nh"><div><h2>ナイトマーケット</h2><p id="nmsg"></p></div><b class="n" id="ncount"></b></div>
+  <div class="grid" id="night"></div>
+  <p class="foot">対象は1,775 VP以下のスキンと、3,550 VP以下のナイフです。</p>
+</section>
+
+<style>
+/* コレクション */
+.sum{background:linear-gradient(120deg,#ff4655,#b5263a);padding:13px 16px 14px;color:#fff;position:relative;overflow:hidden}
+.sum::before{content:"";position:absolute;right:-30px;top:0;bottom:0;width:46%;background:#ffffff1a;transform:skewX(-24deg)}
+.sum .rw{display:flex;gap:14px;position:relative}
+.sum .rw>div{flex:1}
+.sum small{font-size:13px;display:block}
+.sum b{font-size:32px;line-height:1.15;white-space:nowrap}
+.sum b i{font:600 14px/1 inherit;font-style:normal;font-size:14px;margin:0 2px}
+.sum.lg b{font-size:25px}
+.sum p{font-size:13px;margin-top:5px;position:relative}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:12px -16px;padding:0 16px;scrollbar-width:none;touch-action:pan-x pan-y}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;height:44px;padding:0 13px;border:1px solid var(--line);background:#0a111980;font-size:14px;color:var(--sub)}
+.chips button[aria-pressed=true]{background:var(--ink);color:#0f1923;border-color:var(--ink);font-weight:700}
+.chips .n{margin-left:5px}
+.vbtn{margin:auto 8px 8px;height:44px;background:#0a1119b3;border:1px solid #ffffff2e;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:13px;font-weight:600}
+.vbtn i{width:20px;height:20px;flex:none;border:1px solid #ffffff80;transform:rotate(45deg) scale(.72)}
+.vbtn span{flex:1;text-align:left;white-space:nowrap}
+.vbtn svg{width:14px;height:14px;flex:none}
+.chg .pic svg.w{animation:chg .4s}
+@keyframes chg{0%{filter:brightness(3);transform:scale(1.07)}100%{filter:none}}
+.empty{text-align:center;padding:26px 10px;color:var(--sub)}
+.empty .w{width:min(280px,80%);margin:0 auto 14px;opacity:.35;filter:grayscale(1)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+</style>
+<section class="view" id="v-col" role="tabpanel" aria-labelledby="t-col" hidden>
+  <div class="sum cut" id="sum"></div>
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="col"></div>
+  <div class="empty" id="empty"></div>
+</section>
+</main>
+
+<style>
+#bar{flex:none;padding:10px 16px max(10px,env(safe-area-inset-bottom,0px));background:#0a1119f2;border-top:1px solid var(--line)}
+#bar[hidden]{display:none}
+#bar button{width:100%;height:54px;background:var(--red);color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;gap:9px}
+#bar button:active{transform:scale(.985);background:#d93442}
+#bar svg{width:20px;height:20px}
+#bar button:active svg{transform:rotate(120deg)}
+/* シート */
+#veil{position:fixed;inset:0;background:#05090dcc;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#veil.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:50%;bottom:0;width:100%;max-width:560px;max-height:90%;transform:translate(-50%,102%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.9,.3,1),visibility 0s .28s;background:#14202b;border-top:3px solid var(--t,var(--red));z-index:21;display:flex;flex-direction:column}
+#sheet.on{transform:translate(-50%,0);visibility:visible;transition:transform .28s cubic-bezier(.2,.9,.3,1)}
+.sb{overflow-y:auto;padding:0 16px;touch-action:pan-y;overscroll-behavior:contain}
+.big{margin:0 -16px;padding:20px 20px 12px;position:relative;background:radial-gradient(60% 80% at 50% 50%,color-mix(in srgb,var(--t) 50%,transparent),transparent 80%)}
+.big svg.w{width:100%;max-height:170px}
+.ttl{display:flex;align-items:center;gap:9px}
+.ttl svg{width:26px;height:26px;flex:none}
+.ttl h2{font-size:20px;line-height:1.3}
+.ed{font-size:13px;color:#c3ced6;margin:3px 0 10px}
+.sw{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.sw button{height:62px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:12px;white-space:nowrap}
+.sw i{width:22px;height:22px;border:1px solid #ffffff80;transform:rotate(45deg)}
+.sw button[aria-pressed=true]{border-color:var(--ink);background:#ffffff17}
+.act{flex:none;display:flex;gap:8px;padding:10px 16px max(14px,env(safe-area-inset-bottom,0px))}
+.act button{height:56px;font-weight:700;font-size:16px}
+.act .x{flex:0 0 92px;border:1px solid var(--line);color:var(--sub)}
+.act .go{flex:1;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
+.act .go .vp{font-size:23px}
+.act .go.alt{background:var(--ink);color:#0f1923}
+.note{font-size:13px;color:#ffb0b6;margin-bottom:4px;text-align:right}
+.rows{list-style:none;margin:0;padding:0 0 6px}
+.rows button,.rows .r{width:100%;min-height:54px;display:flex;align-items:center;gap:10px;text-align:left;border-bottom:1px solid #ffffff14;font-size:14px}
+.rows svg.w{width:86px;flex:none}
+.rows svg.ti{width:18px;height:18px;flex:none}
+.rows span{flex:1}
+.rows b{font-size:17px;color:#d3dbe0}
+.rows button[aria-pressed=true]{background:#ff465526;box-shadow:inset 0 0 0 1px var(--red)}
+.st{padding:16px 0 6px}
+.st h2{font-size:19px}
+.st p{font-size:13px;color:var(--sub)}
+/* 入手演出 */
+#get{position:fixed;inset:0;z-index:40;display:none;background:#070c12;overflow:hidden;--t:#fff}
+#get.on{display:block}
+#get .ray{position:absolute;left:50%;top:44%;width:180vmax;height:180vmax;margin:-90vmax;background:repeating-conic-gradient(color-mix(in srgb,var(--t) 34%,transparent) 0 7deg,transparent 7deg 20deg);animation:spin 26s linear infinite}
+#get .ray::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,transparent 4%,#070c12 42%)}
+@keyframes spin{to{transform:rotate(1turn)}}
+#get .slash{position:absolute;left:-20%;right:-20%;top:44%;height:170px;margin-top:-85px;background:linear-gradient(90deg,transparent,var(--t),transparent);opacity:.5;transform:rotate(-9deg);animation:sl .5s cubic-bezier(.1,.9,.2,1)}
+@keyframes sl{from{transform:rotate(-9deg) scaleX(0)}}
+#get .gun{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);padding:0 18px;max-width:560px;margin:0 auto}
+#get .gun svg{width:100%;animation:gun .6s cubic-bezier(.1,1.1,.3,1) both .06s}
+@keyframes gun{from{transform:translateX(110%) scale(1.5)}}
+#get .white{position:absolute;inset:0;background:#fff;animation:wh .55s both;pointer-events:none}
+@keyframes wh{0%{opacity:.95}100%{opacity:0}}
+#get .tx{position:absolute;left:20px;right:20px;top:65%;text-align:center;animation:drop .4s both .3s}
+#get .tx svg{width:34px;height:34px;margin:0 auto 8px}
+#get .tx h2{font-size:25px;line-height:1.25;text-wrap:balance}
+#get .tx p{color:#d3dbe0;margin-top:6px}
+#get canvas{position:absolute;inset:0;width:100%;height:100%}
+#toast{position:fixed;left:50%;top:128px;transform:translate(-50%,-20px);opacity:0;pointer-events:none;background:var(--ink);color:#0f1923;font-weight:700;padding:11px 20px;z-index:30;transition:all .22s;text-align:center;width:max-content;max-width:88%;font-size:15px;white-space:pre-line}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.hit{background:var(--red);color:#fff;font-size:18px}
+</style>
+<div id="bar"><button id="act" class="cut"></button></div>
+</div>
+<div id="veil"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="スキンの詳細"></div>
+<div id="get" role="dialog" aria-label="スキンを入手"></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+'use strict';
+const $=i=>document.getElementById(i), fmt=n=>Math.round(n).toLocaleString('ja-JP'), rnd=n=>Math.floor(Math.random()*n);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* ========== データ ========== */
+const TIER={
+ se:{n:'セレクト',c:'#5a9fe2',r:0,d:'<circle cx="12" cy="12" r="9"/>'},
+ de:{n:'デラックス',c:'#1fb488',r:1,d:'<path d="M12 2 22 12 12 22 2 12Z"/>'},
+ pe:{n:'プレミアム',c:'#d1548d',r:2,d:'<path d="M12 3 22.5 21H1.5Z"/>'},
+ xe:{n:'エクスクルーシブ',c:'#f5955b',r:3,d:'<path d="M12 1.8 22.4 9.4 18.4 21.6H5.6L1.6 9.4Z"/>'},
+ ue:{n:'ウルトラ',c:'#fad663',r:4,d:'<path d="M12 1 15.4 8.6 23 12 15.4 15.4 12 23 8.6 15.4 1 12 8.6 8.6Z"/>'}};
+/* シリーズ: [表示名, 明色, 基色, 暗色, 発光色, 模様] */
+const SER={
+ elder:['エルダーフレイム','#a2533c','#43202a','#1f1016','#ff8a2a','flame'],
+ proto:['プロトコル 781-A','#525c6d','#1d232e','#0d1016','#ffe04a','circuit'],
+ spec:['スペクトラム','#eef1ff','#8f9dff','#262a4b','#6cf2ff','prism'],
+ prel:['プレリュード・トゥー・カオス','#5d4a94','#231a42','#120d22','#b48bff','shard'],
+ arax:['アラクシス','#8fd0c8','#2e5566','#14212b','#ff5f8a','hex'],
+ rgx:['RGX 11z Pro','#505865','#1b1f26','#0b0d11','#4dff7c','circuit'],
+ ch21:['Champions 2021','#564a58','#1f1923','#0d0a10','#ffcf5a','facet'],
+ chro:['クロノヴォイド','#f0e3bf','#a98a4c','#26303f','#58e0d0','ring'],
+ sing:['シンギュラリティー','#7a64dc','#2b1f61','#120d2b','#e07bff','shard'],
+ myst:['ミストブルーム','#f6cfe3','#9a6fa8','#3a2b4a','#9ff0e0','petal'],
+ prime:['プライム','#f4f1ea','#a29fb4','#3c3556','#ffb02e','facet'],
+ reav:['リーヴァー','#6d5a9e','#2a2046','#150f23','#c14bff','rune'],
+ gaia:['ガイアズ・ヴェンジェンス','#96704a','#452f1f','#20160e','#ff4d3d','vein'],
+ nept:['ネプチューン','#8ce8f0','#2b86a8','#123447','#ffd37a','wave'],
+ oni:['オニ','#4f6a84','#1f2d3b','#101820','#ff5a4a','slash'],
+ ion:['イオン','#ffffff','#bccada','#4a5868','#5be8ff','ring'],
+ fors:['フォーセイクン','#c4b694','#63593f','#26241b','#6dffb0','vein'],
+ sov:['ソヴリン','#f8eac6','#b98f4a','#3d2f22','#ffe9a0','facet'],
+ mage:['メイジパンク','#c79a66','#63463a','#281d1a','#59b7ff','circuit'],
+ aris:['アリストクラット','#eee8d8','#8d8672','#2f2e38','#d9b25c','rune'],
+ mini:['ミニマ','#fafaf8','#b3b8c2','#343945','#9fb2cd','plain'],
+ pris:['プリズム','#ff9ad0','#7b6cff','#232848','#6ff2e6','prism'],
+ pri2:['プリズム II','#8df0d8','#3f78e6','#1c2340','#ffd0f0','prism'],
+ wast:['ウェイストランド','#c98a56','#6b4630','#2c221c','#f2c14e','slash'],
+ hori:['ホライズン','#ffc08a','#c4587c','#2f294d','#ffe2a8','wave'],
+ aval:['アヴァランチ','#f0f9ff','#8fb6d4','#2d4256','#bfefff','shard'],
+ saku:['サクラ','#ffdbe8','#d97fa0','#4a2a3c','#fff0f5','petal'],
+ rush:['ラッシュ','#f0564d','#8c2430','#261c25','#ffd9c9','slash'],
+ inf:['インファントリー','#a08c62','#555a3a','#28281e','#c9b98a','plain'],
+ conv:['コンヴェックス','#ff9a5e','#c2452c','#2a2a33','#ffe6c9','hex'],
+ smit:['スマイト','#74beff','#2a5fa8','#1b2740','#dff2ff','slash']};
+/* [ID, シリーズ, 武器名, 形, レア度, VP, (1=期間限定)] */
+const SK=[
+['elder-va','elder','ヴァンダル','va','ue',2475],['elder-op','elder','オペレーター','op','ue',2475],['elder-kn','elder','ダガー','dagger','ue',4950],
+['proto-ph','proto','ファントム','ph','ue',2475],['proto-sp','proto','スペクター','sp','ue',2475],
+['spec-ph','spec','ファントム','ph','xe',2675],['spec-cl','spec','クラシック','cl','xe',2675],['spec-gu','spec','ガーディアン','gu','xe',2675],
+['prel-va','prel','ヴァンダル','va','xe',2175],['arax-va','arax','ヴァンダル','va','xe',2175],
+['rgx-va','rgx','ヴァンダル','va','xe',2175],['rgx-ph','rgx','ファントム','ph','xe',2175],['rgx-ff','rgx','ファイアフライ','fly','xe',4350],['rgx-ka','rgx','カラムビット','karam','xe',4350],
+['ch21-va','ch21','ヴァンダル','va','xe',2675,1],
+['chro-va','chro','ヴァンダル','va','xe',2175],['chro-ph','chro','ファントム','ph','xe',2175],
+['sing-ph','sing','ファントム','ph','xe',2175],['sing-va','sing','ヴァンダル','va','xe',2175],['sing-sh','sing','シェリフ','sh','xe',2175],['sing-sp','sing','スペクター','sp','xe',2175],
+['myst-va','myst','ヴァンダル','va','xe',2175],['myst-kn','myst','クナイ','kunai','xe',4350],
+['reav-ka','reav','カラムビット','karam','xe',4350],['ion-ka','ion','カラムビット','karam','xe',4350],
+['mage-ss','mage','スパークスイッチ','fly','xe',4350],
+['prime-va','prime','ヴァンダル','va','pe',1775],['prime-sp','prime','スペクター','sp','pe',1775],['prime-cl','prime','クラシック','cl','pe',1775],['prime-gu','prime','ガーディアン','gu','pe',1775],['prime-ax','prime','アックス','axe','pe',3550],
+['reav-va','reav','ヴァンダル','va','pe',1775],['reav-ph','reav','ファントム','ph','pe',1775],['reav-op','reav','オペレーター','op','pe',1775],['reav-sh','reav','シェリフ','sh','pe',1775],['reav-kn','reav','ナイフ','knife','pe',3550],
+['gaia-va','gaia','ヴァンダル','va','pe',1775],['gaia-gh','gaia','ゴースト','gh','pe',1775],
+['nept-va','nept','ヴァンダル','va','pe',1775],['nept-gu','nept','ガーディアン','gu','pe',1775],
+['oni-ph','oni','ファントム','ph','pe',1775],['oni-gu','oni','ガーディアン','gu','pe',1775],['oni-va','oni','ヴァンダル','va','pe',1775],['oni-kn','oni','クロー','claw','pe',3550],
+['ion-ph','ion','ファントム','ph','pe',1775],['ion-op','ion','オペレーター','op','pe',1775],['ion-sh','ion','シェリフ','sh','pe',1775],['ion-va','ion','ヴァンダル','va','pe',1775],['ion-kn','ion','エナジーソード','sword','pe',3550],
+['fors-va','fors','ヴァンダル','va','pe',1775],
+['sov-gh','sov','ゴースト','gh','pe',1775],['sov-st','sov','スティンガー','st','pe',1775],['sov-kn','sov','ソード','sword','pe',3550],
+['mage-gh','mage','ゴースト','gh','pe',1775],['mage-va','mage','ヴァンダル','va','pe',1775],
+['aris-va','aris','ヴァンダル','va','de',1275],['aris-sh','aris','シェリフ','sh','de',1275],['mini-va','mini','ヴァンダル','va','de',1275],['pris-ph','pris','ファントム','ph','de',1275],['pris-kn','pris','ナイフ','knife','de',2550],
+['wast-va','wast','ヴァンダル','va','de',1275],['hori-va','hori','ヴァンダル','va','de',1275],['aval-va','aval','ヴァンダル','va','de',1275],['saku-va','saku','ヴァンダル','va','de',1275],
+['rush-ph','rush','ファントム','ph','se',875],['inf-gu','inf','ガーディアン','gu','se',875],['inf-op','inf','オペレーター','op','se',875],['conv-sh','conv','シェリフ','sh','se',875],['conv-sp','conv','スペクター','sp','se',875],['pri2-va','pri2','ヴァンダル','va','se',875],['smit-va','smit','ヴァンダル','va','se',875],['smit-kn','smit','ナイフ','knife','se',1750]
+].map(([id,s,w,sh,t,p,lim])=>({id,s,w,sh,t,p,lim,series:SER[s][0],name:SER[s][0]+' '+w,cat:sh=='va'?'va':sh=='ph'?'ph':sh=='op'?'op':sh.length>2?'kn':'ot'}));
+const BY=Object.fromEntries(SK.map(s=>[s.id,s]));
+const CATS=[['all','すべて'],['va','ヴァンダル'],['ph','ファントム'],['op','オペレーター'],['kn','ナイフ'],['ot','その他']];
+const BUN=[['reav',['reav-va','reav-op','reav-sh','reav-ph','reav-kn']],['elder',['elder-va','elder-op','elder-kn']],['ion',['ion-ph','ion-op','ion-sh','ion-kn']],['rgx',['rgx-va','rgx-ph','rgx-ff']],['prime',['prime-va','prime-sp','prime-cl','prime-ax']],['oni',['oni-ph','oni-gu','oni-va','oni-kn']],['sing',['sing-va','sing-ph','sing-sh','sing-sp']],['spec',['spec-ph','spec-gu','spec-cl']],['myst',['myst-va','myst-kn']],['sov',['sov-gh','sov-st','sov-kn']],['mage',['mage-va','mage-gh','mage-ss']]];
+const BDAYS=7, BOFF=.7, YEN=1.25;
+const VAR=[['標準',null],['ブラック',['#5b616c','#1d2026','#0a0b0e',0]],['ゴールド',['#fff0b8','#bb862c','#3f2d13','#fff6d2']],['ホワイト',['#ffffff','#c6cdd8','#5f6979',0]],['レッド',['#ff7a74','#a8202f','#2c1016','#ffd6d0']]];
+
+/* ========== 武器イラスト（オリジナルのシルエット） b=本体 d=暗部 l=発光ライン ========== */
+const SH={
+va:{b:['14,50 66,43 76,48 76,60 50,65 22,80 15,78','68,38 158,38 166,45 166,63 72,65 68,58','162,43 222,45 228,49 228,59 220,62 162,64'],
+ d:['72,33 150,33 160,38 70,39','226,50 302,50 302,56 226,56','166,39 232,41 232,45 166,44','268,50 272,35 279,35 282,50','298,46 316,46 316,60 298,60 302,53','M120 64H150Q156 86 174 101L151 113Q127 92 120 64Z','84,64 104,64 97,95 77,95','146,33 151,26 158,26 160,38'],
+ l:['M78 51H156','M172 53H218','M129 70Q135 88 151 103']},
+ph:{b:['16,43 56,41 62,46 62,63 34,69 30,77 16,77','60,37 172,37 182,46 182,63 62,66','180,42 226,42 234,48 234,60 226,63 180,63'],
+ d:['78,31 170,31 174,37 76,37','234,46 310,46 314,50 314,57 310,61 234,61','128,64 155,64 162,103 137,106','90,65 111,65 104,96 85,96','160,24 172,24 174,31 156,31','90,24 104,24 106,31 86,31'],
+ l:['M72 50H172','M190 53H224','M246 53H302','M140 72L147 98']},
+op:{b:['8,48 46,42 78,46 78,62 40,70 24,86 8,86','74,42 168,42 180,48 180,62 76,64','178,47 220,49 224,58 178,61'],
+ d:['220,51 302,51 302,56 220,56','298,47 317,47 317,60 298,60','124,63 148,63 146,82 124,82','84,63 104,63 96,92 78,92','112,38 120,38 120,43 112,43','150,38 158,38 158,43 150,43','88,22 104,18 166,18 184,22 184,36 166,39 104,39 88,36','204,58 210,58 222,88 215,88'],
+ l:['M84 53H170','M108 28H162','M186 54H216']},
+gu:{b:['14,46 58,41 74,45 74,61 44,64 30,78 14,76','70,38 168,38 176,46 176,62 72,64','174,43 240,45 244,58 174,61'],
+ d:['240,49 304,49 304,55 240,55','300,45 316,45 316,59 300,59','126,62 148,62 150,86 128,86','86,63 105,63 98,93 79,93','96,31 150,31 154,38 92,38','108,20 140,20 144,31 104,31','256,49 259,37 265,37 267,49'],
+ l:['M80 50H166','M184 52H234','M110 25H138']},
+sp:{b:['62,40 168,38 180,46 180,62 66,64','178,44 206,44 212,50 212,60 178,62','22,46 62,42 62,48 32,52 32,70 22,70'],
+ d:['212,46 292,46 296,50 296,58 292,62 212,62','130,62 154,62 166,106 143,110','88,63 108,63 101,94 82,94','84,32 156,32 160,38 82,39','26,52 62,56 62,61 30,66','186,61 200,61 198,80 188,80'],
+ l:['M74 51H170','M222 54H286','M143 70L154 102']},
+st:{b:['84,38 196,38 206,46 206,64 88,66','28,44 84,40 84,48 40,52 40,72 28,72','204,46 232,48 232,60 204,62'],
+ d:['232,50 272,50 272,57 232,57','268,46 284,46 284,61 268,61','150,64 174,64 180,108 157,110','108,65 128,65 120,96 101,96','104,31 184,31 190,38 100,39'],
+ l:['M96 51H194','M160 72L167 102']},
+cl:{b:['92,34 226,34 232,40 232,56 90,56 86,46','100,58 148,58 128,104 92,104 90,98'],
+ d:['96,55 214,55 210,66 148,66 142,72 104,72','232,42 240,42 240,51 232,51','100,29 110,29 112,34 98,34','218,29 224,29 226,34 216,34','94,104 130,104 128,110 90,110'],
+ l:['M128 45H222','M110 80L104 98'],o:['M146 66Q146 84 166 82L176 66']},
+gh:{b:['56,36 180,36 186,42 186,57 54,57 50,48','64,58 112,58 92,104 56,104 54,98'],
+ d:['60,56 174,56 170,67 112,67 106,73 68,73','186,39 276,39 280,43 280,53 276,57 186,57','64,31 74,31 76,36 62,36','58,104 94,104 92,110 54,110'],
+ l:['M94 47H176','M198 48H268','M74 80L68 98'],o:['M110 67Q110 85 130 83L140 67']},
+sh:{b:['98,36 150,34 150,62 104,64 94,56','150,36 258,36 262,40 262,50 150,52','98,58 128,62 112,104 74,106 72,98 88,84'],
+ d:['118,38 158,38 162,42 162,58 158,62 118,62 114,58 114,42','160,52 240,52 236,58 160,60','248,28 256,28 260,36 246,36','86,36 98,28 104,36 98,46','76,105 114,103 112,110 76,112'],
+ l:['M168 44H254','M124 45H152','M124 55H152','M96 92L106 74'],o:['M130 62Q130 82 150 80L158 62']},
+knife:{b:['M128 46H262Q296 46 310 62Q282 74 240 74H128Z'],d:['40,48 122,46 122,74 46,76 34,68','118,38 132,38 132,82 118,82'],l:['M140 58H284','M54 62H108']},
+dagger:{b:['M126 48Q160 34 190 46Q222 58 250 44Q284 38 312 52Q286 66 254 70Q222 82 190 72Q160 66 126 74Z'],d:['42,52 118,50 118,72 42,72 30,62','112,30 130,40 130,82 112,92 120,62'],l:['M138 60Q170 48 196 60T290 54','M54 61H106']},
+karam:{b:['M150 42Q222 18 292 56Q312 72 306 104Q276 70 232 66Q190 64 158 76Z'],d:['M62 50Q108 30 154 40L160 78Q112 74 78 92Q62 80 62 50Z','M54 46a22 22 0 1 0 .1 0ZM54 57a11 11 0 1 1 -.1 0Z'],l:['M168 54Q230 36 288 74','M84 66Q114 50 142 54']},
+fly:{b:['M138 48L268 44Q300 48 314 60Q292 72 262 72L138 70Z'],d:['18,34 134,46 134,56 14,46','18,86 134,62 134,72 22,98','128,44 142,44 142,76 128,76'],l:['M150 58H292','M34 43L120 52','M36 89L120 69']},
+axe:{b:['M206 48L222 44Q234 30 226 10Q280 22 292 60Q280 98 226 110Q234 90 222 76L206 72Z'],d:['18,54 206,50 206,68 18,70','196,42 220,42 220,80 196,80','176,48 196,30 204,42 196,56','12,50 26,50 26,74 12,74'],l:['M244 26Q276 38 280 60Q276 82 244 94','M36 62H170']},
+sword:{b:['M104 50H286L316 60L286 70H104Z'],d:['24,53 92,53 92,67 24,67','88,32 104,40 104,80 88,88 94,60','12,48 26,52 26,68 12,72'],l:['M112 60H300','M34 60H84']},
+claw:{b:['M150 30Q246 14 306 46Q240 42 152 50Z','M156 52Q246 42 312 72Q244 64 156 70Z','M150 72Q232 70 290 102Q226 88 146 90Z'],d:['92,24 156,26 162,94 90,98 76,62','28,44 84,38 84,84 28,78'],l:['M166 38Q236 28 282 42','M168 60Q240 54 290 68','M162 80Q220 80 266 94','M100 60H146']},
+kunai:{b:['M142 60L196 32L312 60L196 88Z'],d:['62,54 146,52 146,68 62,66','M42 42a18 18 0 1 0 .1 0ZM42 51a9 9 0 1 1 -.1 0Z'],l:['M160 60H298','M72 60H132','M196 42L210 60L196 78']}};
+const MO={
+ flame:[34,'<path d="M2 32Q10 20 6 8Q18 14 14 30M18 32Q28 22 24 4Q36 16 30 32" S/>'],
+ circuit:[26,'<path d="M0 7H10L16 13H26M4 26V19H13M20 0V6" S/><circle cx="13" cy="19" r="1.8" F/>'],
+ prism:[30,'<path d="M0 0H10L-5 30H-15ZM30 0H40L25 30H15Z" F/><path d="M15 0L0 30" S/>'],
+ shard:[32,'<path d="M0 22L12 4L18 20L32 8M12 4L20 0M18 20L14 32" S/><path d="M12 4L18 20L6 18Z" F/>'],
+ hex:[22,'<path d="M11 1L20 6V16L11 21L2 16V6Z" S/>'],
+ facet:[36,'<path d="M0 0L18 18L36 0M18 18V36M0 36L18 18L36 36" S/><path d="M0 0L18 18L0 36Z" F/>'],
+ ring:[30,'<circle cx="15" cy="15" r="9" S/><circle cx="15" cy="15" r="3" F/>'],
+ petal:[30,'<path d="M8 12Q2 4 10 2Q16 6 8 12ZM22 26Q14 20 21 15Q29 18 22 26ZM26 6Q22 0 28 -1Q32 3 26 6Z" F/>'],
+ rune:[28,'<path d="M6 4V20M6 8L14 4M6 14L12 18M20 10V26M20 14H26" S/>'],
+ vein:[36,'<path d="M0 20Q9 8 18 18T36 14M18 18Q16 28 24 36M9 13Q10 6 6 0" S/>'],
+ wave:[30,'<path d="M0 10Q7 2 15 10T30 10M0 22Q7 14 15 22T30 22" S/>'],
+ slash:[24,'<path d="M-4 24L10 0H16L2 24Z" F/><path d="M14 24L28 0" S/>'],
+ plain:[24,'<path d="M0 12H24" S opacity=".4"/>']};
+let uid=0;
+const pal=(s,v)=>{const b=SER[s.s],q=VAR[v||0][1];return q?[q[0],q[1],q[2],q[3]||b[4]]:b.slice(1,5)};
+const pth=(p,a)=>p[0]=='M'?`<path d="${p}" ${a}/>`:`<polygon points="${p}" ${a}/>`;
+function art(s,v=0,cls='w',at=''){
+ const [a,b,c,g]=pal(s,v),h=SH[s.sh],k='k'+(++uid),[sz,mo]=MO[SER[s.s][5]];
+ const tile=mo.replace(/ S/g,` fill="none" stroke="${g}" stroke-width="1.5"`).replace(/ F/g,` fill="${g}"`);
+ return `<svg class="${cls}" ${at} viewBox="0 0 326 120" aria-hidden="true"><defs>
+<linearGradient id="${k}a" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset=".48" stop-color="${a}"/><stop offset=".52" stop-color="${b}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+<linearGradient id="${k}d" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="${b}"/><stop offset=".55" stop-color="${c}"/></linearGradient>
+<pattern id="${k}p" width="${sz}" height="${sz}" patternUnits="userSpaceOnUse">${tile}</pattern></defs>
+<g transform="translate(326 0) scale(-1 1)" stroke-linejoin="round">
+<g fill="none" stroke="${g}" stroke-width="9" opacity=".13">${h.b.map(p=>pth(p,'')).join('')}</g>
+<g fill="url(#${k}d)" stroke="#05080c" stroke-width="1.6" fill-rule="evenodd">${h.d.map(p=>pth(p,'')).join('')}</g>
+${(h.o||[]).map(p=>pth(p,`fill="none" stroke="${c}" stroke-width="4"`)).join('')}
+<g fill="url(#${k}a)" stroke="#05080c" stroke-width="1.6">${h.b.map(p=>pth(p,'')).join('')}</g>
+<g fill="url(#${k}p)" opacity=".5">${h.b.map(p=>pth(p,'')).join('')}</g>
+<g fill="none" stroke="#fff" stroke-width="1.1" opacity=".38" transform="translate(0 1.3)" stroke-dasharray="90 400">${h.b.map(p=>pth(p,'')).join('')}</g>
+<g fill="none" stroke="${g}" stroke-linecap="round"><g stroke-width="7" opacity=".28">${h.l.map(p=>pth(p,'')).join('')}</g><g stroke-width="2.6">${h.l.map(p=>pth(p,'')).join('')}</g></g>
+<g fill="none" stroke="#fff" stroke-width=".9" opacity=".85">${h.l.map(p=>pth(p,'')).join('')}</g></g></svg>`}
+const tic=(t,c='')=>`<svg class="${c}" viewBox="0 0 24 24" fill="${TIER[t].c}" role="img" aria-label="${TIER[t].n}">${TIER[t].d}<path d="M7.5 12 11 15.5 16.5 9" fill="none"/></svg>`;
+const VPI='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 23 12 12 23 1 12Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 9l5 7 5-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+const vp=(n,c='')=>`<span class="n vp ${c}">${VPI}${fmt(n)}</span>`;
+const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 12.5 10 18 20 6"/></svg>';
+
+/* ========== セーブ ========== */
+const KEY='skinshop-sim-v1';
+let S={vp:5000,day:1,daily:null,bun:null,own:{},aim:null,best:null,night:null,tab:'shop',mute:false};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o=='object')S={...S,...o}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const num=(v,d)=>Number.isFinite(v)&&v>=0?v:d;
+S.vp=num(S.vp,5000);S.day=Math.max(1,num(S.day,1));
+S.own=Object.fromEntries(Object.entries(S.own||{}).filter(([k])=>BY[k]).map(([k,o])=>[k,{paid:num(o.paid,BY[k].p),v:VAR[o.v]?o.v:0,t:num(o.t,0)}]));
+if(S.aim&&!BY[S.aim.id])S.aim=null;
+const shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=rnd(i--);[a[i],a[j]]=[a[j],a[i]]}return a};
+const rollDaily=()=>S.daily=shuf(SK).slice(0,4).map(s=>s.id);
+const rollBun=()=>{let i;do i=rnd(BUN.length);while(S.bun&&i==S.bun.i);S.bun={i,left:BDAYS}};
+const nmOk=s=>s.p<=(s.cat=='kn'?3550:1775);
+function rollNight(){const all=SK.filter(nmOk),free=all.filter(s=>!S.own[s.id]);const p=[...shuf(free),...shuf(all.filter(s=>S.own[s.id]))].slice(0,6);S.night=shuf(p).map(s=>({id:s.id,off:10+rnd(40),open:false}))}
+if(!Array.isArray(S.daily)||S.daily.length!=4||S.daily.some(i=>!BY[i]))rollDaily();
+if(!S.bun||!BUN[S.bun.i])rollBun();
+if(!Array.isArray(S.night)||S.night.length!=6||S.night.some(c=>!BY[c.id]))rollNight();
+save();
+
+/* ========== 効果音 ========== */
+let AC,out,rev,nb;
+function au(){
+ if(S.mute)return null;
+ const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+ if(!AC){try{AC=new C()}catch(e){return null}
+  out=AC.createDynamicsCompressor();const m=AC.createGain();m.gain.value=.75;out.connect(m).connect(AC.destination);
+  nb=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const n=AC.sampleRate*1.5|0,ir=AC.createBuffer(2,n,AC.sampleRate);for(let c=0;c<2;c++){const x=ir.getChannelData(c);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*(1-i/n)**3.2}
+  rev=AC.createConvolver();rev.buffer=ir;const rg=AC.createGain();rg.gain.value=.45;rev.connect(rg).connect(out)}
+ if(AC.state!='running')AC.resume().catch(()=>{});
+ return AC}
+function env(g,t,a,v,d){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)}
+function osc(type,f,f2,at,a,v,d,wet){const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+a+d);env(g,t,a,v,d);o.connect(g).connect(out);if(wet)g.connect(rev);o.start(t);o.stop(t+a+d+.05)}
+function noise(type,fs,q,at,a,v,d,wet){const t=AC.currentTime+at,n=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();n.buffer=nb;n.loop=true;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(fs[0],t);fs.slice(1).forEach((x,i)=>f.frequency.exponentialRampToValueAtTime(x,t+(a+d)*(i+1)/(fs.length-1)));env(g,t,a,v,d);n.connect(f).connect(g).connect(out);if(wet)g.connect(rev);n.start(t,Math.random()*.5);n.stop(t+a+d+.05)}
+const SFX={
+ tap(){osc('square',1500,900,0,.002,.05,.035)},
+ shop(){noise('bandpass',[500,7000,1400],1.4,0,.07,.7,.2);osc('sawtooth',260,2600,0,.02,.07,.13);osc('sine',90,45,.05,.005,.35,.16)},
+ card(r){osc('square',300+r*90,150,0,.002,.06,.05);noise('highpass',[3000,6000],1,0,.002,.16,.05);
+  if(r>=3){[0,4,7,12].forEach((s,i)=>osc('triangle',(r==4?880:740)*2**(s/12),0,i*.055,.004,.13,.5,1))}else osc('sine',520+r*160,0,.01,.003,.1,.16,r>1)},
+ buy(){ // シャキーン
+  osc('sine',130,38,0,.004,.9,.38);noise('lowpass',[900,120],1,0,.003,.5,.16);
+  noise('bandpass',[2600,9500],5,.05,.03,.55,.2,1);noise('highpass',[6500,9000],1,.2,.004,.3,.5,1);
+  [2093,2794,3951,5274,6645,8372].forEach((f,i)=>osc(i%2?'triangle':'sine',f*1.006,f,.2+i*.004,.002,.15/(1+i*.32),1.5-i*.16,1));
+  osc('sawtooth',196,0,.2,.01,.06,.7,1);osc('sawtooth',294,0,.2,.01,.05,.7,1)},
+ flip(){noise('bandpass',[900,4200],1.1,0,.03,.5,.09);noise('highpass',[3500,2500],1,.13,.002,.3,.035);osc('sine',210,90,.13,.002,.4,.09)},
+ deal(x){const u=(x-10)/39;osc('triangle',560+u*420,0,.28,.004,.16,.35,1);osc('triangle',840+u*630,0,.35,.004,.14,.5,1);if(x>=40)osc('sine',1680+u*900,0,.42,.004,.12,.8,1)},
+ lay(){for(let i=0;i<6;i++)noise('bandpass',[1600+i*150,3600],1.2,i*.05,.006,.3,.04)},
+ charge(){[659,880,1319].forEach((f,i)=>osc('square',f,0,i*.06,.003,.07,.12,1));noise('highpass',[7000,9000],1,.12,.01,.1,.2)},
+ hit(){[0,4,7,11,14,19].forEach((s,i)=>osc('triangle',523*2**(s/12),0,i*.075,.004,.17,.6,1))},
+ color(){noise('bandpass',[3000,8000],3,0,.01,.2,.08);osc('sine',1200,1800,0,.004,.1,.14,1)},
+ no(){osc('square',180,120,0,.004,.14,.14)}};
+const play=(n,x)=>{if(au())try{SFX[n](x)}catch(e){}};
+const MI={on:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l6 5V4L8 9Z" fill="currentColor"/><path d="M17.5 8.5q3 3.5 0 7"/></svg>',off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l6 5V4L8 9Z" fill="currentColor"/><path d="m17 9 5 6m0-6-5 6"/></svg>'};
+
+/* ========== 描画 ========== */
+const nmHtml=s=>`<div class="nm"><small>${esc(s.series)}</small><span>${esc(s.w)}</span></div>`;
+function cardHtml(s,o={}){
+ const own=S.own[s.id],hi=TIER[s.t].r>=3;
+ return `<article class="card ${own?'own':''} ${hi?'hi sheen':''} ${S.aim&&S.aim.id==s.id&&o.aim?'aimed':''}" style="--t:${TIER[s.t].c};--i:${o.i||0}">
+<button class="pic" data-see="${s.id}" ${o.n!=null?`data-n="${o.n}"`:''} aria-label="${esc(s.name)}の詳細">${art(s,own?own.v:0)}${tic(s.t,'ic')}${s.lim?'<span class="lim">限定</span>':''}</button>
+${o.off?`<span class="off n">-${o.off}%</span>`:''}${nmHtml(s)}${o.off?`<s class="was n">${fmt(s.p)}</s>`:''}
+${own?`<div class="have">${CHK}所持済み</div>`:`<button class="buy" data-see="${s.id}" ${o.n!=null?`data-n="${o.n}"`:''} aria-label="${esc(s.name)}を購入">${vp(o.price??s.p)}購入</button>`}
+<div class="fl"></div>${o.lock?'<div class="lock"><i></i><i></i></div>':''}</article>`}
+const bundle=()=>{const[k,ids]=BUN[S.bun.i],it=ids.map(i=>BY[i]),rest=it.filter(s=>!S.own[s.id]),full=rest.reduce((a,s)=>a+s.p,0);return{k,it,rest,full,price:Math.round(full*BOFF/10)*10}};
+const AIM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>';
+function head(){$('bal').innerHTML=VPI+fmt(S.vp);$('bal').classList.toggle('lg',S.vp>=1e5);$('mute').innerHTML=MI[S.mute?'off':'on'];$('mute').setAttribute('aria-pressed',!S.mute)}
+function shop(deal){
+ $('day').textContent=fmt(S.day);
+ const a=S.aim,el=$('aim');el.className='cut'+(a&&a.hit?' hit':'');
+ el.innerHTML=AIM+(a?`<p>${esc(BY[a.id].name)}<br>${a.hit?'目当てが出た！':'探し中'}</p><b class="n">${fmt(a.n)}日</b>`:'<p>目当てのスキンを決めて、出るまでの日数を数える</p>');
+ const b=bundle(),c=SER[b.k],big=b.it;
+ $('ban').innerHTML=`<span class="fld" style="background:linear-gradient(118deg,${c[3]} 0 30%,${c[2]} 30% 62%,color-mix(in srgb,${c[4]} 62%,${c[2]}) 62% 100%)"></span>
+<span class="guns">${art(big[big.length-1],0,'w','style="width:74%;right:-9%;top:2%;transform:rotate(14deg);opacity:.8"')}${art(big[0],0,'w','style="width:96%;left:0;top:16px;transform:rotate(-9deg)"')}</span><span class="shade"></span>
+<span class="tag">注目バンドル</span><span class="left">あと<b class="n" style="font-size:19px;margin:0 2px">${S.bun.left}</b>日</span>
+<span class="cap"><div><h2>${esc(c[0])}</h2><p>${b.rest.length?`${b.it.length}点セット${b.rest.length<b.it.length?`（未所持${b.rest.length}点）`:''}<s class="n">${fmt(b.full)}</s>`:`${b.it.length}点セット`}</p></div>${b.rest.length?vp(b.price,'pill'):'<span class="pill">所持済み</span>'}</span>`;
+ const g=$('daily');g.classList.remove('deal');
+ g.innerHTML=S.daily.map((id,i)=>cardHtml(BY[id],{i,aim:1,lock:deal})).join('');
+ if(deal){void g.offsetWidth;g.classList.add('deal')}
+ $('left').textContent='更新で翌日へ'}
+const nPrice=c=>Math.floor(BY[c.id].p*(100-c.off)/100);
+const BACK='<svg viewBox="0 0 96 96" fill="none"><path d="M48 6 90 48 48 90 6 48Z" stroke="#c9899f" stroke-width="1.5"/><path d="M48 16 80 48 48 80 16 48Z" fill="#ff465522" stroke="#ff4655" stroke-width="2"/><path d="M58 30a20 20 0 1 0 8 27 16 16 0 0 1-8-27Z" fill="#ece8e1"/><path d="m66 30 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#ff4655"/></svg>';
+function night(pop){
+ const op=S.night.filter(c=>c.open).length;
+ $('ncount').textContent=op+'/6';
+ $('nmsg').textContent=op==6?`最大 ${Math.max(...S.night.map(c=>c.off))}%OFF`:'カードをタップしてめくる';
+ $('night').innerHTML=S.night.map((c,i)=>`<div class="flip ${c.open?'open':''}" style="--i:${i};--t:${TIER[BY[c.id].t].c}"><div class="in"><button class="bk cut" data-flip="${i}" aria-label="${i+1}枚目のカードをめくる">${BACK}</button><div class="fr">${c.open?nFront(c,i):''}</div></div></div>`).join('')}
+const nFront=(c,i)=>cardHtml(BY[c.id],{off:c.off,price:nPrice(c),n:i});
+let cat='all';
+function col(){
+ const l=Object.entries(S.own).map(([id,o])=>({s:BY[id],o})).sort((a,b)=>b.o.t-a.o.t),sum=l.reduce((a,x)=>a+x.o.paid,0);
+ $('sum').innerHTML=`<div class="rw"><div><small>累計使用VP</small><b class="n">${fmt(sum)}</b></div><div><small>日本円の目安</small><b class="n"><i>約</i>${fmt(sum*YEN)}<i>円</i></b></div></div><p>${l.length}/${SK.length}種を所持　1 VP ≒ ${YEN}円で計算</p>`;
+ $('sum').classList.toggle('lg',sum>=8e4);
+ $('chips').innerHTML=CATS.map(([k,n])=>`<button data-cat="${k}" aria-pressed="${cat==k}">${n}<span class="n">${k=='all'?l.length:l.filter(x=>x.s.cat==k).length}</span></button>`).join('');
+ const v=l.filter(x=>cat=='all'||x.s.cat==cat);
+ $('col').innerHTML=v.map(({s,o})=>`<article class="card ${TIER[s.t].r>=3?'sheen':''}" id="c-${s.id}" style="--t:${TIER[s.t].c}">${colIn(s,o)}</article>`).join('');
+ $('empty').hidden=!!v.length;
+ $('empty').innerHTML=v.length?'':art(SK.find(s=>cat=='all'||s.cat==cat))+(l.length?'<b>この武器のスキンはまだありません</b>':'<b>まだスキンがありません</b>ショップで最初の1本を選びましょう。')}
+const colIn=(s,o)=>{const p=pal(s,o.v);return `<button class="pic" data-see="${s.id}" data-c="1" aria-label="${esc(s.name)}を大きく見る">${art(s,o.v)}${tic(s.t,'ic')}</button>${nmHtml(s)}<button class="vbtn" data-var="${s.id}" aria-label="カラーを変更。現在は${VAR[o.v][0]}"><i style="background:linear-gradient(135deg,${p[0]} 50%,${p[1]} 50%)"></i><span>${VAR[o.v][0]}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m8 4 8 8-8 8"/></svg></button>`};
+const ACT={shop:'日替わりを更新',night:'ナイトマーケットをリセット'};
+const RI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 11a8 8 0 1 0-2 6.5M20 4v7h-7"/></svg>';
+function tab(t,init){
+ stop();clearTimeout(tt);$('toast').className='';S.tab=t;save();
+ for(const k of['shop','night','col']){$('v-'+k).hidden=k!=t;$('t-'+k).setAttribute('aria-selected',k==t)}
+ $('bar').hidden=t=='col';$('act').innerHTML=RI+(ACT[t]||'');
+ $('main').scrollTop=0;({shop,night,col})[t]()}
+
+/* ========== 操作 ========== */
+let tt,tm=[];const stop=()=>{tm.forEach(clearTimeout);tm=[]},later=(f,ms)=>tm.push(setTimeout(f,ms));
+function toast(m,hit){const e=$('toast');e.textContent=m;e.className='on'+(hit?' hit':'');clearTimeout(tt);tt=setTimeout(()=>e.className=hit?'hit':'',hit?2400:1500)}
+function nextDay(){
+ stop();S.day++;if(--S.bun.left<1)rollBun();rollDaily();
+ let hit=false;const a=S.aim;
+ if(a&&!a.hit){a.n++;if(S.daily.includes(a.id)){a.hit=hit=true;S.best=S.best?Math.min(S.best,a.n):a.n}}
+ save();play('shop');
+ const shown=a&&hit;if(shown)a.hit=false;shop(true);if(shown)a.hit=true;
+ const g=$('daily'),m=$('main'),y=g.offsetTop+g.offsetHeight-m.clientHeight+14;if(y>m.scrollTop)m.scrollTo({top:y,behavior:'smooth'});
+ S.daily.forEach((id,i)=>later(()=>play('card',TIER[BY[id].t].r),420+i*270));
+ later(()=>{g.classList.remove('deal');g.querySelectorAll('.lock').forEach(e=>e.remove());if(hit){shop();play('hit');toast(`${a.n}日目で来た！\n${BY[a.id].name}`,1)}},1900)}
+function flip(i){
+ const c=S.night[i];if(c.open)return;c.open=true;save();play('flip');play('deal',c.off);
+ const f=$('night').children[i];f.querySelector('.fr').innerHTML=nFront(c,i);void f.offsetWidth;f.classList.add('open','pop');
+ const op=S.night.filter(x=>x.open).length;$('ncount').textContent=op+'/6';if(op==6)$('nmsg').textContent=`最大 ${Math.max(...S.night.map(x=>x.off))}%OFF`}
+function nightReset(){stop();rollNight();save();play('lay');night();$('main').scrollTo({top:0,behavior:'smooth'});
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)[...$('night').children].forEach((e,i)=>e.animate([{transform:'translateY(60px) rotate(-5deg)',opacity:0},{transform:'none',opacity:1}],{duration:300,delay:i*50,fill:'backwards',easing:'cubic-bezier(.2,1.2,.4,1)'}))}
+function charge(){S.vp+=5000;save();head();play('charge');const b=$('bal');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');if(sh)sh()}
+
+let sh=null,back=null;
+function open(t,fn){back=back||document.activeElement;sh=fn;$('sheet').style.setProperty('--t',t);fn();$('veil').classList.add('on');$('sheet').classList.add('on');const x=$('sheet').querySelector('.x');if(x)x.focus({preventScroll:true})}
+function close(){sh=null;$('veil').classList.remove('on');$('sheet').classList.remove('on');if(back&&back.isConnected)back.focus({preventScroll:true});back=null}
+const payBtn=(p,l='購入する')=>S.vp>=p?`<button class="go cut" data-pay>${l}${vp(p)}</button>`:`<button class="go alt cut" data-more>+5,000 VP チャージ</button>`;
+const lack=p=>S.vp>=p?`<p class="note" style="color:var(--sub)">購入後の残高 <span class="n">${fmt(S.vp-p)}</span> VP</p>`:`<p class="note">あと <span class="n">${fmt(p-S.vp)}</span> VP 足りません</p>`;
+let pay=null;
+function see(id,n,fromCol){
+ const s=BY[id],T=TIER[s.t],c=n!=null?S.night[n]:null,price=c?nPrice(c):s.p;let v=S.own[id]?S.own[id].v:0;
+ play('tap');
+ open(T.c,()=>{const o=S.own[id];if(o)v=o.v;
+  $('sheet').innerHTML=`<div class="sb"><div class="big">${art(s,v)}</div><div class="ttl">${tic(s.t)}<h2>${esc(s.name)}</h2></div>
+<p class="ed">${T.n}エディション${c?`　<s class="n">${fmt(s.p)}</s> → ${c.off}%OFF`:''}${s.lim?'　期間限定スキン':''}</p>
+<div class="sw">${VAR.map(([nm],i)=>{const p=pal(s,i);return `<button data-v="${i}" aria-pressed="${i==v}"><i style="background:linear-gradient(135deg,${p[0]} 50%,${p[1]} 50%)"></i>${nm}</button>`}).join('')}</div>${o?`<p class="note" style="color:var(--sub)">購入額 <span class="n">${fmt(o.paid)}</span> VP（約${fmt(o.paid*YEN)}円）</p>`:lack(price)}</div>
+<div class="act">${o?'<button class="go alt cut x" style="flex:1">閉じる</button>':`<button class="x">やめる</button>${payBtn(price)}`}</div>`;
+  pay=()=>{if(S.own[id]||S.vp<price)return;S.vp-=price;S.own[id]={paid:price,v,t:Date.now()};done([s],v)}});
+ setV=i=>{v=i;if(S.own[id]){S.own[id].v=i;save();fresh()}play('color');sh&&sh();const g=$('sheet').querySelector('.big');g.classList.add('chg','pic');g.querySelector('svg').style.animation='chg .4s';const q=$('sheet').querySelector(`[data-v="${i}"]`);q&&q.focus({preventScroll:true})}}
+let setV=()=>{};
+function seeBun(){
+ const k=S.bun.i;play('tap');
+ open(SER[BUN[k][0]][4],()=>{const b=bundle();
+  $('sheet').innerHTML=`<div class="sb"><div class="st"><h2>${esc(SER[b.k][0])} バンドル</h2><p>${b.rest.length?'まとめ買いで30%OFF。未所持のスキンだけが対象です。':'すべて所持しています。'}</p></div><ul class="rows">${b.it.map(s=>`<li class="r" style="--t:${TIER[s.t].c}">${art(s,0)}<span>${esc(s.w)}</span>${S.own[s.id]?'<small>所持済み</small>':`<b class="n">${fmt(s.p)}</b>`}</li>`).join('')}</ul>${b.rest.length?lack(b.price):''}</div>
+<div class="act">${b.rest.length?`<button class="x">やめる</button>${payBtn(b.price,'まとめて購入')}`:'<button class="go alt cut x" style="flex:1">閉じる</button>'}</div>`;
+  pay=()=>{const b=bundle();if(!b.rest.length||S.vp<b.price)return;S.vp-=b.price;let r=b.price;b.rest.forEach((s,i)=>{const q=i==b.rest.length-1?r:Math.round(b.price*s.p/b.full);r-=q;S.own[s.id]={paid:q,v:0,t:Date.now()+i}});done(b.rest,0,SER[b.k][0]+' バンドル')}})}
+let aimCat='all';
+function seeAim(){
+ play('tap');
+ open('#ff4655',()=>{const y=$('sheet').querySelector('.sb')?.scrollTop||0;
+  $('sheet').innerHTML=`<div class="sb" style="height:70vh"><div class="st"><h2>目当てのスキン</h2><p>選んだ日から、日替わりに出るまでの日数を数えます。${S.best?`最短記録は${S.best}日です。`:''}</p></div>
+<div class="chips" style="margin-block:8px">${CATS.map(([c,n])=>`<button data-ac="${c}" aria-pressed="${aimCat==c}">${n}</button>`).join('')}</div>
+<ul class="rows">${SK.filter(s=>aimCat=='all'||s.cat==aimCat).map(s=>`<li><button data-aim="${s.id}" aria-pressed="${!!S.aim&&S.aim.id==s.id}">${art(s)}${tic(s.t,'ti')}<span>${esc(s.name)}</span>${S.own[s.id]?'<small>所持</small>':''}</button></li>`).join('')}</ul></div><div class="act"><button class="x" style="flex:1">閉じる</button></div>`;
+  $('sheet').querySelector('.sb').scrollTop=y})}
+const fresh=()=>({shop,night,col})[S.tab]();
+function done(list,v,label){save();head();close();fresh();play('buy');celebrate(list,v,label)}
+
+/* 入手演出 */
+let raf=0;
+function celebrate(list,v,label){
+ const s=list.reduce((a,b)=>TIER[b.t].r>TIER[a.t].r?b:a),g=$('get'),c=TIER[s.t].c;g.style.setProperty('--t',c);
+ g.innerHTML=`<div class="ray"></div><div class="slash"></div><canvas></canvas><div class="gun">${art(s,v)}</div><div class="tx">${tic(s.t)}<h2>${esc(label||s.name)}</h2><p>${label?list.length+'点を':''}コレクションに追加しました</p></div><div class="white"></div>`;
+ g.classList.add('on');g.dataset.t=Date.now();
+ if(navigator.vibrate)try{navigator.vibrate([20,40,60])}catch(e){}
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const cv=g.querySelector('canvas'),x=cv.getContext('2d'),W=cv.width=g.clientWidth,H=cv.height=g.clientHeight;
+ const ps=Array.from({length:90},()=>{const a=Math.random()*6.28,q=2+Math.random()*11;return{x:W/2,y:H*.44,u:Math.cos(a)*q,w:Math.sin(a)*q*.7-1,l:50+Math.random()*50,z:1+Math.random()*3,c:Math.random()<.35?'#fff':c}});
+ cancelAnimationFrame(raf);let f=0;
+ (function step(){if(!g.classList.contains('on')||f++>110)return;x.clearRect(0,0,W,H);
+  for(const p of ps){p.x+=p.u;p.y+=p.w;p.u*=.96;p.w=p.w*.96+.09;const k=1-f/p.l;if(k<=0)continue;x.globalAlpha=k;x.strokeStyle=p.c;x.lineWidth=p.z;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x-p.u*3,p.y-p.w*3);x.stroke()}
+  raf=requestAnimationFrame(step)})()}
+$('get').addEventListener('click',e=>{const g=$('get');if(Date.now()-g.dataset.t>500){g.classList.remove('on');g.innerHTML=''}});
+
+/* イベント */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab){if(d.tab!=S.tab){play('tap');tab(d.tab)}}
+ else if(b.id=='charge')charge();
+ else if(b.id=='mute'){S.mute=!S.mute;save();head();play('tap')}
+ else if(b.id=='act')S.tab=='shop'?nextDay():nightReset();
+ else if(b.id=='aim')seeAim();
+ else if(b.id=='ban')seeBun();
+ else if(d.flip)flip(+d.flip);
+ else if(d.see)see(d.see,d.n!=null?+d.n:null,d.c);
+ else if(d.cat){cat=d.cat;play('tap');const y=$('chips').scrollLeft;col();$('chips').scrollLeft=y}
+ else if(d.var){const o=S.own[d.var];o.v=(o.v+1)%VAR.length;save();play('color');const c=$('c-'+d.var);c.innerHTML=colIn(BY[d.var],o);c.classList.remove('chg');void c.offsetWidth;c.classList.add('chg');c.querySelector('.vbtn').focus({preventScroll:true})}
+ else if(d.v)setV(+d.v);
+ else if(d.ac){aimCat=d.ac;play('tap');const y=$('sheet').querySelector('.chips').scrollLeft;$('sheet').querySelector('.sb').scrollTop=0;sh();$('sheet').querySelector('.chips').scrollLeft=y}
+ else if(d.aim){S.aim={id:d.aim,n:0,hit:false};save();play('color');close();shop();toast('次の更新から数えます')}
+ else if('pay'in d){if(pay)pay()}
+ else if('more'in d)charge();
+ else if(b.classList.contains('x')){play('tap');close()}});
+$('veil').addEventListener('click',close);
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('get').classList.contains('on'))$('get').click();else if(sh)close()}});
+for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+document.addEventListener('pointerdown',()=>au(),{passive:true});
+
+if(location.protocol==='file:')$('home').href='../index.html';
+head();tab(['shop','night','col'].includes(S.tab)?S.tab:'shop',1);
+if(S.tab=='shop'&&S.day==1&&!Object.keys(S.own).length){shop(true);later(()=>{$('daily').classList.remove('deal');$('daily').querySelectorAll('.lock').forEach(e=>e.remove())},1900)}
+}
+</script>
+</body>
+</html>
