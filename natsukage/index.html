@@ -700,25 +700,26 @@ void main(){
 
 // ---- 雲スプライトの絵
 function puffTexture(){
-  const s=256,cv=document.createElement('canvas');cv.width=cv.height=s;const c=cv.getContext('2d');
+  // cloud-research（広い空を安っぽくしない雲）の雲板と同じ作り：ガウスの和＋雑音で縁を削る。内側に丸の縁を作らない
+  const S=256,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d');
+  const img=c.createImageData(S,S),d=img.data;
   NSEED=5;const rng=mulberry(77);
-  const list=[];
-  for(let i=0;i<70;i++){
-    const a=rng()*TAU,rd=Math.pow(rng(),.7)*.5;
-    const x=.5+Math.cos(a)*rd*.95,y=.58+Math.sin(a)*rd*.62-.04;
-    const r=.1+rng()*.17*(1-rd*.7);
-    list.push([x,y,r]);
+  // 形は cloud-research の雲板と同じ並べ方：横に並ぶ下の玉5〜7個＋上に盛る玉4個、底は平ら
+  const blobs=[];const base=.34;const nb=6;
+  for(let i=0;i<nb;i++){const x=.16+.68*(i+.5)/nb+(rng()-.5)*.08;const rad=.11+rng()*.08*(1-Math.abs(x-.5)*1.2);blobs.push([x,base+rad*.75,rad])}
+  for(let i=0;i<4;i++){const x=.3+rng()*.4;const rad=.09+rng()*.07;blobs.push([x,base+.17+rng()*.17,rad])}
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const u=x/S,v=1-y/S;let sm=0; // v：上が1
+    for(const b of blobs){const dx=u-b[0],dy=(v-b[1])*1.05;sm+=Math.exp(-(dx*dx+dy*dy)/(b[2]*b[2]*.55))}
+    sm*=clamp((v-base+.015)/.06,0,1); // 平らな底
+    const e=fbm(u*6,v*6,4,6,6)*.6+fbm(u*14+3,v*14,3,14,14)*.4;
+    let a=clamp((sm-.55-(e-.5)*.6)/.22,0,1);a=a*a*(3-2*a);
+    const edge=Math.min(u,1-u,v,1-v);a*=clamp(edge/.05,0,1);
+    // 上ほど明るく、底の近くは少し灰色（色の強弱は板ごとの色で足す）
+    const sh=clamp(.84+.16*clamp((v-base)/.35,0,1)+(e-.5)*.1,0,1);
+    const o=(y*S+x)*4;d[o]=d[o+1]=d[o+2]=Math.round(255*sh);d[o+3]=Math.round(a*255);
   }
-  list.sort((p,q)=>q[1]-p[1]); // 下の玉を先に描き、上の玉が手前
-  for(const [x,y,r] of list){
-    const px=x*s,py=y*s,pr=r*s;
-    const g=c.createRadialGradient(px-pr*.3,py-pr*.38,pr*.05,px,py,pr);
-    g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.55,'rgba(236,240,248,1)');g.addColorStop(.88,'rgba(176,188,208,1)');g.addColorStop(1,'rgba(160,175,200,0)');
-    c.fillStyle=g;c.beginPath();c.arc(px,py,pr,0,TAU);c.fill();
-  }
-  // ふちを丸くぼかす
-  const m=c.createRadialGradient(s/2,s/2,s*.28,s/2,s/2,s*.5);m.addColorStop(0,'rgba(0,0,0,1)');m.addColorStop(1,'rgba(0,0,0,0)');
-  c.globalCompositeOperation='destination-in';c.fillStyle=m;c.fillRect(0,0,s,s);
+  c.putImageData(img,0,0);
   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 const CLOUDS=[];
@@ -737,10 +738,10 @@ function buildClouds(){
         const a=R()*TAU,rd=Math.sqrt(R())*rad;px=Math.cos(a)*rd;pz=Math.sin(a)*rd*.7;
         sz=lerp(smax,smin,t*.7)*(.7+R()*.6);
       }else{px=(R()-.5)*spread;pz=(R()-.5)*spread*.5;py=R()*hgt*(1-Math.abs(px/spread)*.8);sz=rr(smin,smax)}
-      const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,fog:false,opacity:1,rotation:rr(0,TAU)});
+      const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,fog:false,opacity:1,rotation:rr(-.12,.12)});
       const sp=new THREE.Sprite(mat);sp.position.set(px,py,pz);sp.scale.set(sz*1.25,sz,1);
       sp.renderOrder=-900;g.add(sp);
-      cl.puffs.push({sp,mat,pos:new THREE.Vector3(px,py,pz),rel:new THREE.Vector3(px,py-hgt*.45,pz*1.4).normalize()});
+      cl.puffs.push({sp,mat,hn:clamp(py/hgt),pos:new THREE.Vector3(px,py,pz),rel:new THREE.Vector3(px,py-hgt*.45,pz*1.4).normalize()});
     }
     CLOUDS.push(cl);return cl;
   };
@@ -805,7 +806,7 @@ function updateSky(dt){
   const fc=_c.setRGB(hor[0],hor[1],hor[2]);
   const fogMix=new THREE.Color(fc.r*.9+.04*ATM.day,fc.g*.92+.05*ATM.day,fc.b*.95+.07*ATM.day);
   scene.fog.color.copy(fogMix);U.fogCol.value.copy(fogMix);
-  scene.fog.density=.00032+.0003*ATM.glow;U.fogDen.value=scene.fog.density;
+  scene.fog.density=.0007+.00025*ATM.glow;U.fogDen.value=scene.fog.density;
   hemi.color.setRGB(zen[0]*1.6+.1,zen[1]*1.6+.14,zen[2]*1.4+.2);
   hemi.groundColor.setRGB(.2*ATM.day+.01,.22*ATM.day+.012,.13*ATM.day+.015);
   hemi.intensity=.12+.85*ATM.day+.14*ATM.night*(moonUp);
@@ -829,7 +830,7 @@ function updateSky(dt){
     dark.setRGB(.28+zen[0]*1.3+hor[0]*.55,.3+zen[1]*1.2+hor[1]*.5,.36+zen[2]*1.0+hor[2]*.5).multiplyScalar(dl*.8*(1-.86*ATM.night));
     // 夜は月明かりの薄青
     for(const cl of CLOUDS)for(const p of cl.puffs){
-      const l=clamp(.5+.62*p.rel.dot(kd)+(cl.tower?.18:0),0,1);
+      const l=clamp(.42+.28*p.rel.dot(kd)+.38*p.hn*(.3+.7*ATM.day)+(cl.tower?.08:0),0,1);
       p.mat.color.copy(dark).lerp(lit,l*l*(3-2*l));
       p.mat.opacity=ATM.night>.7?.7:1;
     }
