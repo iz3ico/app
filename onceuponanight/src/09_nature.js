@@ -41,7 +41,7 @@ function natureMats(){
   foliage('petal',null,{trans:0x905860,amp:.02,rough:.55});foliage('glowp',null,{trans:0x204848,amp:.04,glow:1.5,rough:.5});
   const bark=surf('bark',{vc:1,rough:.95});const prev=bark.onBeforeCompile;
   bark.onBeforeCompile=s=>{prev(s);s.uniforms.bkA={value:TX.barkC};s.fragmentShader=s.fragmentShader.replace('uniform float uT;','uniform float uT;uniform sampler2D bkA;').replace('float bh=0.;\n','float bh=0.;{vec3 tx=texture2D(bkA,vU*vec2(.8,.55)).rgb;diffuseColor.rgb*=tx*2.1;bh+=dot(tx,vec3(.33))*.12;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.055,.02),smoothstep(.55,.8,fbm(vWP*1.3))*.8);}\n')};
-  surf('boulder',{kind:'rock',vc:1,rep:.22,moss:.93});surf('wet',{kind:'rock',vc:1,rep:.3,rough:.55,moss:.7});
+  surf('boulder',{kind:'rock',vc:1,rep:.22,moss:.93});surf('wet',{kind:'rock',vc:1,rep:.3,rough:.3,moss:.62,env:1.1,dark:.42});
   VEG={cards:[0,1,2,3].map(cardGeo),ferns:[11,12,13].map(fernGeo),tufts:[1,2,3].map(s=>bladeTuft(s)),reeds:[bladeTuft(9,{n:22,len:1.7,w:.7})],
     bushes:[31,32,33].map(s=>bushGeo(s,LOWQ?44:64)),
     rocks:[1,2,3,4].map(s=>toGeo(rockGeo(s*17,28),[1,1,1])),rocksLo:[5,6].map(s=>toGeo(rockGeo(s*13,12),[1,1,1])),

@@ -1,10 +1,10 @@
 /* ---------- seven fixed cameras. a level eye and a shifted lens keep every tower upright ---------- */
 const VIEWS=[
- {id:'overview',en:'KINGDOM OVERVIEW',ja:'月の王国',pos:[0,42,0],yaw:0,cx:0,cy:-.033,hw:.459,hh:.433,phw:.3,focus:[10,75,-500],moon:[-.55,.6,.3],sc:[10,20,-430],ss:350,exp:1.22,dens:.00062,near:150,mist:.0065,mistH:3.6,shaft:[.012,.02,.038],reach:220,birds:1,
+ {id:'overview',en:'KINGDOM OVERVIEW',ja:'月の王国',pos:[0,42,0],yaw:0,cx:0,cy:-.033,hw:.459,hh:.433,phw:.3,focus:[10,75,-500],moon:[-.55,.6,.3],sc:[10,20,-430],ss:350,exp:1.22,dens:.00095,near:150,mist:.0095,mistH:5.5,shaft:[.012,.02,.038],reach:220,birds:1,
    beds:{wind:1,leaves:.5,water:.9},crickets:.7},
- {id:'castle',en:'THE MOONLIT CASTLE',ja:'月光の城',pos:[-25,null,-401],eye:5,yaw:-.29,cx:0,cy:.55,hw:.64,hh:.69,phw:.46,star:.45,focus:[0,66,-462],moon:[-.62,.55,.5],sc:[0,80,-505],ss:150,exp:1.4,dens:.0007,near:150,mist:.003,mistH:6,shaft:[.012,.02,.04],reach:130,
+ {id:'castle',en:'THE MOONLIT CASTLE',ja:'月光の城',pos:[-25,null,-401],eye:5,yaw:-.29,cx:0,cy:.55,hw:.64,hh:.69,phw:.46,star:.3,focus:[0,66,-462],moon:[-.62,.55,.5],sc:[0,80,-505],ss:150,exp:1.4,dens:.0007,near:150,mist:.003,mistH:6,shaft:[.012,.02,.04],reach:130,
    beds:{wind:1.5,leaves:.6,water:.15},crickets:.5},
- {id:'town',en:'THE OLD TOWN',ja:'石畳の旧市街',pos:[79,null,-174],eye:3.3,yaw:-.2,cx:0,cy:.16,hw:.56,hh:.46,phw:.3,focus:[90,7,-214],moon:[-.45,.72,.3],sc:[88,8,-245],ss:105,exp:1.5,dens:.0011,near:45,mist:.0035,mistH:2,shaft:[.008,.013,.026],reach:80,
+ {id:'town',en:'THE OLD TOWN',ja:'石畳の旧市街',pos:[79,null,-174],eye:3.3,yaw:-.2,cx:0,cy:.16,hw:.56,hh:.46,phw:.3,star:.5,focus:[90,7,-214],moon:[-.45,.72,.3],sc:[88,8,-245],ss:105,exp:1.5,dens:.0011,near:45,mist:.0035,mistH:2,shaft:[.008,.013,.026],reach:80,
    beds:{wind:.6,leaves:.4,water:.35},crickets:.45},
  {id:'forest',en:'THE ENCHANTED FOREST',ja:'魔法の森',pos:[-147,null,-131],eye:3.1,yaw:.12,cx:0,cy:.08,hw:.6,hh:.46,phw:.3,focus:[-151,6,-176],moon:[-.35,.75,-.55],sc:[-156,8,-192],ss:75,exp:2.15,dens:.0026,near:22,mist:.01,mistH:2.6,shaft:[.09,.15,.26],reach:85,hemi:3.2,moonI:2.4,
    beds:{wind:.9,leaves:1.8,water:.2},crickets:1.5},
@@ -36,7 +36,8 @@ function resize(){const cw=max(2,canvas.clientWidth),ch=max(2,canvas.clientHeigh
 function renderStatic(){
   const v=VIEWS[cur];placeCamera(v);const[l,r,t,b]=setLens(),n=camera.near;
   aimMoon(V(...v.sc),V(...v.moon),v.ss);hemi.intensity=v.hemi??1;moonL.intensity=v.moonI??1.1;
-  renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(rtS);renderer.clear();renderer.render(scene,camera);
+  // ONCE-GFX-01: the shadow map is redrawn by the reflection render just below (shadows ignore the clip plane), so no extra full render here
+  renderer.shadowMap.needsUpdate=true;
   // mirrored eye below the water; the lens is flipped to match
   const y=camera.position.y;camera.position.y=-y;camera.updateMatrixWorld(true);camera.projectionMatrix.makePerspective(l*n,r*n,-b*n,-t*n,n,camera.far);
   WATER.visible=false;sky.material.uniforms.uStar.value=.25*(v.star??1);clip.constant=.06;renderer.setRenderTarget(rtRef);renderer.setClearColor(0x050a16,1);renderer.clear();renderer.render(scene,camera);WATER.visible=true;clip.constant=1e5;sky.material.uniforms.uStar.value=v.star??1;

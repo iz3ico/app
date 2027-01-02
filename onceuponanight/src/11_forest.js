@@ -46,9 +46,9 @@ function buildNature(){
   // two small lanterns mark the way
   for(const t of[.1,.24,.4,.62,.86]){const[p,n]=at(t),x=p.x+n.x*2.4,z=p.z+n.z*2.4;A.add('timber',prism(6,.11,.09,1.5),MT(x,H(x,z)-.1,z),[.16,.1,.06]);const lp=lantern(A,MT(x,H(x,z)+1.75,z),1);addLamp(lp,{i:3.2,r:10});addHalo(lp,.9,[1,.55,.2],.55)}
   // ---- foreground of the grand view: the rocky bluff with its lantern, and the dark pines to the right
-  const bluff=(cx,cz,rx,rz,nr,nb,nt)=>{for(let i=0;i<nr;i++){const a=r()*TAU,q=pow(r(),.5),x=cx+cos(a)*rx*q,z=cz+sin(a)*rz*q,y=H(x,z);if(y<0)continue;putRock(S,r,x,z,r.r(.8,3),{y:y-.3,c:[.21,.22,.25],tall:1.25})}
+  const bluff=(cx,cz,rx,rz,nr,nb,nt)=>{for(let i=0;i<nr;i++){const a=r()*TAU,q=pow(r(),.5),x=cx+cos(a)*rx*q,z=cz+sin(a)*rz*q,y=H(x,z);if(y<0)continue;putRock(S,r,x,z,r.r(.8,3),{y:y-.3,c:[.11,.115,.135],tall:1.25,wet:1})}
     for(let i=0;i<nb;i++){const a=r()*TAU,q=pow(r(),.5),x=cx+cos(a)*rx*q,z=cz+sin(a)*rz*q,y=H(x,z);if(y<.3)continue;const k=r();if(k<.4)putBush(S,r,x,z,r.r(.7,2.1),[.7,.85,.8]);else if(k<.8)putTuft(S,r,x,z,r.r(.7,1.5));else if(k<.92)putFern(S,r,x,z,r.r(.8,1.6));else putFlowers(S,r,x,z,.6,5,r()<.5?1:2)}};
-  bluff(-19,-52,12,20,55,430,0);for(const[x,z,s,t]of[[-13,-50,3.2,.7],[-17,-46,3.6,.8],[-11,-60,2.6,.9],[-20,-56,3,.6],[-14,-68,3.2,1],[-9,-44,2.2,.8]])putRock(S,r,x,z,s,{y:H(x,z)-s*.25,c:[.19,.2,.24],tall:t});
+  bluff(-19,-52,12,20,55,430,0);for(const[x,z,s,t]of[[-13,-50,3.2,.7],[-17,-46,3.6,.8],[-11,-60,2.6,.9],[-20,-56,3,.6],[-14,-68,3.2,1],[-9,-44,2.2,.8]])putRock(S,r,x,z,s,{y:H(x,z)-s*.25,c:[.1,.105,.125],tall:t,wet:1});
   for(const[x,z,s]of[[-34,-160,2.4],[-30,-178,1.6],[-43,-205,2.8],[-25,-150,1.2],[-49,-232,2.2],[-38,-158,1],[-52,-190,1.7],[21,-112,4.2],[26,-106,2.6],[17,-118,1.8]])putRock(S,r,x,z,s,{y:-s*.25,wet:1,c:[.2,.22,.27],tall:.8});bluff(23,-60,11,16,26,380,0);
   for(const[x,z,s]of[[-27,-50,1.0],[-29,-62,1.15],[-23,-44,.6],[-31,-74,1.1],[-19,-70,.5],[23,-57,1.3],[28,-63,1.6],[19,-68,1.0],[31,-52,1.4],[18,-50,.6],[29,-74,1.2],[36,-64,1.7]])putTree(S,r,x,z,s,{q:3,pine:r()<.8||x<0,c:[.72,.86,.86]});
   {const x=-13.2,z=-52,y=H(x,z);A.add('trim',prism(7,.5,.38,.9),MT(x,y-.2,z),[.3,.3,.32]);const lp=lantern(A,MT(x,y+1.35,z),2.3);addLamp(lp,{i:6,r:17});addHalo(lp,2.6,[1,.55,.2],.5);

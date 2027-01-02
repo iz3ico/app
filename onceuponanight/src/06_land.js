@@ -94,7 +94,7 @@ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,unif
     float band=exp(-pow(dot(n,normalize(vec3(.55,.45,.7)))*3.2,2.));float clump=smoothstep(.35,.75,fbm(n*4.7+3.));
     c+=vec3(.012,.016,.03)*band*fbm(n*13.);
     float vis=smoothstep(.015,.16,n.y)*(1.-.8*pow(md,12.));
-    c+=(stars(n,190.,.991-band*.018-clump*.006,.8)+stars(n,430.,.993-band*.028-clump*.01,.3))*vis*uStar;
+    c+=(stars(n,190.,.9935-band*.018-clump*.006,.8)+stars(n,430.,.9955-band*.028-clump*.01,.26))*vis*uStar; // ONCE-GFX-01: fewer stars, as in the painting
     // thin cloud, lit where it passes the moon
     vec2 p=n.xz/(y+.16);vec3 q=vec3(p*vec2(.75,2.3)+vec2(uT*.0045,uT*.0012),uT*.0016);
     float D=cl(q+vec3(cl(q*1.7),cl(q*1.7+5.),0.)*.7),D2=cl(q+vec3(.16,-.05,0.)+vec3(cl(q*1.7),cl(q*1.7+5.),0.)*.7);
@@ -105,7 +105,7 @@ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,unif
     float ang=acos(clamp(dot(n,uM),-1.,1.));const float R=.0162;
     if(ang<R*1.08){vec3 r=normalize(cross(uM,vec3(0,1,0))),u=cross(r,uM);vec2 m=vec2(dot(n,r),dot(n,u))/R;float rr=dot(m,m);float z=sqrt(max(0.,1.-rr));vec3 sp=vec3(m,z);
       float sea=smoothstep(.46,.66,fbm(sp*2.3+4.));float cr=fbm(sp*7.)*.5+vn(sp*19.)*.3+vn(sp*41.)*.2;
-      vec3 mc=vec3(.93,.97,1.02)*(1.-.4*sea)*(.72+.56*cr);mc*=.55+.45*pow(z,.45);
+      vec3 mc=vec3(.84,.93,1.1)*(1.-.4*sea)*(.72+.56*cr);mc*=.55+.45*pow(z,.45);
       mc*=clamp(.55+dot(sp,normalize(vec3(-.45,.3,.85)))*.6,0.,1.1);
       c=mix(c,mc*1.55*(1.-cov*.45),smoothstep(1.05,.95,sqrt(rr)));}
     gl_FragColor=vec4(c,1.);}`});

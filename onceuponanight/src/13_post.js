@@ -65,7 +65,7 @@ const mOut=fsMat(`precision highp float;varying vec2 vUv;uniform sampler2D t,b,t
  vec3 aces(vec3 x){const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=A*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return clamp(B*x,0.,1.);}
  void main(){vec3 c=texture2D(t,vUv).rgb;c+=texture2D(b,vUv).rgb*uBloom;vec2 q=vUv-.5;c*=mix(1.,.7,smoothstep(.4,.9,length(q*vec2(1.05,.95))));
  c=aces(c*uExp);float l=dot(c,vec3(.25,.62,.13));c=mix(vec3(l),c,1.08);
- c*=mix(vec3(.93,.98,1.08),vec3(1.04,1.0,.93),smoothstep(.03,.55,l));
+ float wm=smoothstep(-.05,.03,c.r-c.b);c*=mix(vec3(.93,.98,1.08),mix(vec3(.99,1.,1.03),vec3(1.04,1.0,.93),wm),smoothstep(.03,.55,l));
  c=pow(max(c,0.),vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.08);
  float g=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);c+=(g-.5)/255.;
  c=mix(c,texture2D(tPrev,vUv).rgb,uMix);gl_FragColor=vec4(c*uFade,1.);}`,{t:{value:null},b:{value:null},tPrev:{value:null},uFade:{value:0},uMix:{value:0},uExp:{value:1.5},uBloom:{value:.075}});

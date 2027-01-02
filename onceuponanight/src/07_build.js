@@ -49,7 +49,12 @@ function arch(w,h,kind){const o=[[-w/2,0],[w/2,0]];
 const ROSEW=r=>[...Array(20)].map((_,k)=>{const a=-PI/2+k/20*TAU;return[cos(a)*r,r+sin(a)*r]});
 const M0=new THREE.Matrix4();
 /* one window: pane with a room behind it, stone or timber surround, sill, shutters */
-function addWindow(A,M,w,h,o={}){const out=o.outline||arch(w,h,o.arch||'rect');const seed=o.seed??Math.random(),lit=o.lit??1;
+function addWindow(A,M,w,h,o={}){const out=o.outline||arch(w,h,o.arch||'rect');const seed=o.seed??Math.random();let lit=o.lit??1;
+  // ONCE-GFX-01: the painting shows dark houses with only a few bright windows, and warm slits high on the castle.
+  // decided from the window's own seed, so no random draw is added and the layout stays the same
+  const fr=x=>x-Math.floor(x);
+  if(A.name==='town'&&o.lod===0&&lit>0&&fr(seed*91.37)<.4)lit=0; // far houses only; the old-town close view keeps its lights
+  if(A.name==='castle'&&M.elements[13]>CAS.y+24){if(lit<=0&&fr(seed*53.1)<.6)lit=.9+fr(seed*17.3)*.5;lit*=1.35}
   const at=(x,y,z,rz=0,s)=>M.clone().multiply(MT(x,y,z,0,0,rz,s||1));
   A.win(M).add(out,w,h,at(0,0,.045),seed,lit);
   const mat=o.frame||'trim',col=o.col||[.62,.6,.58],t=o.t??.09;

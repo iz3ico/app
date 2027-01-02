@@ -128,7 +128,7 @@ function surf(name,o={}){
      base=mix(base,cob,pv);bh+=pv*aa*(sqrt(st)*.055+(r-.5)*.022-d1*.015);rgh=mix(1.,mix(1.,.42+.4*r,st),pv);}
     else{bh+=vn(vWP*7.)*.03*(1.-rk)+rk*fbm(vWP*.8)*.35;}
     diffuseColor.rgb*=base;}`,
-  rock:`${TRIP(1.5,2.6)} {float n=fbm(vWP*.33);diffuseColor.rgb*=mix(.65,1.25,n);diffuseColor.rgb*=1.-.35*smoothstep(.55,.8,vn(vec3(vWP.x*1.1,vWP.y*5.,vWP.z*1.1)));bh+=vn(vWP*3.)*.07+vn(vWP*11.)*.015;}${MOSS(o.moss??.85)}`,
+  rock:`${TRIP(1.5,2.6)} {float n=fbm(vWP*.33);diffuseColor.rgb*=mix(.65,1.25,n)*${(o.dark??1).toFixed(2)};diffuseColor.rgb*=1.-.35*smoothstep(.55,.8,vn(vec3(vWP.x*1.1,vWP.y*5.,vWP.z*1.1)));bh+=vn(vWP*3.)*.07+vn(vWP*11.)*.015;}${MOSS(o.moss??.85)}`,
   }[kind];
   const needTex={stone:'rock',plaster:'rock',rock:'rock',ground:'ground',wood:'wood'}[kind];
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:U.t,uLamp,uLampC,uGlow,uGB,uSplat,uSB});
