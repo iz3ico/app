@@ -61,7 +61,7 @@ h1{right:16px;padding:22px 9px 18px;font-size:23px}}
 const SITE='名前はまだない';
 /* ==========================================================
    ゲームの一覧。1 行ふやすと、stone 番の石がそのゲームの入口になる
-   石の番号：0 オパール(中央) 1 瑪瑙 2 月長石 3 紅水晶 4 瑠璃 5 孔雀石 6 紅玉髄 7 紫水晶 8 曹灰長石 9 黄水晶
+   石の番号：0 オパール(中央) 1 瑪瑙 2 月長石 3 紅水晶 4 瑠璃 5 孔雀石 6 紅玉髄 7 紫水晶 8 曹灰長石 9 黄水晶 10 柘榴石
    ========================================================== */
 const GAMES=[
   {stone:0,title:'異世界落とし物センター',path:'otoshimono/',pic:'otoshimono.jpg',alt:'窓口に並ぶ勇者やスライムたちのドット絵',
@@ -84,6 +84,8 @@ const GAMES=[
    desc:'カプセルトイ、トレカ、1,000円ガチャ、一番くじ。架空の円のお財布で引いて、集めて、売るお店。'},
   {stone:9,title:'限界に挑戦！反射神経テスト',path:'hansha/',pic:'hansha.jpg',alt:'穴から顔を出した緑のモグラと赤い爆弾。左右に信号のランプと矢印が並ぶ',
    desc:'色変わりタップ、モグラ叩き、フリック、ギリギリ止め。4種目の反射神経を、人間界ランクで判定。'},
+  {stone:10,title:'VALORANT上達ミニゲーム詰め合わせ',path:'valtrain/',pic:'valtrain.jpg',alt:'壁のスキマから赤い敵がのぞき、水色の照準がその頭をとらえている',
+   desc:'置きエイム、フリック、フラッシュ避け、買い方の判断。4種目をランク判定する、非公式の片手トレーニング。'},
 ];
 const $=i=>document.getElementById(i);
 let cur=0;
@@ -96,7 +98,7 @@ $('next').hidden=GAMES.length<2;$('next').onclick=()=>choose((cur+1)%GAMES.lengt
 <script id="fs" type="x-shader/x-fragment">#version 300 es
 precision highp float;
 uniform vec2 uRes;uniform float uT;uniform vec3 uRo,uTa;uniform float uF,uShift,uOn;
-uniform vec4 uS[10];      // x,z,大きさ,向き
+uniform vec4 uS[11];      // x,z,大きさ,向き
 uniform vec4 uW[6];      // 波紋 x,z,経過,強さ
 out vec4 O;
 const vec3 L=normalize(vec3(-.52,.78,-.36));
@@ -104,11 +106,11 @@ const float WY=1.55;     // 水面の高さ
 vec3 R(int i){           // 石ごとの半径
   if(i==0)return vec3(1.12,.66,.88);if(i==1)return vec3(.86,.46,.7);if(i==2)return vec3(.62,.5,.55);
   if(i==3)return vec3(.74,.55,.6);if(i==4)return vec3(.66,.42,.5);if(i==5)return vec3(.7,.44,.58);
-  if(i==6)return vec3(.46,.34,.4);if(i==7)return vec3(.6,.46,.5);if(i==8)return vec3(.56,.36,.44);return vec3(.54,.42,.46);}
+  if(i==6)return vec3(.46,.34,.4);if(i==7)return vec3(.6,.46,.5);if(i==8)return vec3(.56,.36,.44);if(i==9)return vec3(.54,.42,.46);return vec3(.56,.44,.5);}
 vec3 TINT(int i){        // 石を抜けた光の色
   if(i==0)return vec3(.86,.93,1.);if(i==1)return vec3(.25,.72,.78);if(i==2)return vec3(.7,.84,1.);
   if(i==3)return vec3(1.,.5,.6);if(i==4)return vec3(.08,.16,.6);if(i==5)return vec3(.05,.45,.28);
-  if(i==6)return vec3(1.,.34,.06);if(i==7)return vec3(.56,.26,.9);if(i==8)return vec3(.2,.26,.34);return vec3(1.,.86,.16);}
+  if(i==6)return vec3(1.,.34,.06);if(i==7)return vec3(.56,.26,.9);if(i==8)return vec3(.2,.26,.34);if(i==9)return vec3(1.,.86,.16);return vec3(.86,.03,.10);}
 float TR(int i){if(i==4||i==5||i==8)return .06;if(i==0)return .5;return .85;}
 
 float h1(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -186,9 +188,12 @@ vec3 stone(int i,vec3 p,vec3 n,vec3 v,out float gl){ // 石の模様
   }else if(i==8){        // 曹灰長石：灰に青い閃き
     c=mix(vec3(.09,.12,.14),vec3(.26,.30,.32),fb(p*7.));float a=dot(n,normalize(v+vec3(.3*sin(uT*.23),.2,-.3)));
     float lam=.7+.3*ns(vec3(p.x*30.,p.y*4.,p.z*4.));vec3 fl=mix(vec3(.02,.42,.95),vec3(.95,.72,.2),smoothstep(.45,.72,f));c+=fl*smoothstep(.72,.98,a)*lam*.95;
-  }else{                 // 黄水晶
+  }else if(i==9){        // 黄水晶
     float w=fb(p*2.4+s);c=mix(vec3(.66,.42,.0),vec3(1.,.82,.10),smoothstep(.25,.75,w+p.y*.35));
-    c=mix(c,vec3(1.,1.,.86),smoothstep(.016,.0,abs(fb(p*1.9+11.)-.52))*.5);c+=vec3(.34,.32,.10)*pow(ns(p*8.+n*2.),4.);}
+    c=mix(c,vec3(1.,1.,.86),smoothstep(.016,.0,abs(fb(p*1.9+11.)-.52))*.5);c+=vec3(.34,.32,.10)*pow(ns(p*8.+n*2.),4.);
+  }else{                 // 柘榴石：深い赤と、奥の火
+    float w=fb(p*2.6+s);c=mix(vec3(.17,.0,.03),vec3(.66,.02,.09),smoothstep(.25,.75,w+p.y*.3));
+    c+=vec3(.75,.07,.10)*pow(ns(p*7.+n*2.),4.);c=mix(c,vec3(1.,.42,.40),smoothstep(.018,.0,abs(fb(p*2.2+31.)-.5))*.35);}
   return c;}
 
 void main(){
@@ -206,14 +211,14 @@ void main(){
   vec3 rr=refract(rd,wn,.752);vec3 p0=wp;
   // 水底
   float tg=-p0.y/rr.y;float tm=tg;int id=-1;vec3 lp=vec3(0);
-  for(int i=0;i<10;i++){vec4 s=uS[i];if(s.z<.01)continue;vec3 o=loc(i,p0),d=rr;d.xz*=rot(s.w);d/=s.z;vec3 r=R(i)*1.2;
+  for(int i=0;i<11;i++){vec4 s=uS[i];if(s.z<.01)continue;vec3 o=loc(i,p0),d=rr;d.xz*=rot(s.w);d/=s.z;vec3 r=R(i)*1.2;
     vec3 a=o/r,b=d/r;float A=dot(b,b),B=dot(a,b),C=dot(a,a)-1.,D=B*B-A*C;if(D<0.)continue;D=sqrt(D);float t=(-B-D)/A,te=(-B+D)/A;if(t>tm)continue;
     for(int k=0;k<22;k++){float q=sd(i,o+d*t);if(q<.0025){if(t<tm){tm=t;id=i;lp=o+d*t;}break;}t+=q*s.z*.8;if(t>te)break;}}
   vec3 P=p0+rr*tm,V=-rr,col;float ca=caus(P.xz+L.xz/L.y*(WY-P.y)+g*6.);
   vec3 sun=vec3(1.18,1.10,.98),sky=vec3(.50,.60,.64);
   if(id<0){
     vec3 n;vec3 al=sand(P.xz,n);float df=max(dot(n,L),0.);vec3 sh=vec3(1);float ao=1.;vec3 glow=vec3(0);
-    for(int i=0;i<10;i++){vec4 s=uS[i];if(s.z<.01)continue;vec3 r=R(i);vec3 o=loc(i,P),l=L;l.xz*=rot(s.w);vec3 a=o/r,b=l/r;float A=dot(b,b),B=dot(a,b)/A;
+    for(int i=0;i<11;i++){vec4 s=uS[i];if(s.z<.01)continue;vec3 r=R(i);vec3 o=loc(i,P),l=L;l.xz*=rot(s.w);vec3 a=o/r,b=l/r;float A=dot(b,b),B=dot(a,b)/A;
       float d2=dot(a,a)-B*B*A,d=sqrt(max(d2,0.));
       if(B<0.){float k=1.-smoothstep(.62,1.12,d);vec3 tn=TINT(i);float tr=TR(i);
         sh*=mix(vec3(1),mix(vec3(.16,.2,.24),tn*.62,tr*.72),k);glow+=tn*tr*pow(max(0.,1.-d*1.05),1.6)*.95;}
@@ -225,7 +230,7 @@ void main(){
     vec3 v=V;v.xz*=rot(uS[id].w);vec3 l=L;l.xz*=rot(uS[id].w);
     float gl;vec3 al=stone(id,lp,n,v,gl);float tr=TR(id);
     float df=dot(n,l),wrap=mix(max(df,0.),max(0.,(df+.55)/1.55),tr);
-    float shd=1.;for(int i=0;i<10;i++){vec4 s=uS[i];if(i==id||s.z<.01)continue;vec3 r=R(i);vec3 o=loc(i,P),q=L;q.xz*=rot(s.w);vec3 a=o/r,b=q/r;float A=dot(b,b),B=dot(a,b)/A;if(B<0.)shd*=mix(.4,1.,smoothstep(.6,1.1,sqrt(max(dot(a,a)-B*B*A,0.))));}
+    float shd=1.;for(int i=0;i<11;i++){vec4 s=uS[i];if(i==id||s.z<.01)continue;vec3 r=R(i);vec3 o=loc(i,P),q=L;q.xz*=rot(s.w);vec3 a=o/r,b=q/r;float A=dot(b,b),B=dot(a,b)/A;if(B<0.)shd*=mix(.4,1.,smoothstep(.6,1.1,sqrt(max(dot(a,a)-B*B*A,0.))));}
     float ao=mix(.42,1.,smoothstep(-.95,.35,n.y+lp.y/R(id).y*.4));
     vec3 body=al*(sun*wrap*shd*(.72+ca*.62)+sky*ao*.85);
     float back=pow(max(0.,dot(-l,normalize(n*.6-v*.0+lp/R(id)*.4))),1.5);    // 反対側にたまる光
@@ -252,8 +257,8 @@ void main(){
 const cv=$('water'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:/shot/.test(location.hash)});
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* 石の置き場所 [x, z, 大きさ, 向き]。よこ長とたて長で並べかえる */
-const WIDE=[[0,.05,1.12,.25],[-2.55,.55,1.05,-.4],[1.95,-1.25,1.05,.6],[2.45,.75,1.05,-.5],[-1.75,-1.35,1.1,.5],[3.45,-1.0,1.,.9],[1.05,1.55,1,.3],[-4.35,-.6,1.15,-.2],[-1.15,1.75,1,.8],[-2.75,1.95,1,-.5]];
-const TALL=[[-.32,.2,1.02,.25],[-1.5,-1.7,.92,-.5],[.35,-1.5,.88,.6],[1.35,1.42,.84,-.6],[-1.72,1.42,.86,.5],[-.5,-3.1,.92,.9],[.34,1.78,.9,.3],[1.55,-.12,.84,-.2],[-2.0,-.2,.74,1.2],[-.6,1.93,.78,-.5]];
+const WIDE=[[0,.05,1.12,.25],[-2.55,.55,1.05,-.4],[1.95,-1.25,1.05,.6],[2.45,.75,1.05,-.5],[-1.75,-1.35,1.1,.5],[3.45,-1.0,1.,.9],[1.05,1.55,1,.3],[-4.35,-.6,1.15,-.2],[-1.15,1.75,1,.8],[-2.75,1.95,1,-.5],[.12,-2.02,1,.4]];
+const TALL=[[-.32,.2,1.02,.25],[-1.5,-1.7,.92,-.5],[.35,-1.5,.88,.6],[1.35,1.42,.84,-.6],[-1.72,1.42,.86,.5],[-.5,-3.1,.92,.9],[.34,1.78,.9,.3],[1.55,-.12,.84,-.2],[-2.0,-.2,.74,1.2],[-.6,1.93,.78,-.5],[.82,-2.92,.72,.5]];
 function boot(){
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
   const pr=gl.createProgram();
@@ -281,7 +286,7 @@ function boot(){
     const l=Math.hypot(...ro),w=ro.map(v=>-v/l),rt=[1,0,0],up=[0,-w[2],w[1]];if(up[1]<0){up[1]*=-1;up[2]*=-1}
     const d=[0,1,2].map(i=>nx*rt[i]+ny*up[i]+F*w[i]),t=(h-ro[1])/d[1];return[ro[0]+d[0]*t,ro[2]+d[2]*t];
   }
-  const RX=[1.12,.86,.62,.74,.66,.7,.46,.6,.56,.54];
+  const RX=[1.12,.86,.62,.74,.66,.7,.46,.6,.56,.54,.56];
   function hit(x,y){const p=pickAt(x,y,.7);let b=-1,m=1;S.forEach((s,i)=>{const d=Math.hypot(p[0]-s[0],p[1]-s[1])/(RX[i]*s[2]);if(d<m){m=d;b=i}});return b}
   function drop(x,y,a){const p=pickAt(x,y,1.55),w=waves[wi++%6];w.x=p[0];w.z=p[1];w.t=T;w.a=a}
   const gameOf=s=>GAMES.findIndex(g=>g.stone===s);
